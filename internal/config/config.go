@@ -38,11 +38,11 @@ panels = [
 ]
 
 A view requires exactly one of type (a schema type name) or query (a Raven saved query name).
-A layout panel is a named view, or that same type/query plus kind/group_by/fields inline.
+A layout panel is a named view, or that same type/query plus kind/group_by/fields/hide inline.
 Inline RQL is not allowed in config. kind is list, board, or date. See examples/config.toml.
 layout exclusively means [layouts.<name>]; do not set a nested layout = { ... } on a view or panel.`
 
-const nestedLayoutRemoved = `views.*.layout was removed; set kind, group_by, fields, sort, filter, and granularity directly on the view or panel`
+const nestedLayoutRemoved = `views.*.layout was removed; set kind, group_by, fields, hide, sort, filter, and granularity directly on the view or panel`
 
 const legacyRemoved = `[[types.*.layouts]] and [[queries.*.layouts]] were removed.
 
@@ -71,7 +71,7 @@ type File struct {
 }
 
 // View is [views.<name>]: exactly one of type or query, plus a list/board/date presentation.
-// Renderer keys (kind, group_by, fields, sort, filter, granularity) sit on the view.
+// Renderer keys (kind, group_by, fields, hide, sort, filter, granularity) sit on the view.
 // Optional [[views.<name>.actions]] declare per-view hotkeys.
 type View struct {
 	Type        string            `toml:"type" json:"type,omitempty"`
@@ -88,6 +88,7 @@ type Present struct {
 	Kind        string   `toml:"kind" json:"kind,omitempty"`
 	GroupBy     string   `toml:"group_by" json:"group_by,omitempty"`
 	Fields      []string `toml:"fields" json:"fields,omitempty"`
+	Hide        []string `toml:"hide" json:"hide,omitempty"`
 	Sort        string   `toml:"sort" json:"sort,omitempty"`
 	Filter      string   `toml:"filter" json:"filter,omitempty"`
 	Granularity string   `toml:"granularity" json:"granularity,omitempty"`
@@ -325,6 +326,8 @@ func (p Present) normalize() (Present, error) {
 	p.Granularity = strings.ToLower(strings.TrimSpace(p.Granularity))
 	p.Sort = strings.TrimSpace(p.Sort)
 	p.Filter = strings.TrimSpace(p.Filter)
+	p.Fields = trimColumnNames(p.Fields)
+	p.Hide = trimColumnNames(p.Hide)
 	if p.Kind == "" {
 		p.Kind = KindList
 	}
@@ -443,7 +446,7 @@ func (p Panel) normalize() (Panel, error) {
 			return p, fmt.Errorf("id/name is only valid on a leaf panel")
 		}
 		if len(p.Inputs) > 0 || !p.isZero() {
-			return p, fmt.Errorf("split panel cannot set inputs, kind, group_by, fields, sort, filter, or granularity")
+			return p, fmt.Errorf("split panel cannot set inputs, kind, group_by, fields, hide, sort, filter, or granularity")
 		}
 		if p.Split == "" {
 			p.Split = SplitRow
@@ -463,7 +466,7 @@ func (p Panel) normalize() (Panel, error) {
 	}
 	if hasView {
 		if !p.isZero() {
-			return p, fmt.Errorf("view panel cannot set kind, group_by, fields, sort, filter, or granularity (set them on the view)")
+			return p, fmt.Errorf("view panel cannot set kind, group_by, fields, hide, sort, filter, or granularity (set them on the view)")
 		}
 		if len(p.Inputs) > 0 {
 			return p, fmt.Errorf("view panel cannot set inputs (set them on the view)")
@@ -481,7 +484,7 @@ func (p Panel) normalize() (Panel, error) {
 }
 
 func (p Present) isZero() bool {
-	return p.Kind == "" && p.GroupBy == "" && len(p.Fields) == 0 && p.Sort == "" && p.Filter == "" && p.Granularity == ""
+	return p.Kind == "" && p.GroupBy == "" && len(p.Fields) == 0 && len(p.Hide) == 0 && p.Sort == "" && p.Filter == "" && p.Granularity == ""
 }
 
 // IsLeaf reports whether the panel is a view, type, or query (not a split).
@@ -640,6 +643,7 @@ func (p Present) Spec(name string) layout.Spec {
 		GroupBy:     p.GroupBy,
 		Granularity: p.Granularity,
 		Fields:      p.Fields,
+		Hide:        p.Hide,
 		Sort:        p.Sort,
 		Filter:      p.Filter,
 	}.Normalize()
@@ -652,9 +656,27 @@ func (p Present) FromSpec(s layout.Spec) Present {
 		GroupBy:     s.GroupBy,
 		Granularity: s.Granularity,
 		Fields:      s.Fields,
+		Hide:        s.Hide,
 		Sort:        s.Sort,
 		Filter:      s.Filter,
 	}
+}
+
+func trimColumnNames(in []string) []string {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make([]string, 0, len(in))
+	for _, s := range in {
+		s = strings.TrimSpace(s)
+		if s != "" {
+			out = append(out, s)
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
 }
 
 // NeedsSelected reports whether type, query, filter, or inputs reference {{selected}}.
@@ -869,15 +891,15 @@ func validateView(prefix string, v View, schema api.Schema) []string {
 			return []string{fmt.Sprintf("%s: unknown query %q", prefix, v.Query)}
 		}
 		ts = typeSchemaOfSavedQuery(schema, q)
-		if ts.Name == "" && len(ts.Fields) == 0 {
-			return nil
-		}
 	default:
 		return nil
 	}
 	spec := v.Spec(prefix)
 	check := func(kind, field string) {
 		if field == "" {
+			return
+		}
+		if api.IsReservedColumn(field) {
 			return
 		}
 		f, ok := ts.Fields[field]
@@ -906,11 +928,33 @@ func validateView(prefix string, v View, schema api.Schema) []string {
 		if field == "" {
 			continue
 		}
-		if _, ok := ts.Fields[field]; !ok {
-			warns = append(warns, fmt.Sprintf("%s: unknown fields entry %q", prefix, field))
+		if knownColumn(field, ts) {
+			continue
 		}
+		warns = append(warns, fmt.Sprintf("%s: unknown fields entry %q", prefix, field))
+	}
+	for _, field := range spec.Hide {
+		field = strings.TrimSpace(field)
+		if field == "" {
+			continue
+		}
+		if knownColumn(field, ts) {
+			continue
+		}
+		warns = append(warns, fmt.Sprintf("%s: unknown hide entry %q", prefix, field))
 	}
 	return warns
+}
+
+func knownColumn(name string, ts api.TypeSchema) bool {
+	if api.IsReservedColumn(name) {
+		return true
+	}
+	if ts.Fields == nil {
+		return false
+	}
+	_, ok := ts.Fields[name]
+	return ok
 }
 
 func typeSchemaOfSavedQuery(schema api.Schema, q api.SavedQuery) api.TypeSchema {
@@ -1126,6 +1170,11 @@ func CheckSource(path, src string) []Issue {
 			continue
 		}
 		raw := decoded.Views[name]
+		for _, is := range columnEntryIssues("views."+name, raw.Present) {
+			is.Line = line
+			is.Path = path
+			issues = append(issues, is)
+		}
 		for _, is := range actionIssuesForView(name, raw, decoded.Views) {
 			is.Line = line
 			is.Path = path
@@ -1151,6 +1200,11 @@ func CheckSource(path, src string) []Issue {
 	}
 	for _, name := range sortedKeys(decoded.Layouts) {
 		line := lines["layouts."+name]
+		for _, is := range layoutColumnIssues("layouts."+name, decoded.Layouts[name]) {
+			is.Line = line
+			is.Path = path
+			issues = append(issues, is)
+		}
 		nl, nerr := decoded.Layouts[name].normalize()
 		if nerr != nil {
 			issues = append(issues, Issue{Line: line, Path: path, Message: fmt.Sprintf("layouts.%s: %s", name, nerr.Error())})
@@ -1163,6 +1217,63 @@ func CheckSource(path, src string) []Issue {
 		decoded.Layouts[name] = nl
 	}
 	return issues
+}
+
+func columnEntryIssues(prefix string, p Present) []Issue {
+	var issues []Issue
+	add := func(kind, name string) {
+		trim := strings.TrimSpace(name)
+		if trim == "" {
+			issues = append(issues, Issue{Message: fmt.Sprintf("%s: empty %s entry", prefix, kind)})
+			return
+		}
+		if !validColumnIdent(trim) {
+			issues = append(issues, Issue{Message: fmt.Sprintf("%s: invalid %s entry %q", prefix, kind, name)})
+		}
+	}
+	for _, n := range p.Fields {
+		add("fields", n)
+	}
+	for _, n := range p.Hide {
+		add("hide", n)
+	}
+	return issues
+}
+
+func layoutColumnIssues(prefix string, l Layout) []Issue {
+	return panelColumnIssues(prefix, l.Panels)
+}
+
+func panelColumnIssues(prefix string, ps []Panel) []Issue {
+	var issues []Issue
+	for i, p := range ps {
+		id := p.LeafID()
+		if id == "" {
+			id = fmt.Sprintf("panels[%d]", i)
+		}
+		next := prefix + "." + id
+		if p.IsLeaf() {
+			issues = append(issues, columnEntryIssues(next, p.Present)...)
+			continue
+		}
+		issues = append(issues, panelColumnIssues(next, p.Panels)...)
+	}
+	return issues
+}
+
+func validColumnIdent(s string) bool {
+	if s == "" {
+		return false
+	}
+	for i, r := range s {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r == '_':
+		case i > 0 && ((r >= '0' && r <= '9') || r == '-'):
+		default:
+			return false
+		}
+	}
+	return true
 }
 
 func sortedKeys[T any](m map[string]T) []string {

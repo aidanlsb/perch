@@ -24,7 +24,8 @@ type Spec struct {
 	Kind        string   // list, board, date
 	GroupBy     string   // enum/ref field (board) or date field (date)
 	Granularity string   // day, week, month (date)
-	Fields      []string // list columns (excluding id)
+	Fields      []string // explicit columns in order; empty means the source default
+	Hide        []string // names to drop from fields, or from the source default
 	Sort        string
 	Filter      string // RQL predicate appended to the type source
 }

@@ -369,6 +369,19 @@ func encodeInlineMap(m map[string]string) string {
 	return b.String()
 }
 
+func encodeTOMLStringArray(key string, names []string) string {
+	var b strings.Builder
+	b.WriteString(key + " = [")
+	for i, f := range names {
+		if i > 0 {
+			b.WriteString(", ")
+		}
+		b.WriteString(tomlString(f))
+	}
+	b.WriteString("]")
+	return b.String()
+}
+
 func presentKV(p Present) []string {
 	kind := p.Kind
 	if kind == "" {
@@ -379,16 +392,10 @@ func presentKV(p Present) []string {
 		parts = append(parts, "group_by = "+tomlString(p.GroupBy))
 	}
 	if len(p.Fields) > 0 {
-		var b strings.Builder
-		b.WriteString("fields = [")
-		for i, f := range p.Fields {
-			if i > 0 {
-				b.WriteString(", ")
-			}
-			b.WriteString(tomlString(f))
-		}
-		b.WriteString("]")
-		parts = append(parts, b.String())
+		parts = append(parts, encodeTOMLStringArray("fields", p.Fields))
+	}
+	if len(p.Hide) > 0 {
+		parts = append(parts, encodeTOMLStringArray("hide", p.Hide))
 	}
 	if p.Sort != "" {
 		parts = append(parts, "sort = "+tomlString(p.Sort))

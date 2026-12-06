@@ -79,13 +79,41 @@ Trait query rows (`query_kind: "trait"`) show the trait `content` as the
 primary label in list, board, and date views. Wiki-links in content are
 shown as their alias or target, not `[[…]]`. When content is empty, the
 parent note title or object id is used so the row is not blank. List
-columns then show `trait_type`, `value`, and `file_path:line` as
-secondary context; the raw trait id (`path.md:trait:N`) is not a
-column. Preview of a nested row leads with that same label.
+columns then show `trait`, `value`, and `source` (`file_path:line`) as
+secondary context unless `fields` or `hide` says otherwise; the raw
+trait id (`path.md:trait:N`) is not a column. Preview of a nested row
+leads with that same label.
+
+`fields` is the full column list, in order, for every row kind. `hide`
+drops names from that list, or from the source default when `fields` is
+unset. With neither set, object lists show title, id, and schema fields
+as they do today; trait lists show content, trait, value, and source.
+Layout panels inherit `fields` and `hide` from their view. Unknown names
+are a `perch config check` error when they are empty or not a column
+identifier; against a live schema, names that are neither reserved nor a
+field the source can return are warnings.
+
+Reserved column names (row model, not vault fields):
+
+| Name | Cell |
+| --- | --- |
+| `title` / `content` | Primary label |
+| `id` | Row id |
+| `type` | Schema type or trait type |
+| `trait` | Trait name (`trait_type`) |
+| `value` | Trait value |
+| `path` | `file_path` |
+| `line` | Source line |
+| `source` | `file_path:line` |
+
+Vault field names (`due`, `state`, …) are extra columns, not reserved.
+`hide = ["trait", "value"]` is enough for a single-trait todos query.
+Narrow terminals still drop secondary columns from the right; the
+selected-row highlight still spans the full pane width.
 
 A **layout** is a nested split of panels. Each leaf is a named `view`, or
 a `type` / `query` inline (with optional `inputs`, `kind` / `group_by` /
-`fields`, and `id` / `name` so other panels can `bind` to it). `split` is
+`fields` / `hide`, and `id` / `name` so other panels can `bind` to it). `split` is
 `row` (side by side) or `col` (stacked). `bind` names the panel whose
 selection fills `{{selected}}` in that panel. Bound panels update as the
 driving selection moves. Enter in the driving panel moves focus to the
@@ -276,7 +304,7 @@ trait ids uses one bulk call (`trait_ids`, `trait`, `value`, `confirm`);
 other refs get one `update` per row.
 
 Exactly one of `type` or `query` is required on a view. Renderer keys
-(`kind`, `group_by`, `fields`, `sort`, `filter`, `granularity`) sit
+(`kind`, `group_by`, `fields`, `hide`, `sort`, `filter`, `granularity`) sit
 directly on the view or inline panel. A layout panel is a named `view`,
 or that same `type` / `query` plus those keys inline. A `source` key is a
 startup error. `kind` is `list`, `board`, or `date`. Board `group_by` is
@@ -297,7 +325,7 @@ for unknown types, queries, or fields.
 to the current view's table where the editor supports a line argument.
 On return Perch reloads and validates; errors include line numbers and
 the last good config is kept. `S` prompts for a name and writes the
-on-screen view (`type` or `query` plus `kind` / `group_by` / `fields`) as
+on-screen view (`type` or `query` plus `kind` / `group_by` / `fields` / `hide`) as
 `[views.x]`, which is then openable from Home and `Space v`. Ad-hoc `:`
 queries are saved with `query_saved_set` then referenced by name. Config
 writes go only to Perch's config, never the vault.
@@ -376,8 +404,8 @@ known `rvn api` command surface. Writes are temp-file + rename, keep
 comments on untouched tables, and refuse to save anything the validator
 would reject.
 
-`--layout` is `kind=board,group_by=state,fields=state,when`. Commas inside
-`fields` belong to the list (`fields=state,when`). `--from` is a TOML or JSON
+`--layout` is `kind=board,group_by=state,fields=title,state,hide=id`. Commas
+inside `fields` and `hide` belong to the list. `--from` is a TOML or JSON
 snippet, a file path, or `-` for stdin.
 
 ## Agent skill

@@ -95,6 +95,24 @@ func TestViewsAddAndRMJSON(t *testing.T) {
 	}
 }
 
+func TestViewsAddHideJSON(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.toml")
+	env := runJSON(t, "views", "add", "todos", "--query", "open-todos",
+		"--layout", "kind=list,hide=trait,value", "--config", path)
+	if !env.OK {
+		t.Fatalf("%+v", env)
+	}
+	data := asMap(t, env.Data)
+	hide := asSlice(t, data["hide"])
+	if len(hide) != 2 || hide[0] != "trait" || hide[1] != "value" {
+		t.Fatalf("%v", data)
+	}
+	body, _ := os.ReadFile(path)
+	if !strings.Contains(string(body), `hide = ["trait", "value"]`) {
+		t.Fatalf("%s", body)
+	}
+}
+
 func TestViewsAddMissingTypeOrQuery(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "c.toml")
 	fail := runJSONErr(t, "views", "add", "x", "--config", path)

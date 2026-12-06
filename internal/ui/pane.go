@@ -96,12 +96,7 @@ func (v *viewState) applySpec(s layout.Spec, ts api.TypeSchema) {
 	v.spec = s
 	v.groupBy = s.GroupBy
 	v.granularity = s.Granularity
-	if len(s.Fields) > 0 {
-		v.listFields = s.Fields
-	} else if ts.Name != "" || len(ts.Fields) > 0 {
-		v.listFields = defaultFields(ts)
-		v.spec.Fields = v.listFields
-	}
+	v.listFields = append([]string(nil), s.Fields...)
 	v.sortField = s.Sort
 	v.applyFilterAndGroup(ts)
 }

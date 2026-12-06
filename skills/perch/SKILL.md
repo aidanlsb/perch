@@ -94,8 +94,17 @@ perch views rm projects --json
 perch views rm projects --force --json
 ```
 
-`--layout` is `kind=board,group_by=state,fields=state,when`. Commas inside
-`fields` belong to the list. `--layout` is an inline spec, not a layout name.
+`--layout` is `kind=board,group_by=state,fields=title,state,hide=id`. Commas
+inside `fields` and `hide` belong to the list. `--layout` is an inline spec,
+not a layout name.
+
+`fields` is the full column list, in order. `hide` drops names from that
+list, or from the source default when `fields` is unset. Reserved column
+names (not vault fields): `title`/`content`, `id`, `type`, `trait`,
+`value`, `path`, `line`, `source`. Vault field names are extra columns.
+Unknown empty or invalid names fail `config check`. Against a live schema,
+names that are neither reserved nor a field the source can return are
+warnings. Layout panels inherit `fields` and `hide` from the view.
 
 `views rm` of a view a layout still names is `CONFIRMATION_REQUIRED`. Pass
 `--force` to drop those panels (and any layout left with no leaves).
@@ -103,7 +112,7 @@ perch views rm projects --force --json
 ## Layouts
 
 A layout is a nested split of panels. Each leaf is a named `view`, or a
-`type` / `query` inline (optional `inputs`, `kind`/`group_by`/`fields`,
+`type` / `query` inline (optional `inputs`, `kind`/`group_by`/`fields`/`hide`,
 and `id`/`name` for `bind`). `split` is `row` (side by side) or `col`
 (stacked). `bind` names the panel whose selection fills `{{selected}}` in
 that panel. List, board, and date work over both a type and a saved
@@ -155,6 +164,7 @@ p = "project"
 [views.todos]
 query = "open-todos"
 kind = "list"
+hide = ["trait", "value"]
 
 [[views.todos.actions]]
 key = "d"
@@ -243,9 +253,10 @@ perch config check --json
 Default path is `~/.config/perch/config.toml` (`--config` or `PERCH_CONFIG`
 override). `check` prints `path:line: message` and, with `--json`, the same
 list in `error.details.errors` (warnings in `data.warnings`). It validates
-kinds, `group_by`, layout trees, unknown view references, and view actions
-(keys, templates, invoke vs open, known command names). It does not call
-Raven.
+kinds, `group_by`, layout trees, unknown view references, view actions
+(keys, templates, invoke vs open, known command names), and `fields`/`hide`
+entries (empty or invalid names; reserved column names are always valid).
+It does not call Raven.
 
 After writes, run `perch config check --json`. If it fails, fix through the
 CLI; do not patch the TOML.

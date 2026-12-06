@@ -98,8 +98,8 @@ func sampleTraitRows() []api.Object {
 
 func TestTypeListLeadsWithDisplayTitle(t *testing.T) {
 	objs := []api.Object{{ID: "projects/a", Title: "Alpha", Kind: "object", Fields: map[string]any{"name": "Alpha"}}}
-	cols, flex := listColumns(objs, []string{"name"}, api.TypeSchema{NameField: "name"})
-	if flex != 0 || len(cols) < 2 || cols[0] != colLabel || cols[1] != "id" {
+	cols, flex := listColumns(objs, nil, nil, api.TypeSchema{NameField: "name"})
+	if flex != 0 || len(cols) < 2 || cols[0] != "title" || cols[1] != "id" {
 		t.Fatalf("cols=%v flex=%d", cols, flex)
 	}
 	cells := rowCells(objs[0], cols)
@@ -110,7 +110,7 @@ func TestTypeListLeadsWithDisplayTitle(t *testing.T) {
 
 func TestTypeListKeepsIDWhenTitleMatches(t *testing.T) {
 	objs := []api.Object{{ID: "a", Title: "a", Kind: "object"}}
-	cols, flex := listColumns(objs, nil, api.TypeSchema{})
+	cols, flex := listColumns(objs, nil, nil, api.TypeSchema{})
 	if flex != -1 || cols[0] != "id" {
 		t.Fatalf("cols=%v flex=%d", cols, flex)
 	}
@@ -122,16 +122,16 @@ func TestRowCellsUsesNamedField(t *testing.T) {
 	if cells[0] != "a" || cells[1] != "X" || cells[2] != "N" {
 		t.Fatalf("%v", cells)
 	}
-	obj2 := api.Object{ID: "b", Title: "T", Fields: map[string]any{"title": "FieldTitle"}}
+	obj2 := api.Object{ID: "b", Title: "Display", Fields: map[string]any{"title": "FieldTitle"}}
 	cells = rowCells(obj2, []string{"id", "title"})
-	if cells[1] != "FieldTitle" {
-		t.Fatalf("title column must read the field, not obj.Title: %v", cells)
+	if cells[1] != "Display" {
+		t.Fatalf("reserved title column is the primary label: %v", cells)
 	}
 }
 
 func TestTraitRowCellsUseContentNotID(t *testing.T) {
 	rows := sampleTraitRows()
-	cols, flex := listColumns(rows, nil, api.TypeSchema{})
+	cols, flex := listColumns(rows, nil, nil, api.TypeSchema{})
 	if flex != 0 || len(cols) != 4 || cols[0] != "content" {
 		t.Fatalf("cols=%v flex=%d", cols, flex)
 	}
@@ -170,7 +170,7 @@ func TestTraitListGivesContentTheWidth(t *testing.T) {
 	p.listFields = nil
 	p.spec.Fields = nil
 	p.applyFilterAndGroup(api.TypeSchema{})
-	cols, flex := listColumns(p.filtered, p.listFields, api.TypeSchema{})
+	cols, flex := listColumns(p.filtered, p.listFields, p.spec.Hide, api.TypeSchema{})
 	widths := columnWidths(p.filtered, cols, 80, flex)
 	if flex != 0 || widths[0] < 20 {
 		t.Fatalf("content should be the flex column, widths=%v flex=%d", widths, flex)
@@ -251,13 +251,108 @@ func TestTraitEmptyContentUsesParentNoteTitle(t *testing.T) {
 
 func TestTraitListRespectsConfiguredFields(t *testing.T) {
 	rows := sampleTraitRows()
-	cols, flex := listColumns(rows, []string{"value", "content"}, api.TypeSchema{})
+	cols, flex := listColumns(rows, []string{"value", "content"}, nil, api.TypeSchema{})
 	if len(cols) != 2 || cols[0] != "value" || flex != 1 {
 		t.Fatalf("cols=%v flex=%d", cols, flex)
 	}
 	cells := rowCells(rows[0], cols)
 	if cells[0] != "true" || cells[1] != "talk to tax person" {
 		t.Fatalf("%v", cells)
+	}
+}
+
+func TestListColumnsExplicitFieldsOrder(t *testing.T) {
+	objs := []api.Object{{
+		ID: "projects/a", Title: "Alpha", Type: "project",
+		Fields:   map[string]any{"due": "2026-10-01", "status": "active"},
+		FilePath: "projects/a.md", Line: 1,
+	}}
+	cols, flex := listColumns(objs, []string{"due", "title", "id"}, nil, api.TypeSchema{})
+	if len(cols) != 3 || cols[0] != "due" || cols[1] != "title" || cols[2] != "id" {
+		t.Fatalf("cols=%v flex=%d", cols, flex)
+	}
+	if flex != 1 {
+		t.Fatalf("title should flex, flex=%d", flex)
+	}
+	cells := rowCells(objs[0], cols)
+	if cells[0] != "2026-10-01" || cells[1] != "Alpha" || cells[2] != "projects/a" {
+		t.Fatalf("%v", cells)
+	}
+}
+
+func TestListColumnsHideTraitAndValue(t *testing.T) {
+	rows := sampleTraitRows()
+	cols, flex := listColumns(rows, nil, []string{"trait", "value"}, api.TypeSchema{})
+	if flex != 0 || len(cols) != 2 || cols[0] != "content" || cols[1] != "source" {
+		t.Fatalf("cols=%v flex=%d", cols, flex)
+	}
+	cells := rowCells(rows[0], cols)
+	if cells[0] != "talk to tax person" || cells[1] != "daily/2026-07-06.md:7" {
+		t.Fatalf("%v", cells)
+	}
+	for _, c := range cols {
+		if c == "trait_type" || c == "trait" || c == "value" {
+			t.Fatalf("hidden column still present: %v", cols)
+		}
+	}
+}
+
+func TestListColumnsHideObjectID(t *testing.T) {
+	objs := []api.Object{{ID: "projects/a", Title: "Alpha", Kind: "object", Fields: map[string]any{"status": "active"}}}
+	cols, _ := listColumns(objs, nil, []string{"id"}, api.TypeSchema{
+		NameField: "name",
+		Fields:    map[string]api.FieldSchema{"name": {Type: "string"}, "status": {Type: "enum"}},
+	})
+	for _, c := range cols {
+		if c == "id" {
+			t.Fatalf("id should be hidden: %v", cols)
+		}
+	}
+	if cols[0] != "title" {
+		t.Fatalf("keep title: %v", cols)
+	}
+}
+
+func TestListColumnsHideDoesNotOverrideExplicitFieldsOrder(t *testing.T) {
+	rows := sampleTraitRows()
+	cols, _ := listColumns(rows, []string{"content", "trait", "path"}, []string{"trait"}, api.TypeSchema{})
+	if len(cols) != 2 || cols[0] != "content" || cols[1] != "path" {
+		t.Fatalf("%v", cols)
+	}
+	cells := rowCells(rows[0], cols)
+	if cells[1] != "daily/2026-07-06.md" {
+		t.Fatalf("path cell %q", cells[1])
+	}
+}
+
+func TestTraitListHideDropsColumnsAndKeepsHighlight(t *testing.T) {
+	m := loadBrowse(t)
+	p := m.p()
+	p.objects = sampleTraitRows()
+	p.spec.Hide = []string{"trait", "value"}
+	p.applyFilterAndGroup(api.TypeSchema{})
+	out := m.viewList(p, 80, 10, true)
+	plain := ansi.Strip(out)
+	if !strings.Contains(plain, "talk to tax person") {
+		t.Fatalf("missing content:\n%s", plain)
+	}
+	if strings.Contains(plain, "trait") || strings.Contains(plain, "value") {
+		t.Fatalf("hidden headings leaked:\n%s", plain)
+	}
+	if strings.Contains(plain, "todo") || strings.Contains(plain, "true") {
+		t.Fatalf("hidden cells leaked:\n%s", plain)
+	}
+}
+
+func TestTrimListColumnsStillDropsSecondary(t *testing.T) {
+	cols := []string{"content", "trait", "value", "source"}
+	got, flex := trimListColumns(cols, 0, 30)
+	if flex != 0 || len(got) != 1 || got[0] != "content" {
+		t.Fatalf("narrow keep primary only: %v flex=%d", got, flex)
+	}
+	got, flex = trimListColumns(cols, 0, 40)
+	if flex != 0 || len(got) != 2 || got[0] != "content" || got[1] != "source" {
+		t.Fatalf("36–48 keep one extra from the right: %v flex=%d", got, flex)
 	}
 }
 

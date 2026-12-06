@@ -5,16 +5,9 @@ import (
 	"strings"
 )
 
-const (
-	colContent   = "content"
-	colTraitType = "trait_type"
-	colValue     = "value"
-	colSource    = "source"
-)
-
 // TraitListColumns is the default list layout for query_kind=trait rows.
 // Content is the primary readable text; the rest is source context.
-var TraitListColumns = []string{colContent, colTraitType, colValue, colSource}
+var TraitListColumns = []string{ColContent, ColTrait, ColValue, ColSource}
 
 const traitIDMarker = ":trait:"
 

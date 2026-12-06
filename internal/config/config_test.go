@@ -557,8 +557,89 @@ func TestValidateUnknownFields(t *testing.T) {
 	if !strings.Contains(joined, `views.open: unknown fields entry "missing"`) {
 		t.Fatalf("saved query with derivable type should check fields:\n%s", joined)
 	}
-	if strings.Contains(joined, "views.trait") {
-		t.Fatalf("saved query without derivable type should skip field checks:\n%s", joined)
+	if !strings.Contains(joined, `views.trait: unknown fields entry "missing"`) {
+		t.Fatalf("trait query should reject unknown columns against reserved names:\n%s", joined)
+	}
+}
+
+func TestValidateReservedColumnsAndHide(t *testing.T) {
+	f := &File{
+		Views: map[string]View{
+			"todos": {Query: "priorities", Present: Present{Kind: KindList, Hide: []string{"trait", "value"}}},
+			"open":  {Type: "item", Present: Present{Kind: KindList, Fields: []string{"title", "id", "state"}}},
+			"bad":   {Type: "item", Present: Present{Kind: KindList, Hide: []string{"nope"}}},
+		},
+	}
+	schema := api.Schema{
+		Types: map[string]api.TypeSchema{
+			"item": {Name: "item", Fields: map[string]api.FieldSchema{
+				"state": {Type: "enum", Values: []string{"a"}},
+			}},
+		},
+		Queries: map[string]api.SavedQuery{
+			"priorities": {Name: "priorities", Query: "trait:priority"},
+		},
+	}
+	warns := f.Validate(schema)
+	joined := strings.Join(warns, "\n")
+	if strings.Contains(joined, "views.todos") || strings.Contains(joined, "views.open") {
+		t.Fatalf("reserved names and schema fields should pass:\n%s", joined)
+	}
+	if !strings.Contains(joined, `views.bad: unknown hide entry "nope"`) {
+		t.Fatalf("want unknown hide, got:\n%s", joined)
+	}
+}
+
+func TestCheckReservedHideOK(t *testing.T) {
+	path := writeTOML(t, `
+[views.todos]
+query = "open-todos"
+kind = "list"
+hide = ["trait", "value"]
+
+[layouts.dash]
+split = "row"
+panels = [ { view = "todos" }, { query = "open-todos", kind = "list", hide = ["trait"] } ]
+`)
+	issues := Check(path)
+	if len(issues) != 0 {
+		t.Fatalf("%+v", issues)
+	}
+}
+
+func TestPanelAsViewInheritsHide(t *testing.T) {
+	views := map[string]View{
+		"todos": {Query: "open-todos", Present: Present{Kind: KindList, Hide: []string{"trait", "value"}}},
+	}
+	p := Panel{View: "todos"}
+	v := p.AsView(views)
+	if len(v.Hide) != 2 || v.Hide[0] != "trait" || v.Hide[1] != "value" {
+		t.Fatalf("%+v", v.Hide)
+	}
+}
+
+func TestCheckEmptyAndInvalidColumns(t *testing.T) {
+	path := writeTOML(t, `
+[views.a]
+type = "item"
+kind = "list"
+fields = ["title", ""]
+
+[views.b]
+query = "open-todos"
+kind = "list"
+hide = ["trait name"]
+`)
+	issues := Check(path)
+	joined := ""
+	for _, is := range issues {
+		joined += is.Message + "\n"
+	}
+	if !strings.Contains(joined, "empty fields entry") {
+		t.Fatalf("want empty fields: %s", joined)
+	}
+	if !strings.Contains(joined, "invalid hide entry") {
+		t.Fatalf("want invalid hide: %s", joined)
 	}
 }
 
