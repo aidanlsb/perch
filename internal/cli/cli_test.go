@@ -291,6 +291,44 @@ kind = "board"
 	}
 }
 
+func TestConfigCheckActionWarningsAndErrors(t *testing.T) {
+	warn := writeCfg(t, `
+[views.t]
+query = "q"
+kind = "list"
+[[views.t.actions]]
+key = "s"
+label = "done"
+invoke = "update"
+args = { value = "false" }
+`)
+	ok := runJSON(t, "config", "check", "--config", warn)
+	if !ok.OK || asMap(t, ok.Data)["valid"] != true {
+		t.Fatalf("%+v", ok)
+	}
+	warns := asSlice(t, asMap(t, ok.Data)["warnings"])
+	if len(warns) != 1 {
+		t.Fatalf("warnings %v", warns)
+	}
+	if asMap(t, warns[0])["level"] != "warning" {
+		t.Fatalf("%v", warns[0])
+	}
+
+	bad := writeCfg(t, `
+[views.t]
+query = "q"
+kind = "list"
+[[views.t.actions]]
+key = "j"
+label = "nope"
+invoke = "update"
+`)
+	fail := runJSONErr(t, "config", "check", "--config", bad)
+	if fail.OK || fail.Error == nil || fail.Error.Code != CodeValidationFailed {
+		t.Fatalf("%+v", fail)
+	}
+}
+
 func TestUnknownCommandJSON(t *testing.T) {
 	fail := runJSONErr(t, "views", "explode")
 	if fail.Error == nil || fail.Error.Code != CodeCommandNotFound {

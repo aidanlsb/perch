@@ -28,6 +28,7 @@ const (
 	mutSchemaRenameType  mutKind = "schema_rename_type"
 	mutSchemaRenameField mutKind = "schema_rename_field"
 	mutSaveQuery         mutKind = "save_query"
+	mutCustom            mutKind = "custom"
 )
 
 const unsetPickID = "__unset__"
@@ -81,6 +82,8 @@ type mutState struct {
 	unsetOp       bool
 	dests         map[string]string
 	boardOps      []boardOp
+	action        config.Action
+	after         string
 }
 
 type mutateMsg struct {
@@ -235,6 +238,9 @@ func (m Model) applyConfirmed() (Model, tea.Cmd) {
 		return m.invokeSchemaRenameType(true)
 	case mutSchemaRenameField:
 		return m.invokeSchemaRenameField(true)
+	case mutCustom:
+		m.mut.dryRun = false
+		return m.invokeCustom(nil)
 	}
 	return m, nil
 }
@@ -349,6 +355,10 @@ func (m Model) afterApplied(status string) (Model, tea.Cmd) {
 	view := m.mut.view
 	viewName := m.mut.viewName
 	cfgPath := strings.TrimSpace(m.cfgPath)
+	after := m.mut.after
+	if after == "" {
+		after = config.AfterRefresh
+	}
 	m.overlay = overlayNone
 	m.errMsg = ""
 	m.status = status
@@ -387,13 +397,12 @@ func (m Model) afterApplied(status string) (Model, tea.Cmd) {
 		p.clearMarks()
 	}
 	m.clearMut()
-	if reloadSchema {
+	if reloadSchema && after != config.AfterExit {
 		m.overlays = nil
 		return m, fetchStartup(m.client, true)
 	}
 	m.dropQueryCache()
 	m.applyOverlaysToPanes(restore)
-	m, cmd := m.liveRefetch(true)
 	if restore != "" {
 		for _, p := range m.panes {
 			if p == nil {
@@ -403,6 +412,13 @@ func (m Model) afterApplied(status string) (Model, tea.Cmd) {
 			p.keepCursor = true
 		}
 	}
+	if after == config.AfterExit {
+		return m, tea.Quit
+	}
+	if after == config.AfterNone {
+		return m, nil
+	}
+	m, cmd := m.liveRefetch(true)
 	return m, cmd
 }
 

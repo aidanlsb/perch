@@ -1,6 +1,6 @@
 ---
 name: perch
-description: "Manage Perch views and panel layouts through the perch CLI. Use when listing, adding, showing, or removing views/layouts, validating config.toml, opening a named view, layout, saved query, type, or Home (`perch <target>`), or wiring {{selected}} bindings. Do not edit Perch config by hand or assume a vault schema."
+description: "Manage Perch views, panel layouts, and per-view actions through the perch CLI and config.toml. Use when listing, adding, showing, or removing views/layouts, declaring [[views.name.actions]] hotkeys, validating config.toml, opening a named view, layout, saved query, type, or Home (`perch <target>`), or wiring {{selected}} bindings. Do not assume a vault schema."
 version: 1
 ---
 
@@ -11,9 +11,10 @@ and mutation goes through `rvn api`. Perch never writes vault files
 itself; `set` / `unset` / `new` / `daily` / `schema_*` and the rest go
 through `POST /v1/invoke`.
 
-Use this skill whenever the user wants Perch views or layouts created, listed,
-changed, validated, or opened. Drive Perch through its CLI. Do not edit
-`config.toml` by hand and do not operate the TUI.
+Use this skill whenever the user wants Perch views, layouts, or per-view
+actions created, listed, changed, validated, or opened. Drive structure
+through the CLI. Append `[[views.<name>.actions]]` tables for custom
+hotkeys (the CLI cannot add those yet). Do not operate the TUI.
 
 ## Operating rules
 
@@ -21,13 +22,17 @@ changed, validated, or opened. Drive Perch through its CLI. Do not edit
 - The envelope is Raven's: `{ "ok": true, "data": ... }` or
   `{ "ok": false, "error": { "code": "...", "message": "..." } }` with a
   nonzero exit. `error.details` may add line numbers or names.
-- Prefer `perch views` / `perch layouts` / `perch config` over editing
-  `~/.config/perch/config.toml` or driving the TUI.
+- Prefer `perch views` / `perch layouts` / `perch config` over rewriting
+  `~/.config/perch/config.toml` or driving the TUI. Per-view actions are
+  `[[views.<name>.actions]]` tables; add those after `views add`, then
+  `perch config check --json`.
 - `perch config check --json` is structural only. It does not talk to a vault
-  and does not consult `GET /v1/schema`.
-- Do not assume a vault schema. Type, query, and field names in examples
-  (`item`, `task`, `state`, `when`) are not reserved. Discover names with
-  `rvn schema --json` or `rvn query` if the user has not given them.
+  and does not consult `GET /v1/schema`. It does check invoke names against
+  the known `rvn api` command surface, templates, and action keys.
+- Do not assume a vault schema. Type, query, field, and trait names in
+  examples (`item`, `task`, `state`, `when`, `todo`) are not reserved.
+  Discover names with `rvn schema --json` or `rvn query` if the user has
+  not given them.
 - The TUI type picker (`Space t`) lists every schema type as a plain list.
   Do not invent board or date views from the schema. Only views the user
   (or you, via the CLI) declare exist. List, board, and date work over
@@ -47,10 +52,11 @@ current view. Bare `t` `d` `q` `f` do nothing in normal mode (on Home,
 range-select, `ctrl-a` select all visible); `Space v` is still the views
 picker. Bare
 `s` sets a field or trait, `x` toggles a trait, `c` creates an object,
-`H`/`L` move a board card. With a non-empty selection those mutations
-(and `Space a` move / reclassify / delete / set field) apply to every
-selected row after one confirmation; create and capture stay
-single-target. `x` on several traits uses the first item's toggled
+`H`/`L` move a board card. Config `[[views.*.actions]]` keys override
+those builtins in that view only. With a non-empty selection those
+mutations (and `Space a` move / reclassify / delete / set field, and
+invoke actions) apply to every selected row after one confirmation;
+create, capture, and `open` actions stay single-target (cursor row). `x` on several traits uses the first item's toggled
 value (bool: all true or all false; two-value enum: the other value;
 larger enums: one picker). `q` does not quit (`ctrl+c` quits). `esc` /
 `backspace` unwind local focus then pop Home/browse/note history; `esc`
@@ -64,7 +70,7 @@ vault field, type, or trait names.
 A view is exactly one of **type** (a schema type name) or **query** (a Raven
 saved query name), plus one presentation: **list**, **board** (grouped by an
 enum or ref field), or **date** (grouped by a date/datetime field). Inline
-RQL is not allowed in config. Optional `inputs` are sent with saved-query
+RQL is not allowed on a view except as `open.query` on an action. Optional `inputs` are sent with saved-query
 `query` calls. Exactly one of `--type` or `--query` is required; `--source`
 is rejected.
 
@@ -122,6 +128,64 @@ Bound panels update as the driving selection moves. Enter in the driving panel
 moves focus to the bound panel. Do not invent a bind target the layout does
 not name.
 
+## View actions
+
+Perch does not know any vault's types, traits, or fields. Custom workflows
+are `[[views.<name>.actions]]` on a view. Layout panels inherit from that
+view. Each action has `key`, `label`, and exactly one of `invoke` or
+`open`. No shell.
+
+```toml
+[views.todos]
+query = "open-todos"
+kind = "list"
+
+[[views.todos.actions]]
+key = "d"
+label = "done"
+invoke = "update"
+args = { value = "false" }
+after = "exit"
+
+[views.projects]
+type = "item"
+kind = "board"
+group_by = "state"
+
+[[views.projects.actions]]
+key = "o"
+label = "open"
+invoke = "set"
+args = { state = "open" }
+
+[[views.projects.actions]]
+key = "t"
+label = "open todos"
+open = { query = "trait:todo refs:{{id}}" }
+```
+
+- `invoke` is a `POST /v1/invoke` command (`update`, `set`, `unset`,
+  `delete`, …). Missing identity args are filled from the row: `update`
+  gets `trait_id`, `set`/`unset`/`delete`/`reclassify` get `reference`,
+  `move` gets `source`. Extra `set` keys become `fields-json`.
+- `open.query` is inline RQL (the one exception to "no RQL in config").
+  `open.view` opens a named view as a new history pane.
+- Templates substitute values only: `{{id}}`, `{{path}}`, `{{line}}`,
+  `{{type}}`, `{{value}}`, `{{fields.<name>}}`. Unknown names fail
+  `config check`.
+- `confirm` defaults to false. Destructive commands still dry-run then
+  confirm. Multi-select invoke: sequential, one confirmation, partial
+  failures reported, one refresh, cursor kept. `open` uses the cursor.
+- `after` is `refresh` (default), `exit` (quit after success; a triage
+  loop is `perch todos` then `d`), or `none`.
+- Reserved keys (`j`/`k`/`q`/`esc`/`Space`/`enter`/`tab`/`v`/`?`/…) are
+  errors. Overriding `s`/`x`/`c`/`H`/`L`/… warns. `Space a` lists this
+  view's actions first.
+
+Discover real command names with `rvn api` / `GET /v1/commands`. Do not
+invent trait or field names. After writing actions, `perch config check
+--json`. `valid` is true when only warnings remain (`data.warnings`).
+
 ## Config
 
 ```bash
@@ -131,8 +195,10 @@ perch config check --json
 
 Default path is `~/.config/perch/config.toml` (`--config` or `PERCH_CONFIG`
 override). `check` prints `path:line: message` and, with `--json`, the same
-list in `error.details.errors`. It validates kinds, `group_by`, layout trees,
-and unknown view references. It does not call Raven.
+list in `error.details.errors` (warnings in `data.warnings`). It validates
+kinds, `group_by`, layout trees, unknown view references, and view actions
+(keys, templates, invoke vs open, known command names). It does not call
+Raven.
 
 After writes, run `perch config check --json`. If it fails, fix through the
 CLI; do not patch the TOML.
@@ -215,15 +281,16 @@ that receipt are left alone.
 ## Typical flow
 
 1. `perch config path --json` and `perch config check --json`.
-2. Discover real type/query/field names with Raven if the user did not give them.
+2. Discover real type/query/field/trait names with Raven if the user did not give them.
    Do not reuse example names from this skill unless they exist in the vault.
 3. `perch views add … --json` and `perch layouts add … --json`.
-4. `perch config check --json`.
+4. If the user wants per-view hotkeys, append `[[views.<name>.actions]]`
+   tables (do not rewrite the rest of the file). Then `perch config check --json`.
 5. `perch <target>` (or `perch open <target>`) only if the user wants the TUI.
 
 ## Safety
 
-- Do not `sed`, `awk`, or overwrite `config.toml`.
+- Do not `sed`, `awk`, or overwrite `config.toml`. Append action tables only.
 - Do not write to the Raven vault from Perch.
 - Do not assume `type:section` or any other type exists.
 - Do not create board or date views unless the user named a `group_by` field

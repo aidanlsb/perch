@@ -7,7 +7,7 @@ does not write vault files itself.
 
 ## Install
 
-Requires Go 1.27.3+ and a `rvn` binary on `PATH`.
+Requires Go 1.27.4+ and a `rvn` binary on `PATH`.
 
 ```bash
 go install github.com/aidanlsb/perch/cmd/perch@latest
@@ -53,7 +53,8 @@ pass a token, Perch connects and leaves it running.
 A **view** is exactly one of **type** (a schema type name) or **query**
 (a Raven saved query name), plus one presentation: **list**, **board**
 (grouped by an enum or ref field), or **date** (grouped by a
-date/datetime field). Inline RQL is not allowed in config; `:` in the
+date/datetime field). Inline RQL is not allowed on a view except as
+`open.query` on a `[[views.*.actions]]` entry; `:` in the
 TUI runs an ad-hoc query. `S` saves that query in Raven
 (`query_saved_set`) and writes `[views.<name>]` with `query = "<name>"`.
 Optional `inputs` are
@@ -128,6 +129,68 @@ panels = [
   { query = "inbox", bind = "projects", kind = "list" },
 ]
 ```
+
+### View actions
+
+`[[views.<name>.actions]]` declares per-view hotkeys. Perch assumes nothing
+about a vault schema; every vault-specific command is this config. Each
+action has a `key`, a `label`, and exactly one of `invoke` (an `rvn api`
+`POST /v1/invoke` command) or `open` (`query` of inline RQL, or `view` of
+another named view). `args` values are templates:
+`{{id}}`, `{{path}}`, `{{line}}`, `{{type}}`, `{{value}}` (trait value),
+`{{fields.<name>}}`. Unknown variables are a config error. There are no
+conditionals or loops. Actions never run a shell.
+
+```toml
+[views.todos]
+query = "open-todos"
+kind = "list"
+
+[[views.todos.actions]]
+key = "d"
+label = "done"
+invoke = "update"
+args = { value = "false" }
+after = "exit"
+
+[views.projects]
+type = "item"
+kind = "board"
+group_by = "state"
+
+[[views.projects.actions]]
+key = "o"
+label = "open"
+invoke = "set"
+args = { state = "open" }
+
+[[views.projects.actions]]
+key = "t"
+label = "open todos"
+open = { query = "trait:todo refs:{{id}}" }
+```
+
+`confirm` defaults to false. Destructive commands (`delete`, `move`,
+schema-remove, …) still use the existing dry-run then confirm path.
+`after` is `refresh` (default), `exit` (quit after a successful apply —
+`perch todos`, mark done, leave), or `none`. With a multi-select,
+invoke runs sequentially per object, one confirmation, per-object
+overlay, one refresh, cursor preserved; partial failures stay on
+screen. `open` always uses the cursor row.
+
+Custom keys override built-in single-key bindings (`s`, `x`, `c`, …)
+for that view only. `j`/`k`/`q`/`esc`/`Space`/`enter`/`tab`/`v`/`?` and
+other navigation keys are reserved. `perch config check` errors on
+reserved keys, duplicate keys, missing `key`/`label`, both or neither
+of `invoke`/`open`, bad templates, and unknown command names (checked
+against the known `rvn api` surface). Collisions with overridable
+builtins are warnings. Layout panels inherit actions from their named
+view. `Space a` lists this view's actions first, then the global
+create/edit/schema menu. `?` help and the footer list them too.
+
+Identity args are filled in when missing: `update` gets `trait_id`,
+`set`/`unset`/`delete`/`reclassify` get `reference`, `move` gets
+`source`. Extra `set` keys become `fields-json`.
 
 Exactly one of `type` or `query` is required on a view. Renderer keys
 (`kind`, `group_by`, `fields`, `sort`, `filter`, `granularity`) sit
@@ -224,9 +287,11 @@ process exits nonzero. `error.details` may add line numbers or names.
 | `SKILL_PATH_UNRESOLVED` | Install root could not be resolved; pass `--dest` |
 
 `config check` prints `path:line: message` and, with `--json`, puts the same
-list in `error.details.errors`. It does not talk to a vault. Writes are
-temp-file + rename, keep comments on untouched tables, and refuse to save
-anything the validator would reject.
+list in `error.details.errors` (warnings in `data.warnings` when `valid` is
+true). It does not talk to a vault. Invoke names are checked against the
+known `rvn api` command surface. Writes are temp-file + rename, keep
+comments on untouched tables, and refuse to save anything the validator
+would reject.
 
 `--layout` is `kind=board,group_by=state,fields=state,when`. Commas inside
 `fields` belong to the list (`fields=state,when`). `--from` is a TOML or JSON
@@ -279,7 +344,7 @@ the navigation menu (Home is the first item).
 | `Space v` | Saved views and layouts |
 | `ctrl-p` / `Space f` | Notes: fuzzy over the `objects` corpus (paginated, cached, background), plus Raven `search` after two characters |
 | `Space s` | Full-text content search (`POST /v1/invoke` command `search`) |
-| `Space a` | Actions: new object, capture, set field/trait, move, reclassify, delete, schema |
+| `Space a` | Actions: this view's config actions, then new object, capture, set field/trait, move, reclassify, delete, schema |
 | `/` | Fuzzy search in the current view; `n` / `N` next/previous hit |
 | `:` | Ad-hoc RQL |
 | `,` / `Space ,` | Config at the current view's entry |
@@ -344,7 +409,8 @@ into a fuzzy picker; it does not close it). `ctrl+c` quits.
 | `Space v` | Views and layouts |
 | `ctrl-p` / `Space f` | Notes picker |
 | `Space s` | Full-text content search |
-| `Space a` | Actions menu |
+| `Space a` | Actions menu (this view first, then create / edit / schema) |
+| view keys | Config `[[views.*.actions]]` hotkeys; override builtins in that view |
 | `v` | Toggle selection and move down |
 | `V` | Range-select (`j`/`k` extend; `v`/`V` commit) |
 | `ctrl-a` | Select all visible rows |

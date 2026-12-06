@@ -182,6 +182,9 @@ func viewData(name string, v config.View, line int) map[string]any {
 	if len(v.Inputs) > 0 {
 		out["inputs"] = v.Inputs
 	}
+	if len(v.Actions) > 0 {
+		out["actions"] = v.Actions
+	}
 	if line > 0 {
 		out["line"] = line
 	}
@@ -219,6 +222,16 @@ func formatView(name string, v config.View) string {
 	}
 	if len(v.Inputs) > 0 {
 		fmt.Fprintf(&b, "\ninputs: %v", v.Inputs)
+	}
+	for _, a := range v.Actions {
+		fmt.Fprintf(&b, "\naction %s: %s", a.Key, a.Label)
+		if a.IsInvoke() {
+			fmt.Fprintf(&b, " invoke %s", a.Invoke)
+		} else if a.OpenQuery() != "" {
+			fmt.Fprintf(&b, " open query %s", a.OpenQuery())
+		} else if a.OpenView() != "" {
+			fmt.Fprintf(&b, " open view %s", a.OpenView())
+		}
 	}
 	return b.String()
 }

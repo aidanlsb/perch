@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/aidanlsb/perch/internal/api"
+	"github.com/aidanlsb/perch/internal/config"
 	tea "github.com/charmbracelet/bubbletea"
 )
 
@@ -302,6 +303,26 @@ func (m Model) onMutateBatch(msg mutateMsg) (Model, tea.Cmd) {
 			label = "set"
 		}
 		return m.finishBatch(msg, "set "+label)
+	case mutCustom:
+		if m.mut.dryRun {
+			return m.confirmCustomBatch(msg.batch)
+		}
+		label := m.mut.action.Label
+		if label == "" {
+			label = m.mut.action.Invoke
+		}
+		if len(msg.batch) > 0 && m.mut.after == config.AfterExit {
+			failed := 0
+			for _, it := range msg.batch {
+				if it.Err != nil {
+					failed++
+				}
+			}
+			if failed > 0 {
+				m.mut.after = config.AfterRefresh
+			}
+		}
+		return m.finishBatch(msg, label)
 	}
 	return m.finishBatch(msg, "ok")
 }
@@ -415,6 +436,8 @@ func (m *Model) rememberBatchItem(kind mutKind, it batchItem) {
 			return
 		}
 		m.rememberSetOverlayFor(it.ID, m.mut.fields, it.Data)
+	case mutCustom:
+		m.rememberCustomItem(it)
 	}
 }
 
