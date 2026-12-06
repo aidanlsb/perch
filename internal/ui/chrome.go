@@ -403,6 +403,21 @@ func rowCursorG(g glyphSet, selected, focused bool) string {
 	return "  "
 }
 
+// paintRow applies a row style to the full width. Inner ANSI (dim cells,
+// Glamour SGR) is stripped first so a later reset cannot punch holes in the
+// background.
+func paintRow(s string, width int, st lipgloss.Style, ellipsis string) string {
+	if width < 1 {
+		return ""
+	}
+	plain := ansi.Strip(s)
+	if i := strings.IndexByte(plain, '\n'); i >= 0 {
+		plain = plain[:i]
+	}
+	plain = truncateTo(plain, width, ellipsis)
+	return st.Width(width).MaxWidth(width).Render(plain)
+}
+
 func selectStyle(selected, focused bool) lipgloss.Style {
 	switch {
 	case selected && focused:

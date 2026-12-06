@@ -7,6 +7,7 @@ import (
 	"github.com/aidanlsb/perch/internal/api"
 	"github.com/aidanlsb/perch/internal/config"
 	"github.com/aidanlsb/perch/internal/frontmatter"
+	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 )
 
@@ -404,4 +405,100 @@ func TestDateGroupHeaderUsesRule(t *testing.T) {
 	if !strings.Contains(out, "▸") {
 		t.Fatalf("unfocused date selection missing:\n%s", out)
 	}
+}
+
+func TestCursorRowBackgroundSpansColumns(t *testing.T) {
+	enableColorProfile(t)
+	for _, dark := range []bool{true, false} {
+		t.Run(map[bool]string{true: "dark", false: "light"}[dark], func(t *testing.T) {
+			lipgloss.SetHasDarkBackground(dark)
+			m := loadBrowse(t)
+			p := m.p()
+			out := m.viewList(p, 80, 8, true)
+			row := selectedANSIRow(t, out, "Alpha")
+			for _, needle := range []string{"Alpha", "projects/a", "2026-10-01", "active"} {
+				if !strings.Contains(ansi.Strip(row), needle) {
+					t.Fatalf("missing %q in %s", needle, ansi.Strip(row))
+				}
+				if !sgrHasBackgroundAt(row, needle) {
+					t.Fatalf("cursor background missing at %q\nansi=%q\nplain=%s", needle, row, ansi.Strip(row))
+				}
+			}
+
+			if len(p.filtered) > 1 {
+				p.ensureSel()
+				p.selected[p.filtered[1].ID] = struct{}{}
+				mout := m.viewList(p, 80, 8, true)
+				mrow := markedIdleANSIRow(t, mout, p.filtered[1].Title)
+				if n := strings.Count(mrow, "\x1b[0m"); n > 1 {
+					t.Fatalf("multi-select mark style reset mid-row (%d resets)\nansi=%q\nplain=%s", n, mrow, ansi.Strip(mrow))
+				}
+				if lipgloss.Width(ansi.Strip(mrow)) != 80 {
+					t.Fatalf("marked row width %d want 80: %q", lipgloss.Width(ansi.Strip(mrow)), ansi.Strip(mrow))
+				}
+			}
+
+			p.listFields = nil
+			p.spec.Fields = nil
+			p.queryKind = "trait"
+			p.objects = sampleTraitRows()
+			p.applyFilterAndGroup(api.TypeSchema{})
+			for i, o := range p.filtered {
+				if strings.Contains(m.displayTitle(o), "talk to tax") {
+					p.listCur = i
+					break
+				}
+			}
+			tout := m.viewList(p, 80, 8, true)
+			trow := selectedANSIRow(t, tout, "talk to tax person")
+			for _, needle := range []string{"talk to tax person", "todo", "true", "daily/2026-07-06.md:7"} {
+				if !strings.Contains(ansi.Strip(trow), needle) {
+					t.Fatalf("trait missing %q in %s", needle, ansi.Strip(trow))
+				}
+				if !sgrHasBackgroundAt(trow, needle) {
+					t.Fatalf("trait cursor background missing at %q\nansi=%q\nplain=%s", needle, trow, ansi.Strip(trow))
+				}
+			}
+
+			m2 := loadNamedView(t, namedViewCfg(), "projects")
+			board := m2.viewBoard(m2.p(), 80, 12, true)
+			brow := selectedANSIRow(t, board, "Beta")
+			if !sgrHasBackgroundAt(brow, "Beta") {
+				t.Fatalf("board cursor background missing\nansi=%q\nplain=%s", brow, ansi.Strip(brow))
+			}
+		})
+	}
+}
+
+func selectedANSIRow(t *testing.T, out, needle string) string {
+	t.Helper()
+	for _, line := range strings.Split(out, "\n") {
+		plain := ansi.Strip(line)
+		if !strings.Contains(plain, needle) {
+			continue
+		}
+		if strings.Contains(plain, "▸") || strings.Contains(plain, "▌") {
+			return line
+		}
+	}
+	t.Fatalf("no selected row containing %q in\n%s", needle, ansi.Strip(out))
+	return ""
+}
+
+func markedIdleANSIRow(t *testing.T, out, needle string) string {
+	t.Helper()
+	for _, line := range strings.Split(out, "\n") {
+		plain := ansi.Strip(line)
+		if !strings.Contains(plain, needle) {
+			continue
+		}
+		if strings.Contains(plain, "▸") || strings.Contains(plain, "▌") {
+			continue
+		}
+		if strings.Contains(plain, "┃") || strings.Contains(plain, "|") {
+			return line
+		}
+	}
+	t.Fatalf("no marked idle row containing %q in\n%s", needle, ansi.Strip(out))
+	return ""
 }

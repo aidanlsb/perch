@@ -1,8 +1,8 @@
 ◈ perch  home › type:project › projects/a                                       
 Alpha  [project]  projects/a.md                                 ╭─ backlinks… ─╮
 status: active                                                  │▸ people/odin │
-                                                                │──────────────│
-  See [[people/freya]].                                         │preview…      │
+See [[people/freya]].                                           │──────────────│
+                                                                │preview…      │
                                                                 │              │
                                                                 │              │
                                                                 │              │

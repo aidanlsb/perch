@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/aidanlsb/perch/internal/api"
 	"github.com/aidanlsb/perch/internal/frontmatter"
@@ -411,13 +412,13 @@ func (m Model) viewList(v *viewState, width, height int, focused bool) string {
 		cells := rowCells(obj, cols)
 		sel := i == v.listCur
 		marked := v.isMarked(obj.ID)
-		line := rowGutterG(g, sel, marked) + formatRowFlex(cells, widths, flex)
+		line := rowGutterG(g, sel, marked) + formatRowFlex(cells, widths, flex, !sel && !marked)
 		st := selectStyle(sel, focused)
 		if !sel && marked {
 			st = styleRowIdle
 		}
-		if sel {
-			b.WriteString(st.Width(width).Render(truncateTo(line, width, g.Ellipsis)))
+		if sel || marked {
+			b.WriteString(paintRow(line, width, st, g.Ellipsis))
 		} else {
 			b.WriteString(st.Render(truncateTo(line, width, g.Ellipsis)))
 		}
@@ -477,7 +478,11 @@ func (m Model) viewBoard(v *viewState, width, height int, focused bool) string {
 			if !sel && marked {
 				st = styleRowIdle
 			}
-			rows = append(rows, st.Width(colW).Render(truncateTo(line, colW, g.Ellipsis)))
+			if sel || marked {
+				rows = append(rows, paintRow(line, colW, st, g.Ellipsis))
+			} else {
+				rows = append(rows, st.Width(colW).Render(truncateTo(line, colW, g.Ellipsis)))
+			}
 			if showMeta && j-off+1 < visible {
 				if meta := cardMeta(c.Items[j], v.listFields, v.groupBy, m.displayTitle(c.Items[j])); meta != "" {
 					rows = append(rows, styleDim.Width(colW).Render(truncateTo(" "+meta, colW, g.Ellipsis)))
@@ -531,8 +536,8 @@ func (m Model) viewDate(v *viewState, width, height int, focused bool) string {
 			if !sel && marked {
 				st = styleRowIdle
 			}
-			if sel {
-				lines = append(lines, st.Width(width).Render(truncateTo(label, width, g.Ellipsis)))
+			if sel || marked {
+				lines = append(lines, paintRow(label, width, st, g.Ellipsis))
 			} else {
 				lines = append(lines, st.Render(truncateTo(label, width, g.Ellipsis)))
 			}
@@ -704,7 +709,7 @@ func (m Model) viewBacklinkList(width, height int) string {
 		line := rowCursorG(m.g(), sel, focused) + truncateTo(label, max(1, inner-2), m.g().Ellipsis)
 		st := selectStyle(sel, focused)
 		if sel {
-			b.WriteString(st.Width(inner).Render(truncateTo(line, inner, m.g().Ellipsis)))
+			b.WriteString(paintRow(line, inner, st, m.g().Ellipsis))
 		} else {
 			b.WriteString(st.Render(truncateTo(line, inner, m.g().Ellipsis)))
 		}
@@ -762,7 +767,7 @@ func (m Model) viewBacklinkPreview(width, height int) string {
 	if line > 0 && span.ok() {
 		markStart, markEnd = span.start, span.end
 	}
-	b.WriteString(windowLinesSpan(body, span.scroll, max(1, height-used), max(8, width-1), markStart, markEnd, line))
+	b.WriteString(windowLinesSpan(body, span.scroll, max(1, height-used), max(8, width-1), markStart, markEnd))
 	return strings.TrimRight(b.String(), "\n")
 }
 
@@ -1149,19 +1154,38 @@ func (m Model) viewPreview(width, height int) string {
 			body += st.Render(truncateTo(loc, innerW, g.Ellipsis)) + "\n"
 			used++
 		}
+		rendered := m.previewRendered(innerW)
 		markStart, markEnd := -1, -1
-		if m.previewLine > 0 {
-			span := mapSourceSpan(m.preview.Content, m.previewBody, m.previewLine, m.anchorNeedles()...)
+		if m.previewLine > 0 || len(m.anchorNeedles()) > 0 {
+			span := mapSourceSpan(m.preview.Content, rendered, m.previewLine, m.anchorNeedles()...)
 			if span.ok() {
 				markStart, markEnd = span.start, span.end
 			}
 		}
 		winH := max(1, innerH-used)
-		body += windowLinesSpan(m.previewBody, m.previewScroll, winH, innerW, markStart, markEnd, m.previewLine)
-		nLines := strings.Count(m.previewBody, "\n") + 1
-		scroll = scrollState{offset: m.previewScroll, total: nLines, view: winH}
+		off := m.previewScroll
+		if m.previewWidth != innerW {
+			nLines := strings.Count(rendered, "\n") + 1
+			off = mapSourceSpan(m.preview.Content, rendered, m.previewLine, m.anchorNeedles()...).scrollInView(winH, nLines)
+		}
+		body += windowLinesSpan(rendered, off, winH, innerW, markStart, markEnd)
+		nLines := strings.Count(rendered, "\n") + 1
+		scroll = scrollState{offset: off, total: nLines, view: winH}
 	}
 	return m.frameBox(body, width, height, title, focused, scroll)
+}
+
+func (m Model) previewRendered(innerW int) string {
+	if m.preview == nil {
+		return m.previewBody
+	}
+	if innerW < 1 {
+		innerW = 1
+	}
+	if m.previewWidth == innerW && m.previewBody != "" {
+		return m.previewBody
+	}
+	return md.Render(m.previewDoc.Body, innerW)
 }
 
 func (m Model) objectType(id string) string {
@@ -1367,10 +1391,10 @@ func rowCells(obj api.Object, cols []string) []string {
 }
 
 func formatRow(cells []string, widths []int) string {
-	return formatRowFlex(cells, widths, -1)
+	return formatRowFlex(cells, widths, -1, false)
 }
 
-func formatRowFlex(cells []string, widths []int, flex int) string {
+func formatRowFlex(cells []string, widths []int, flex int, dim bool) string {
 	parts := make([]string, len(cells))
 	for i, c := range cells {
 		w := 8
@@ -1379,7 +1403,7 @@ func formatRowFlex(cells []string, widths []int, flex int) string {
 		}
 		text := truncate(c, w)
 		styled := text
-		if flex >= 0 && i != flex && text != "" {
+		if dim && flex >= 0 && i != flex && text != "" {
 			styled = styleDim.Render(text)
 		}
 		pad := w - lipgloss.Width(text)
@@ -1523,11 +1547,32 @@ func truncateLeft(s string, w int, ellipsis string) string {
 	return ellipsis + cellsFrom(plain, start)
 }
 
-func windowLines(s string, offset, height, width int) string {
-	return windowLinesSpan(s, offset, height, width, -1, -1, 0)
+func markPreviewLine(s string, width int) string {
+	plain := strings.TrimRight(ansi.Strip(s), " ")
+	trim := strings.TrimLeft(plain, " \t")
+	lead := lipgloss.Width(plain) - lipgloss.Width(trim)
+	if strings.HasPrefix(trim, "▸") {
+		return truncateTo(plain, width, "…")
+	}
+	rest := trim
+	if r, sz := utf8.DecodeRuneInString(trim); sz > 0 {
+		switch r {
+		case '•', '‣', '●', '○', '–', '—':
+			rest = trim[sz:]
+		}
+	}
+	marked := strings.Repeat(" ", lead) + "▸" + rest
+	if lipgloss.Width(marked) > width {
+		return truncateTo(marked, width, "…")
+	}
+	return marked
 }
 
-func windowLinesSpan(s string, offset, height, width, markStart, markEnd, srcLine int) string {
+func windowLines(s string, offset, height, width int) string {
+	return windowLinesSpan(s, offset, height, width, -1, -1)
+}
+
+func windowLinesSpan(s string, offset, height, width, markStart, markEnd int) string {
 	lines := strings.Split(s, "\n")
 	if offset < 0 {
 		offset = 0
@@ -1538,42 +1583,13 @@ func windowLinesSpan(s string, offset, height, width, markStart, markEnd, srcLin
 	end := min(len(lines), offset+height)
 	slice := lines[offset:end]
 	marked := markStart >= 0 && markEnd >= markStart
-	gutter := 0
-	if srcLine > 0 && marked {
-		gutter = len(fmt.Sprintf("%d", max(1, srcLine))) + 1
-		if gutter < 3 {
-			gutter = 3
-		}
-	}
-	innerW := width
-	if gutter > 0 {
-		innerW = max(1, width-gutter-1)
-	}
 	for i := range slice {
-		body := truncate(slice[i], innerW)
 		hit := marked && offset+i >= markStart && offset+i <= markEnd
-		if gutter > 0 {
-			var num string
-			if hit {
-				num = styleDim.Render(fmt.Sprintf("%*d", gutter-1, srcLine))
-			} else {
-				num = styleDim.Render(fmt.Sprintf("%*s", gutter-1, ""))
-			}
-			if hit {
-				slice[i] = num + styleHeader.Render("▸") + styleRowSel.Width(innerW).Render(body)
-			} else {
-				slice[i] = num + " " + body
-			}
+		if hit {
+			slice[i] = paintRow(markPreviewLine(slice[i], width), width, styleRowSel, "…")
 			continue
 		}
-		if hit {
-			if !strings.HasPrefix(strings.TrimSpace(body), "▸") {
-				body = truncate("▸ "+strings.TrimLeft(body, " "), width)
-			}
-			slice[i] = styleRowSel.Width(width).Render(body)
-		} else {
-			slice[i] = body
-		}
+		slice[i] = truncate(slice[i], width)
 	}
 	for len(slice) < height {
 		slice = append(slice, "")

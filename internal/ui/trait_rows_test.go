@@ -247,12 +247,17 @@ func TestTraitQueryRowsAgainstFakeAPI(t *testing.T) {
 	if m.previewID != "projects/raven" {
 		t.Fatalf("previewID %q", m.previewID)
 	}
-	if m.previewScroll <= 0 {
-		t.Fatalf("preview should scroll to the trait line, got %d", m.previewScroll)
+	span := mapSourceSpan(m.preview.Content, m.previewBody, m.previewLine, m.anchorNeedles()...)
+	if !span.ok() {
+		t.Fatal("preview highlight span missing")
+	}
+	block := strings.Join(strings.Split(m.previewBody, "\n")[span.start:span.end+1], "\n")
+	if !strings.Contains(block, "Ship it") {
+		t.Fatalf("preview highlight missed trait:\n%s", block)
 	}
 	prev := m.viewPreview(48, 16)
 	if !strings.Contains(prev, "Ship it") {
-		t.Fatalf("preview should lead with trait content:\n%s", prev)
+		t.Fatalf("preview should show trait content:\n%s", prev)
 	}
 
 	m, cmd = m.update(key("enter"))

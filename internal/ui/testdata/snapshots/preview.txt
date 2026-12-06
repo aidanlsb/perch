@@ -2,8 +2,8 @@
 ╭─ ▸ project · list · 1/2 ─────────────────────╮╭─ preview ────────────────────╮
 │   title                                status││Alpha                         │
 │▸  Alpha                                active││projects/a.md                 │
-│   Beta                                 idea  ││                              │
-│                                              ││  Hello world.               …│
+│   Beta                                 idea  ││Hello world.                  │
+│                                              ││                              │
 │                                              ││                              │
 │                                              ││                              │
 │                                              ││                              │

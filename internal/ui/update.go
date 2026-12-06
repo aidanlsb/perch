@@ -28,6 +28,7 @@ func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
 		m.width = msg.Width
 		m.height = msg.Height
 		m.recomputeRegions()
+		m.rerenderMarkdown()
 		return m, nil
 	case schemaMsg:
 		return m.onSchema(msg)
@@ -436,12 +437,22 @@ func (m Model) onPreviewRead(msg readMsg) (Model, tea.Cmd) {
 func (m *Model) setPreview(rd *api.ReadResult) {
 	m.preview = rd
 	m.previewDoc = frontmatter.Split(rd.Content)
-	w := m.previewWidth
-	if w < 20 {
-		w = 36
-	}
-	m.previewBody = md.Render(m.previewDoc.Body, w-2)
+	w := m.previewRenderWidth()
+	m.previewWidth = w
+	m.previewBody = md.Render(m.previewDoc.Body, w)
 	m.applyPreviewScroll()
+}
+
+func (m Model) previewRenderWidth() int {
+	pw := m.previewPaneWidth()
+	if pw <= 0 {
+		if m.zoomed && m.zoomTarget() == focusPreview {
+			pw = max(1, m.width)
+		} else {
+			pw = max(previewMinW, m.width*2/5)
+		}
+	}
+	return max(20, pw-2)
 }
 
 func (m *Model) applyPreviewScroll() {
@@ -450,7 +461,29 @@ func (m *Model) applyPreviewScroll() {
 		return
 	}
 	span := mapSourceSpan(m.preview.Content, m.previewBody, m.previewLine, m.anchorNeedles()...)
-	m.previewScroll = span.scroll
+	n := strings.Count(m.previewBody, "\n") + 1
+	m.previewScroll = span.scrollInView(m.previewBodyHeight(), n)
+}
+
+func (m Model) previewBodyHeight() int {
+	h := m.height - 4
+	h -= 3
+	return max(1, h)
+}
+
+func (m *Model) rerenderMarkdown() {
+	if m.note != nil {
+		m.noteBody = md.Render(m.noteDoc.Body, m.noteBodyWidth())
+	}
+	if m.preview == nil {
+		return
+	}
+	w := m.previewRenderWidth()
+	if w != m.previewWidth || m.previewBody == "" {
+		m.previewWidth = w
+		m.previewBody = md.Render(m.previewDoc.Body, w)
+	}
+	m.applyPreviewScroll()
 }
 
 func (m Model) onSearch(msg searchMsg) (Model, tea.Cmd) {

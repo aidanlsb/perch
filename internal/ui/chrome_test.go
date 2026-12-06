@@ -42,6 +42,26 @@ func TestOverlayLineDoesNotSliceANSIByByte(t *testing.T) {
 	}
 }
 
+func TestPaintRowBackgroundCoversFullWidth(t *testing.T) {
+	enableColorProfile(t)
+	for _, dark := range []bool{true, false} {
+		t.Run(map[bool]string{true: "dark", false: "light"}[dark], func(t *testing.T) {
+			lipgloss.SetHasDarkBackground(dark)
+			line := styleDim.Render("Alpha") + "  " + styleDim.Render("projects/a") + "  " + styleDim.Render("active")
+			out := paintRow(line, 60, styleRowSel, "…")
+			plain := ansi.Strip(out)
+			if lipgloss.Width(plain) != 60 {
+				t.Fatalf("width %d want 60: %q", lipgloss.Width(plain), plain)
+			}
+			for _, needle := range []string{"Alpha", "projects/a", "active"} {
+				if !sgrHasBackgroundAt(out, needle) {
+					t.Fatalf("background missing at %q in %q", needle, out)
+				}
+			}
+		})
+	}
+}
+
 func TestOverlayFitsFrame(t *testing.T) {
 	base := strings.Repeat("row-content-here\n", 24)
 	modal := modalFrame("keys · browse", strings.Repeat("bind line\n", 30), 40)
@@ -123,4 +143,61 @@ func TestCellsFromSkipsDisplayWidth(t *testing.T) {
 	if got := cellsPrefix(s, 5); got != "hello" {
 		t.Fatalf("prefix %q", got)
 	}
+}
+
+// sgrHasBackgroundAt reports whether a background or reverse is active at the
+// first visible occurrence of needle. Inner \x1b[0m resets count as off.
+func sgrHasBackgroundAt(s, needle string) bool {
+	plain := ansi.Strip(s)
+	target := strings.Index(plain, needle)
+	if target < 0 {
+		return false
+	}
+	bg := false
+	visible := 0
+	i := 0
+	for i < len(s) {
+		if s[i] == 0x1b && i+1 < len(s) && s[i+1] == '[' {
+			j := i + 2
+			for j < len(s) {
+				c := s[j]
+				if (c >= '0' && c <= '9') || c == ';' || c == ':' {
+					j++
+					continue
+				}
+				break
+			}
+			if j < len(s) && s[j] == 'm' {
+				bg = sgrBgOn(bg, s[i+2:j])
+				i = j + 1
+				continue
+			}
+		}
+		if visible == target {
+			return bg
+		}
+		visible++
+		i++
+	}
+	return bg
+}
+
+func sgrBgOn(bg bool, params string) bool {
+	if params == "" {
+		return false
+	}
+	parts := strings.Split(params, ";")
+	for i := 0; i < len(parts); i++ {
+		switch parts[i] {
+		case "0":
+			bg = false
+		case "7":
+			bg = true
+		case "27", "49":
+			bg = false
+		case "48":
+			bg = true
+		}
+	}
+	return bg
 }

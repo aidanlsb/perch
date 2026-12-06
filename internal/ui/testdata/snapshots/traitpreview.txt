@@ -1,0 +1,24 @@
+◈ perch  home › type:project › project                                          
+╭─ ▸ project · list · 1/1 ─────────────────────╮╭─ preview ────────────────────╮
+│   content                 source             ││Ship it @priority(high)       │
+│▸  Ship it @priority(hig…  projects/raven.md:8││Raven                         │
+│                                              ││projects/raven.md:8           │
+│                                              ││word word word word word word │
+│                                              ││word word word word word word █
+│                                              ││word word word word word word █
+│                                              ││word word word word word word █
+│                                              ││word word word word word word █
+│                                              ││word word word word word word █
+│                                              ││word word word word word word █
+│                                              ││word word word word word word █
+│                                              ││word word word                █
+│                                              ││                              █
+│                                              ││• short item                  █
+│                                              ││▸ this is a long list item    █
+│                                              ││▸containing Ship it           █
+│                                              ││▸@priority(high) and extra    █
+│                                              ││▸words so wrapping is         █
+│                                              ││▸guaranteed in a narrow previ…█
+│                                              ││• another item                █
+╰──────────────────────────────────────────────╯╰──────────────────────────────╯
+ctrl-hjkl panels  jk list  enter  v sel  s set  c new  space …  ? help          

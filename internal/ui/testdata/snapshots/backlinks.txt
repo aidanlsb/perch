@@ -1,12 +1,12 @@
 ◈ perch  home › type:project › projects/a                                       
 Alpha  [project]  projects/a.md                                 ╭─ ▸ backlin… ─╮
 status: active                                                  │▸ Odin:2      │
-                                                                │  see [[proje…│
-  See [[people/freya]].                                         │──────────────│
+See [[people/freya]].                                           │  see [[proje…│
+                                                                │──────────────│
                                                                 │people/odin.m…│
-                                                                │ 2▸  intro …  │
-                                                                │ 2▸  [[proj…  │
-                                                                │ 2▸  this l…  │
+                                                                │▸intro see    │
+                                                                │▸[[projects/… │
+                                                                │▸this line m… │
                                                                 │              │
                                                                 │              │
                                                                 │              │
