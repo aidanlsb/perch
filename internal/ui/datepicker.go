@@ -94,8 +94,8 @@ func datePickerNavKey(key string) bool {
 	return false
 }
 
-// handle applies a key. confirmed/cancelled are mutually exclusive.
-func (p *datePicker) handle(key, text string) (confirmed, cancelled bool) {
+// handle applies a key. confirmed/canceled are mutually exclusive.
+func (p *datePicker) handle(key, text string) (confirmed, canceled bool) {
 	if p.typing {
 		switch key {
 		case "esc":

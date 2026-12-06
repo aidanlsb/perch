@@ -110,10 +110,6 @@ func (in ActionInput) PromptLabel() string {
 	return "value"
 }
 
-func (in ActionInput) inputNames() map[string]bool {
-	return map[string]bool{in.Name: true}
-}
-
 func normalizeInput(in ActionInput, i int) (ActionInput, []Issue) {
 	var issues []Issue
 	prefix := fmt.Sprintf("inputs[%d]", i)

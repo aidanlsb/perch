@@ -62,11 +62,12 @@ func (m Model) keysDate(msg tea.KeyMsg) (Model, tea.Cmd) {
 			return m.openDailyDate(m.dateCur)
 		}
 	}
-	if m.datePurpose == "value" {
+	switch m.datePurpose {
+	case "value":
 		m.status = "date " + m.dateCur
-	} else if m.datePurpose == "input" {
+	case "input":
 		m.status = m.mut.promptLabel + " " + m.dateCur
-	} else {
+	default:
 		m.status = "daily " + m.dateCur
 	}
 	if m.datePick.err != "" {
@@ -90,15 +91,6 @@ func (m *Model) syncDatePickFromCur() {
 	}
 	m.datePick = newDatePicker(today, cur, time.Time{}, prompt, "")
 	m.datePick.optional = m.mut.optional
-}
-
-func (m *Model) shiftDateCur(days int) {
-	if m.datePick.today.IsZero() {
-		m.syncDatePickFromCur()
-	}
-	m.datePick.shiftDays(days)
-	m.dateCur = m.datePick.output()
-	m.status = "daily " + m.dateCur
 }
 
 func (m Model) openDailyDate(date string) (Model, tea.Cmd) {

@@ -442,7 +442,7 @@ func TestActionInputOnceThenMultiInvoke(t *testing.T) {
 	if m.dateCur != "2026-12-09" {
 		t.Fatalf("typed +3d = %s err=%s", m.dateCur, m.datePick.err)
 	}
-	m, cmd = m.update(key("enter"))
+	m, _ = m.update(key("enter"))
 	if m.overlay != overlayConfirm {
 		t.Fatalf("multi should confirm, overlay=%v", m.overlay)
 	}
