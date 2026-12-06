@@ -34,6 +34,21 @@ func (m Model) actionByKey(key string) (config.Action, bool) {
 	return config.Action{}, false
 }
 
+func actInputs(act config.Action, vals map[string]string) map[string]string {
+	if len(act.Inputs) == 0 {
+		return vals
+	}
+	out := make(map[string]string, len(act.Inputs))
+	for _, in := range act.Inputs {
+		if vals == nil {
+			out[in.Name] = ""
+			continue
+		}
+		out[in.Name] = vals[in.Name]
+	}
+	return out
+}
+
 func actionRow(o api.Object) config.Row {
 	typ := strings.TrimSpace(o.Type)
 	if typ == "" {
@@ -50,6 +65,9 @@ func actionRow(o api.Object) config.Row {
 }
 
 func (m Model) runViewAction(act config.Action) (Model, tea.Cmd) {
+	if act.HasInputs() {
+		return m.startActionInputs(act)
+	}
 	if act.IsOpen() {
 		return m.runOpenAction(act)
 	}
@@ -203,7 +221,9 @@ func (m Model) invokeCustom(byID map[string]api.Object) (Model, tea.Cmd) {
 			if !ok {
 				obj = api.Object{ID: id}
 			}
-			args, err := config.PrepareInvokeArgs(act.Invoke, act.ArgStrings(), actionRow(obj))
+			row := actionRow(obj)
+			row.Inputs = actInputs(act, m.mut.inputVals)
+			args, err := config.PrepareInvokeArgs(act.Invoke, act.ArgStrings(), row)
 			if err != nil {
 				items = append(items, batchItem{ID: id, Err: err})
 				continue

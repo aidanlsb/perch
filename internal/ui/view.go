@@ -974,62 +974,26 @@ func pickerRowLineG(g glyphSet, it pickItem, width int, selected bool) string {
 }
 
 func (m Model) viewDatePicker() string {
-	cur, ok := parseDailyID(m.dateCur)
-	if !ok {
-		cur = time.Now()
-	}
-	today, todayOK := parseDailyID(m.todayID())
-	var b strings.Builder
-	label := "daily  "
-	if m.datePurpose == "value" {
-		label = "date  "
-	}
-	b.WriteString(styleHeader.Render(m.g().Cursor+" ") + cur.Format("Monday 2006-01-02") + "\n")
-	b.WriteString(styleDim.Render(cur.Format("January 2006")) + "\n")
-	b.WriteString(styleDim.Render("Su Mo Tu We Th Fr Sa") + "\n")
-	first := time.Date(cur.Year(), cur.Month(), 1, 0, 0, 0, 0, time.UTC)
-	startPad := int(first.Weekday())
-	days := daysInMonth(cur)
-	col := 0
-	for i := 0; i < startPad; i++ {
-		b.WriteString("   ")
-		col++
-	}
-	for d := 1; d <= days; d++ {
-		day := time.Date(cur.Year(), cur.Month(), d, 0, 0, 0, 0, time.UTC)
-		label := fmt.Sprintf("%2d", d)
-		switch {
-		case sameDay(day, cur):
-			label = styleRowSel.Render(label)
-		case todayOK && sameDay(day, today):
-			label = styleOk.Render(label)
+	p := m.datePick
+	if p.today.IsZero() {
+		today := m.todayTime()
+		cur := today
+		if t, ok := parseDailyID(m.dateCur); ok {
+			cur = t
 		}
-		b.WriteString(label)
-		col++
-		if col == 7 {
-			b.WriteByte('\n')
-			col = 0
-		} else {
-			b.WriteByte(' ')
-		}
+		p = newDatePicker(today, cur, time.Time{}, "date", "")
 	}
-	if col != 0 {
-		b.WriteByte('\n')
-	}
-	hint := "h/l day  j/k week  t today  enter"
-	if m.datePurpose == "value" && m.mut.optional {
-		hint += "  ctrl-d unset"
-	}
-	b.WriteString(styleDim.Render(hint))
-	title := strings.TrimSpace(label)
+	title := strings.TrimSpace(p.prompt)
 	if title == "" {
-		title = "date"
+		switch m.datePurpose {
+		case "value", "input":
+			title = "date"
+		default:
+			title = "daily"
+		}
 	}
-	return m.modalFrame(title, strings.TrimRight(b.String(), "\n"), min(36, m.width-4))
-}
-
-func daysInMonth(t time.Time) int {
-	return time.Date(t.Year(), t.Month()+1, 0, 0, 0, 0, 0, time.UTC).Day()
+	body := p.view(m.g(), min(64, m.width-6))
+	return m.modalFrame(title, body, min(64, m.width-4))
 }
 
 func sameDay(a, b time.Time) bool {
@@ -1049,6 +1013,9 @@ func (m Model) viewPrompt() string {
 		label = "value"
 	}
 	body := styleHeader.Render(m.g().Cursor+" ") + m.mut.promptBuf + m.g().Thumb
+	if err := strings.TrimSpace(m.mut.inputErr); err != "" {
+		body += "\n" + styleErr.Render(err)
+	}
 	return m.modalFrame(label, body, min(56, m.width-4))
 }
 

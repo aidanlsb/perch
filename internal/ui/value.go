@@ -3,8 +3,11 @@ package ui
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/aidanlsb/perch/internal/api"
+	"github.com/aidanlsb/perch/internal/config"
+	"github.com/aidanlsb/perch/internal/dateparse"
 	tea "github.com/charmbracelet/bubbletea"
 )
 
@@ -331,14 +334,14 @@ func (m Model) afterFieldPicked(name string) (Model, tea.Cmd) {
 
 func (m Model) openValueWidget() (Model, tea.Cmd) {
 	fs := m.mut.schema
-	base, array := api.ParseFieldType(fs.Type)
-	if array {
+	_, array := api.ParseFieldType(fs.Type)
+	if array && config.WidgetForType(fs.Type) != config.WidgetRef {
 		return m.openPrompt(fs.Type, m.mut.current, m.mut.optional)
 	}
-	switch strings.ToLower(base) {
-	case "enum":
+	switch config.WidgetForType(fs.Type) {
+	case config.WidgetChoice:
 		return m.openEnumPicker()
-	case "bool", "boolean":
+	case config.WidgetBool:
 		if m.mut.kind == mutTrait {
 			return m.applyTraitValue(toggleBool(m.mut.current))
 		}
@@ -351,10 +354,12 @@ func (m Model) openValueWidget() (Model, tea.Cmd) {
 			return m.applySetFields(map[string]any{m.mut.field: val})
 		}
 		return m.openBoolPicker()
-	case "ref":
+	case config.WidgetRef:
 		return m.openRefPicker()
-	case "date":
+	case config.WidgetDate:
 		return m.openDateValue()
+	case config.WidgetNumber:
+		return m.openPrompt("number", m.mut.current, m.mut.optional)
 	default:
 		label := fs.Type
 		if label == "" {
@@ -368,10 +373,16 @@ func (m Model) openEnumPicker() (Model, tea.Cmd) {
 	m.overlay = overlayPicker
 	m.pickerKind = pickerValues
 	m.pickerQ = ""
-	m.mut.step = "value"
+	if m.mut.step != "input" {
+		m.mut.step = "value"
+	}
 	var items []pickItem
 	if m.mut.optional {
-		items = append(items, pickItem{Kind: pickerValues, Label: "[unset]", ID: unsetPickID, Unset: true})
+		skip := "[unset]"
+		if m.collectingActionInput() {
+			skip = "[skip]"
+		}
+		items = append(items, pickItem{Kind: pickerValues, Label: skip, ID: unsetPickID, Unset: true})
 	}
 	cur := 0
 	for _, v := range m.mut.schema.Values {
@@ -409,11 +420,17 @@ func (m Model) openRefPicker() (Model, tea.Cmd) {
 	m.overlay = overlayPicker
 	m.pickerKind = pickerRefs
 	m.pickerQ = ""
-	m.mut.step = "value"
+	if m.mut.step != "input" {
+		m.mut.step = "value"
+	}
 	target := strings.TrimSpace(m.mut.schema.Target)
 	var items []pickItem
 	if m.mut.optional {
-		items = append(items, pickItem{Kind: pickerRefs, Label: "[unset]", ID: unsetPickID, Unset: true})
+		skip := "[unset]"
+		if m.collectingActionInput() {
+			skip = "[skip]"
+		}
+		items = append(items, pickItem{Kind: pickerRefs, Label: skip, ID: unsetPickID, Unset: true})
 	}
 	for _, o := range m.noteIndex {
 		if target != "" && o.Type != target {
@@ -452,11 +469,21 @@ func (m Model) openRefPicker() (Model, tea.Cmd) {
 func (m Model) openDateValue() (Model, tea.Cmd) {
 	m.overlay = overlayDate
 	m.datePurpose = "value"
-	cur := strings.TrimSpace(m.mut.current)
-	if !isDailyNoteID(cur) {
-		cur = m.todayID()
+	today := m.todayTime()
+	cur := today
+	var mark time.Time
+	if raw := strings.TrimSpace(m.mut.current); raw != "" {
+		if t, err := dateparse.Parse(raw, today); err == nil {
+			cur = t
+			mark = t
+		} else if t, ok := parseDailyID(raw); ok {
+			cur = t
+			mark = t
+		}
 	}
-	m.dateCur = cur
+	m.datePick = newDatePicker(today, cur, mark, "date", "")
+	m.datePick.optional = m.mut.optional
+	m.dateCur = m.datePick.output()
 	m.status = "date " + m.dateCur
 	return m, nil
 }
@@ -478,6 +505,12 @@ func (m Model) openChoicePicker(title string, ids []string, step string) (Model,
 }
 
 func (m Model) confirmMutPicker(it pickItem) (Model, tea.Cmd) {
+	if m.collectingActionInput() && (m.pickerKind == pickerRefs || m.pickerKind == pickerValues) {
+		if it.Unset || it.ID == unsetPickID {
+			return m.commitActionInput("")
+		}
+		return m.commitActionInput(it.ID)
+	}
 	if it.Unset || it.ID == unsetPickID {
 		return m.applyUnset()
 	}
@@ -553,12 +586,15 @@ func (m Model) afterChoice(id string) (Model, tea.Cmd) {
 
 func (m Model) commitValue(raw string) (Model, tea.Cmd) {
 	switch m.mut.kind {
+	case mutCustom:
+		return m.commitActionInput(raw)
 	case mutTrait:
 		return m.applyTraitValue(raw)
 	case mutSet:
 		val, err := api.CoerceFieldValue(m.mut.schema.Type, raw)
 		if err != nil {
-			m.errMsg = err.Error()
+			m.mut.inputErr = err.Error()
+			m.status = err.Error()
 			return m, nil
 		}
 		return m.applySetFields(map[string]any{m.mut.field: val})

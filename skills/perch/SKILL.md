@@ -150,6 +150,13 @@ invoke = "update"
 args = { value = "false" }
 after = "exit"
 
+[[views.todos.actions]]
+key = "D"
+label = "due"
+invoke = "trait_add"
+args = { trait = "due", value = "{{input.date}}" }
+inputs = [ { name = "date", schema = "trait:due", prompt = "Due date" } ]
+
 [views.projects]
 type = "item"
 kind = "board"
@@ -168,14 +175,26 @@ open = { query = "trait:todo refs:{{id}}" }
 ```
 
 - `invoke` is a `POST /v1/invoke` command (`update`, `set`, `unset`,
-  `delete`, …). Missing identity args are filled from the row: `update`
-  gets `trait_id`, `set`/`unset`/`delete`/`reclassify` get `reference`,
-  `move` gets `source`. Extra `set` keys become `fields-json`.
+  `delete`, `trait_add`, …). Missing identity args are filled from the
+  row: `update` gets `trait_id`, `set`/`unset`/`delete`/`reclassify` /
+  `trait_add` get `reference`, `move` gets `source`. Extra `set` keys
+  become `fields-json`.
 - `open.query` is inline RQL (the one exception to "no RQL in config").
   `open.view` opens a named view as a new history pane.
 - Templates substitute values only: `{{id}}`, `{{path}}`, `{{line}}`,
-  `{{type}}`, `{{value}}`, `{{fields.<name>}}`. Unknown names fail
-  `config check`.
+  `{{type}}`, `{{value}}`, `{{fields.<name>}}`, `{{input.<name>}}`.
+  Unknown names fail `config check`.
+- Collect user input with `inputs = [ { name, schema | kind, … } ]`.
+  Exactly one of `schema` (`trait:<name>` or `field:<type>.<field>`) or
+  `kind` (`text`, `date`, `choice` with `options`, `ref` with `query`).
+  Never infer a binding from arg names. The widget follows the schema
+  type: date/datetime picker, enum list, bool yes/no, ref picker,
+  number, text. Valueless traits skip the input. `required`/`default`
+  come from the schema; an input `default` overrides. Values are
+  validated before invoke. Collect once, apply to every selected row;
+  Esc cancels. `perch config check` validates syntax and template
+  names, not vault existence (the TUI warns on schema load / `r`
+  refresh).
 - `confirm` defaults to false. Destructive commands still dry-run then
   confirm. Multi-select invoke: sequential, one confirmation, partial
   failures reported, one refresh, cursor kept. `open` uses the cursor.

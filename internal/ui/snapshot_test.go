@@ -241,6 +241,7 @@ func snapshotSurfaces(t *testing.T) []snapSurf {
 		{"actions", actionsSurface(t)},
 		{"help", helpSurface(t)},
 		{"confirm", confirmSurface(t)},
+		{"datepicker", datepickerSurface(t)},
 		{"error", errorSurface(t)},
 		{"loading", loadingSurface(t)},
 		{"empty", emptySurface(t)},
@@ -403,6 +404,15 @@ func helpSurface(t *testing.T) Model {
 	t.Helper()
 	m := listSurface(t)
 	m, _ = m.update(key("?"))
+	return m
+}
+
+func datepickerSurface(t *testing.T) Model {
+	t.Helper()
+	m := listSurface(t)
+	m.daily = &api.DailyInfo{TodayID: "2026-12-06", TodayExists: true}
+	m, _ = m.openDatePicker()
+	m.pollInterval = 0
 	return m
 }
 

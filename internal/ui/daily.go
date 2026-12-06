@@ -13,7 +13,9 @@ func (m Model) openDatePicker() (Model, tea.Cmd) {
 	m.markFromNav()
 	m.overlay = overlayDate
 	m.datePurpose = "daily"
-	m.dateCur = m.todayID()
+	today := m.todayTime()
+	m.datePick = newDatePicker(today, today, time.Time{}, "daily", "")
+	m.dateCur = m.datePick.output()
 	m.status = "daily " + m.dateCur
 	return m, nil
 }
@@ -29,49 +31,73 @@ func (m Model) todayID() string {
 
 func (m Model) keysDate(msg tea.KeyMsg) (Model, tea.Cmd) {
 	key := keyIdent(msg)
-	switch key {
-	case "esc", "q":
-		return m.dateEscape()
-	case "enter":
-		if m.datePurpose == "value" {
-			return m.commitValue(m.dateCur)
-		}
-		return m.openDailyDate(m.dateCur)
-	case "ctrl+d":
+	if key == "ctrl+d" {
 		if m.datePurpose == "value" && m.mut.optional {
 			return m.applyUnset()
 		}
+		if m.datePurpose == "input" && m.mut.optional {
+			return m.commitActionInput("")
+		}
 		return m, nil
-	case "h", "left":
-		m.shiftDateCur(-1)
-		return m, nil
-	case "l", "right":
-		m.shiftDateCur(1)
-		return m, nil
-	case "k", "up":
-		m.shiftDateCur(-7)
-		return m, nil
-	case "j", "down":
-		m.shiftDateCur(7)
-		return m, nil
-	case "t":
-		m.dateCur = m.todayID()
+	}
+	text := typedText(msg)
+	if !m.datePick.typing && datePickerNavKey(key) {
+		text = ""
+	}
+	if m.datePick.today.IsZero() {
+		m.syncDatePickFromCur()
+	}
+	ok, cancel := m.datePick.handle(key, text)
+	m.dateCur = m.datePick.output()
+	switch {
+	case cancel:
+		return m.dateEscape()
+	case ok:
+		switch m.datePurpose {
+		case "value":
+			return m.commitValue(m.dateCur)
+		case "input":
+			return m.commitActionInput(m.dateCur)
+		default:
+			return m.openDailyDate(m.dateCur)
+		}
+	}
+	if m.datePurpose == "value" {
+		m.status = "date " + m.dateCur
+	} else if m.datePurpose == "input" {
+		m.status = m.mut.promptLabel + " " + m.dateCur
+	} else {
 		m.status = "daily " + m.dateCur
-		return m, nil
+	}
+	if m.datePick.err != "" {
+		m.status = m.datePick.err
 	}
 	return m, nil
 }
 
-func (m *Model) shiftDateCur(days int) {
-	cur, ok := parseDailyID(m.dateCur)
-	if !ok {
-		m.dateCur = m.todayID()
-		cur, ok = parseDailyID(m.dateCur)
-		if !ok {
-			return
-		}
+func (m *Model) syncDatePickFromCur() {
+	today := m.todayTime()
+	cur := today
+	if t, ok := parseDailyID(m.dateCur); ok {
+		cur = t
 	}
-	m.dateCur = cur.AddDate(0, 0, days).Format(dailyLayout)
+	prompt := "daily"
+	switch m.datePurpose {
+	case "value":
+		prompt = "date"
+	case "input":
+		prompt = m.mut.promptLabel
+	}
+	m.datePick = newDatePicker(today, cur, time.Time{}, prompt, "")
+	m.datePick.optional = m.mut.optional
+}
+
+func (m *Model) shiftDateCur(days int) {
+	if m.datePick.today.IsZero() {
+		m.syncDatePickFromCur()
+	}
+	m.datePick.shiftDays(days)
+	m.dateCur = m.datePick.output()
 	m.status = "daily " + m.dateCur
 }
 

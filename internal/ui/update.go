@@ -39,6 +39,15 @@ func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
 	case debounceMsg:
 		return m.onDebounce(msg)
 	case queryMsg:
+		if msg.pane == inputRefPane && m.collectingActionInput() {
+			if msg.err != nil {
+				m.mut.inputErr = msg.err.Error()
+				m.status = msg.err.Error()
+				return m, nil
+			}
+			m.applyInputRefHits(msg.objects)
+			return m, nil
+		}
 		return m.onQuery(msg)
 	case readMsg:
 		return m.onRead(msg)
@@ -1210,13 +1219,14 @@ func (m Model) refresh() (Model, tea.Cmd) {
 		}
 		gen := m.nextGen()
 		m.loading = true
-		return m, fetchRead(m.client, gen, m.note.ObjectID, "note")
+		return m, batchCmds([]tea.Cmd{fetchStartup(m.client, true), fetchRead(m.client, gen, m.note.ObjectID, "note")})
 	}
 	if len(m.panes) == 0 {
-		return m, fetchSchema(m.client)
+		return m, fetchStartup(m.client, true)
 	}
 	m.dropQueryCache()
 	var cmds []tea.Cmd
+	cmds = append(cmds, fetchStartup(m.client, true))
 	for _, p := range m.panes {
 		sel := ""
 		if p.bind != "" {

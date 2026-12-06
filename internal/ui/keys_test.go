@@ -207,6 +207,23 @@ func TestDailyPickerOpensOnToday(t *testing.T) {
 	}
 }
 
+func TestDatePickerTypesTodayWord(t *testing.T) {
+	m := loadBrowse(t)
+	m.daily = &api.DailyInfo{TodayID: "2026-12-06", TodayExists: true}
+	m, _ = m.openDatePicker()
+	m, _ = m.update(key("h"))
+	if m.dateCur != "2026-12-05" {
+		t.Fatalf("h %s", m.dateCur)
+	}
+	m, _ = m.update(key("tab"))
+	for _, r := range "today" {
+		m, _ = m.update(key(string(r)))
+	}
+	if m.dateCur != "2026-12-06" {
+		t.Fatalf("typed today = %s typed=%q err=%s", m.dateCur, m.datePick.typed, m.datePick.err)
+	}
+}
+
 func TestDailyMissingCreatesNote(t *testing.T) {
 	m := loadBrowse(t)
 	src := m.p().sourceQuery

@@ -84,6 +84,9 @@ type mutState struct {
 	boardOps      []boardOp
 	action        config.Action
 	after         string
+	inputVals     map[string]string
+	inputIdx      int
+	inputErr      string
 }
 
 type mutateMsg struct {
@@ -102,8 +105,9 @@ type dailyNoteMsg struct {
 
 func (m *Model) clearMut() {
 	m.mut = mutState{}
-	if m.datePurpose == "value" {
+	if m.datePurpose == "value" || m.datePurpose == "input" {
 		m.datePurpose = ""
+		m.datePick = datePicker{}
 	}
 }
 
@@ -118,7 +122,10 @@ func (m Model) keysPrompt(msg tea.KeyMsg) (Model, tea.Cmd) {
 		m.mut.promptBuf = dropLastRune(m.mut.promptBuf)
 		return m, nil
 	case "ctrl+d":
-		if m.mut.optional && (m.mut.kind == mutSet) && m.mut.step == "value" {
+		if m.mut.optional && m.collectingActionInput() {
+			return m.commitActionInput("")
+		}
+		if m.mut.optional && m.mut.kind == mutSet && m.mut.step == "value" {
 			return m.applyUnset()
 		}
 	case "ctrl+c":
@@ -126,6 +133,7 @@ func (m Model) keysPrompt(msg tea.KeyMsg) (Model, tea.Cmd) {
 	}
 	if text := typedText(msg); text != "" {
 		m.mut.promptBuf += text
+		m.mut.inputErr = ""
 	}
 	return m, nil
 }
@@ -162,12 +170,16 @@ func (m Model) openConfirm(text string) (Model, tea.Cmd) {
 func (m Model) commitPrompt() (Model, tea.Cmd) {
 	val := strings.TrimSpace(m.mut.promptBuf)
 	if val == "" && !m.mut.allowEmpty {
-		m.status = m.mut.promptLabel + " required"
+		m.mut.inputErr = m.mut.promptLabel + " required"
+		m.status = m.mut.inputErr
 		return m, nil
 	}
+	m.mut.inputErr = ""
 	switch m.mut.kind {
 	case mutSet, mutTrait:
 		return m.commitValue(val)
+	case mutCustom:
+		return m.commitActionInput(val)
 	case mutNew:
 		return m.commitNewPrompt(val)
 	case mutCapture:

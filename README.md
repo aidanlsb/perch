@@ -146,7 +146,7 @@ action has a `key`, a `label`, and exactly one of `invoke` (an `rvn api`
 `POST /v1/invoke` command) or `open` (`query` of inline RQL, or `view` of
 another named view). `args` values are templates:
 `{{id}}`, `{{path}}`, `{{line}}`, `{{type}}`, `{{value}}` (trait value),
-`{{fields.<name>}}`. Unknown variables are a config error. There are no
+`{{fields.<name>}}`, `{{input.<name>}}`. Unknown variables are a config error. There are no
 conditionals or loops. Actions never run a shell.
 
 ```toml
@@ -160,6 +160,13 @@ label = "done"
 invoke = "update"
 args = { value = "false" }
 after = "exit"
+
+[[views.todos.actions]]
+key = "D"
+label = "due"
+invoke = "trait_add"
+args = { trait = "due", value = "{{input.date}}" }
+inputs = [ { name = "date", schema = "trait:due", prompt = "Due date" } ]
 
 [views.projects]
 type = "item"
@@ -177,6 +184,37 @@ key = "t"
 label = "open todos"
 open = { query = "trait:todo refs:{{id}}" }
 ```
+
+Each `inputs` entry sets exactly one of `schema` or `kind`. Schema bindings
+are explicit (`trait:<name>` or `field:<type>.<field>`) and never inferred
+from arg names. The widget comes from the schema's declared type:
+
+| schema type | widget |
+|---|---|
+| `date`, `datetime` | date picker |
+| `enum` | single-choice list of the schema's `values` |
+| `bool` / `boolean` | yes/no list |
+| `ref` / `ref[]` | object picker limited to `target` (one pick; `ref[]` still one id, comma-separated if typed) |
+| `number` | numeric prompt |
+| `string`, `url`, other | text prompt, with type validation |
+| empty (valueless trait) | no input; that entry is skipped |
+
+`required` and `default` come from the schema when it declares them. An
+input `default` overrides (templates like `{{value}}`, or a literal such
+as `today`). Kind-only inputs stay for values that are not schema fields:
+`text`, `date`, `choice` (explicit `options`), `ref` (explicit `query` of
+a saved query). Inputs are collected once per invocation, then applied to
+every selected row. Esc cancels with no writes. Entered values are
+validated against the schema type before invoke; the widget shows the
+error inline.
+
+The built-in `s` set-field flow uses the same type-to-widget map.
+
+`perch config check` validates binding syntax, kinds, choice options, and
+that every `{{input.<name>}}` names a declared input. It does not talk to
+a vault, so it cannot prove a trait or field exists. The TUI's
+`File.Validate` (schema load and `r` refresh, which re-fetches
+`GET /v1/schema`) warns when a bound element is missing.
 
 `confirm` defaults to false. Destructive commands (`delete`, `move`,
 schema-remove, …) still use the existing dry-run then confirm path.
@@ -197,7 +235,7 @@ view. `Space a` lists this view's actions first, then the global
 create/edit/schema menu. `?` help and the footer list them too.
 
 Identity args are filled in when missing: `update` gets `trait_id`,
-`set`/`unset`/`delete`/`reclassify` get `reference`, `move` gets
+`set`/`unset`/`delete`/`reclassify`/`trait_add` get `reference`, `move` gets
 `source`. Extra `set` keys become `fields-json`.
 
 Exactly one of `type` or `query` is required on a view. Renderer keys
@@ -517,9 +555,10 @@ Endpoints used: `GET /v1/health`, `GET /v1/session` (including `daily` and
 `query` (and `inputs` for saved-query args), `query_saved_list`,
 `query_saved_set`, `objects`, `read`, `search`, `date`, `daily`, `backlinks`,
 and mutations (`set`, `unset`, `update`, `new`, `add`, `delete`, `move`,
-`reclassify`, `schema_*`). Field and trait widgets are driven only by
-`GET /v1/schema` (`FieldSchema` / `TraitSchema`); Perch does not hardcode
-vault field, type, or trait names.
+`reclassify`, `schema_*`). Action `inputs` with `schema = "trait:…"` /
+`schema = "field:<type>.<field>"` and the `s` set-field widgets are driven
+only by `GET /v1/schema` (`FieldSchema` / `TraitSchema`); Perch does not
+hardcode vault field, type, or trait names. `r` refresh re-fetches schema.
 
 Query, `read`, and `objects` rows are cached in memory. The notes picker is
 backed by paginated `objects` loaded in the background. Older `rvn` without
@@ -550,6 +589,20 @@ referencing line.
    session `editor` / `editor_mode` and `vault_path` + `data.path`.
 2. **Query sort.** There is no `sort:` in RQL yet. Perch sorts
    client-side from the view `sort` field.
+3. **`trait_add` is not a Raven command yet.** There is no invoke that
+   adds a trait to an object (existing `update` only changes the value of
+   an existing trait id). Perch's todos `@due` example and
+   `KnownInvokeCommands` use `trait_add` as the intended command:
+
+   - **command:** `trait_add`
+   - **args:** `reference` (object id, path, or `file.md:trait:N`),
+     `trait` (name), `value` (omit for valueless traits)
+   - **behavior:** if `reference` is a trait id, add or replace on that
+     line; if it is an object id, add on the object's primary/content
+     line. An existing same-name trait on that line is replaced.
+   - **identity:** Perch injects `reference` from the row id when missing.
+
+   Do not work around this with `write` or raw file edits.
 
 Closed by Raven PR 308 (consumed here): `GET /v1/session` `daily`, `query`
 `inputs` for saved-query args, and the paginated `objects` corpus.

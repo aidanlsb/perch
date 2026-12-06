@@ -350,3 +350,140 @@ func TestCustomPartialFailureReports(t *testing.T) {
 		t.Fatalf("partial fail overlay=%v text=%q", m.overlay, m.mut.confirmText)
 	}
 }
+
+const dueActionCfg = actionCfg + `
+[[views.todos.actions]]
+key = "D"
+label = "due"
+invoke = "trait_add"
+args = { trait = "due", value = "{{input.date}}" }
+inputs = [ { name = "date", schema = "trait:due", prompt = "Due date" } ]
+`
+
+func loadTodosDue(t *testing.T) (Model, *mutLog) {
+	t.Helper()
+	f, err := config.Parse("config.toml", dueActionCfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv, log := newMutServer(t)
+	m := NewModel(Options{Config: f})
+	sch := sampleSchema()
+	sch.Queries = map[string]api.SavedQuery{
+		"open-todos": {Name: "open-todos", Query: "trait:todo"},
+	}
+	if sch.Traits == nil {
+		sch.Traits = map[string]api.TraitSchema{}
+	}
+	sch.Traits["todo"] = api.TraitSchema{Name: "todo", Type: "bool"}
+	sch.Traits["due"] = api.TraitSchema{Name: "due", Type: "date"}
+	m, _ = m.update(schemaMsg{schema: ptrSchema(sch)})
+	m.client = api.NewClient(srv.URL, "t")
+	m.daily = &api.DailyInfo{TodayID: "2026-12-06", TodayExists: true}
+	m, _ = m.loadNamedView("todos")
+	m, _ = m.update(queryMsg{
+		gen: m.p().gen, pane: m.p().id, typeName: "todo", queryKind: "trait",
+		objects: []api.Object{
+			{
+				ID: "notes/a.md:trait:0", Kind: "trait", Type: "todo",
+				Fields:   map[string]any{"trait_type": "todo", "value": "true"},
+				ObjectID: "notes/a", FilePath: "notes/a.md", Line: 3,
+			},
+			{
+				ID: "notes/b.md:trait:1", Kind: "trait", Type: "todo",
+				Fields:   map[string]any{"trait_type": "todo", "value": "true"},
+				ObjectID: "notes/b", FilePath: "notes/b.md", Line: 4,
+			},
+		},
+	})
+	focusMain(&m)
+	return m, log
+}
+
+func TestActionInputDatePickerThenInvoke(t *testing.T) {
+	m, log := loadTodosDue(t)
+	m, cmd := m.update(key("D"))
+	if cmd != nil {
+		t.Fatal("date picker is local")
+	}
+	if m.overlay != overlayDate || m.datePurpose != "input" {
+		t.Fatalf("overlay=%v purpose=%s", m.overlay, m.datePurpose)
+	}
+	if m.dateCur != "2026-12-06" {
+		t.Fatalf("date %s", m.dateCur)
+	}
+	m, cmd = m.update(key("enter"))
+	m = flushMut(t, m, cmd)
+	got := log.last("trait_add")
+	if got.Args["reference"] != "notes/a.md:trait:0" || got.Args["trait"] != "due" || got.Args["value"] != "2026-12-06" {
+		t.Fatalf("trait_add %+v", got.Args)
+	}
+	if log.count("trait_add") != 1 {
+		t.Fatalf("calls %d", log.count("trait_add"))
+	}
+}
+
+func TestActionInputOnceThenMultiInvoke(t *testing.T) {
+	m, log := loadTodosDue(t)
+	m, _ = m.update(key("ctrl+a"))
+	if m.p().markCount() != 2 {
+		t.Fatalf("marks %d", m.p().markCount())
+	}
+	m, _ = m.update(key("D"))
+	if m.overlay != overlayDate {
+		t.Fatalf("overlay %v", m.overlay)
+	}
+	m, cmd := m.update(key("+"))
+	if cmd != nil {
+		t.Fatal("typing is local")
+	}
+	m, _ = m.update(key("3"))
+	m, _ = m.update(key("d"))
+	if m.dateCur != "2026-12-09" {
+		t.Fatalf("typed +3d = %s err=%s", m.dateCur, m.datePick.err)
+	}
+	m, cmd = m.update(key("enter"))
+	if m.overlay != overlayConfirm {
+		t.Fatalf("multi should confirm, overlay=%v", m.overlay)
+	}
+	if log.count("trait_add") != 0 {
+		t.Fatal("should not invoke before confirm")
+	}
+	m, cmd = m.update(key("enter"))
+	m = flushMut(t, m, cmd)
+	if log.count("trait_add") != 2 {
+		t.Fatalf("sequential trait_add %d", log.count("trait_add"))
+	}
+	log.mu.Lock()
+	defer log.mu.Unlock()
+	seen := map[string]string{}
+	for _, c := range log.calls {
+		if c.Command != "trait_add" {
+			continue
+		}
+		id, _ := c.Args["reference"].(string)
+		val, _ := c.Args["value"].(string)
+		seen[id] = val
+	}
+	if seen["notes/a.md:trait:0"] != "2026-12-09" || seen["notes/b.md:trait:1"] != "2026-12-09" {
+		t.Fatalf("values %v", seen)
+	}
+}
+
+func TestActionInputEscCancels(t *testing.T) {
+	m, log := loadTodosDue(t)
+	m, _ = m.update(key("D"))
+	if m.overlay != overlayDate {
+		t.Fatalf("overlay %v", m.overlay)
+	}
+	m, cmd := m.update(key("esc"))
+	if cmd != nil {
+		t.Fatal("esc should not invoke")
+	}
+	if m.overlay != overlayNone || m.mut.kind != mutNone {
+		t.Fatalf("overlay=%v mut=%s", m.overlay, m.mut.kind)
+	}
+	if log.count("trait_add") != 0 {
+		t.Fatalf("writes %d", log.count("trait_add"))
+	}
+}

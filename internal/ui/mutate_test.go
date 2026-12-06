@@ -89,6 +89,7 @@ func newMutServer(t *testing.T) (*httptest.Server, *mutLog) {
 				},
 				"traits": map[string]any{
 					"done":     map[string]any{"name": "done", "type": "bool"},
+					"due":      map[string]any{"name": "due", "type": "date"},
 					"priority": map[string]any{"name": "priority", "type": "enum", "values": []string{"low", "high"}},
 					"mood":     map[string]any{"name": "mood", "type": "enum", "values": []string{"a", "b", "c"}},
 				},
@@ -203,6 +204,12 @@ func handleMutInvoke(w http.ResponseWriter, req invokeCall) {
 	case "schema_rename_type", "schema_rename_field":
 		confirm, _ := req.Args["confirm"].(bool)
 		writeOK(w, map[string]any{"preview": !confirm, "total_changes": 2, "files_to_move": 1})
+	case "trait_add":
+		writeOK(w, map[string]any{
+			"reference": req.Args["reference"],
+			"trait":     req.Args["trait"],
+			"value":     req.Args["value"],
+		})
 	default:
 		writeErr(w, "NO", req.Command)
 	}
@@ -215,6 +222,7 @@ func loadMutBrowse(t *testing.T) (Model, *mutLog) {
 	m.client = api.NewClient(srv.URL, "t")
 	m.schema.Traits = map[string]api.TraitSchema{
 		"done":     {Name: "done", Type: "bool"},
+		"due":      {Name: "due", Type: "date"},
 		"priority": {Name: "priority", Type: "enum", Values: []string{"low", "high"}},
 		"mood":     {Name: "mood", Type: "enum", Values: []string{"a", "b", "c"}},
 	}
