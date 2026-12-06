@@ -13,8 +13,11 @@ import (
 )
 
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	if k, ok := msg.(tea.KeyMsg); ok && keyIdent(k) == "ctrl+c" {
+		return m, tea.Quit
+	}
 	m, cmd := m.update(msg)
-	return m, batchCmds([]tea.Cmd{cmd, m.chromeCmd()})
+	return m, batchCmds([]tea.Cmd{cmd, m.armChrome()})
 }
 
 func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
@@ -539,6 +542,9 @@ func (m Model) onKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	}
 	if m.pending == "space" {
 		return m.keysLeader(msg)
+	}
+	if key == "q" {
+		return m, tea.Quit
 	}
 	if key == "e" {
 		return m.openEditor()

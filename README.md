@@ -49,7 +49,8 @@ relevant keys into the terminal width.
 Perch requires an `rvn api` that reports an index revision (`GET /v1/revision`,
 Raven PR 312). Older servers are a startup error. The TUI polls that endpoint
 about once a second (`--poll-interval`, or `PERCH_POLL_INTERVAL`) and refreshes
-visible panels when the vault changes.
+visible panels when the vault changes. Set `PERCH_DEBUG_LOG` to a file path
+to append a line for any command that takes longer than a second.
 
 If nothing is listening, Perch starts `rvn api --json --port 0` as a child
 and sends SIGTERM to that child on exit. If a server is already up and you
@@ -332,8 +333,9 @@ Perch-managed files. A skill directory without that receipt is left alone.
 
 Navigation keys use `Space` as a leader in browse and note mode. Press
 `Space` once to enter a pending leader state (the footer lists the
-keys). `esc` or an unknown key cancels. Bare `t` `d` `q` `f`
-do nothing in normal mode so they cannot fire by accident. Bare `v`
+keys). `esc` or an unknown key cancels. Bare `t` `d` `f`
+do nothing in normal mode so they cannot fire by accident. Bare `q`
+quits; `Space q` is still saved queries. Bare `v`
 toggles multi-select; `Space v` is the views picker. Bare `s`
 edits a field or trait; `Space s` is content search. `ctrl-p` and
 `,` still work without the leader.
@@ -347,7 +349,7 @@ the navigation menu (Home is the first item).
 | `Space h` / `gh` | Home dashboard |
 | `Space t` | Types from `GET /v1/schema` (fuzzy). Selecting fills the main pane with that type's objects as a plain list. |
 | `Space d` | Daily-note date picker, starting on today (`GET /v1/session` `daily.today_id` when present). `h`/`l` move a day, `j`/`k` a week, `t` today. Enter resolves or creates that day's daily note via `daily`. |
-| `Space q` | Saved queries (fuzzy). `q` does not quit; `ctrl+c` quits. |
+| `Space q` | Saved queries (fuzzy). Bare `q` quits; `ctrl+c` always quits, including while a request is pending. |
 | `Space v` | Saved views and layouts |
 | `ctrl-p` / `Space f` | Notes: fuzzy over the `objects` corpus (paginated, cached, background), plus Raven `search` after two characters |
 | `Space s` | Full-text content search (`POST /v1/invoke` command `search`) |
@@ -394,7 +396,7 @@ browse views, and notes. `[` / `ctrl-o` go back, `]` / `ctrl-i` forward.
 zoom, bound panel, backlinks pane), then pop that stack, and land on
 Home rather than an empty pane. `esc` clears an active selection before
 any of those other layers. Overlays step back with `esc` (`q` types
-into a fuzzy picker; it does not close it). `ctrl+c` quits.
+into a fuzzy picker; it does not close it). Bare `q` quits from browse, Home, and note. `ctrl+c` always quits, even while a request is pending.
 
 | Key | Action |
 | --- | --- |
@@ -412,7 +414,8 @@ into a fuzzy picker; it does not close it). `ctrl+c` quits.
 | `Space h` / `gh` | Home |
 | `Space t` | Type picker |
 | `Space d` | Daily-note date picker |
-| `Space q` | Saved query picker (does not quit) |
+| `Space q` | Saved query picker |
+| `q` | Quit (browse / home / note) |
 | `Space v` | Views and layouts |
 | `ctrl-p` / `Space f` | Notes picker |
 | `Space s` | Full-text content search |
@@ -438,7 +441,7 @@ into a fuzzy picker; it does not close it). `ctrl+c` quits.
 | `[d` `]d` | Previous / next daily note (in a daily note; creates if missing) |
 | `?` | Help |
 | `esc` / `backspace` | Clear selection, then close overlay / unwind focus / previous screen, or Home at the start of history |
-| `ctrl+c` | Quit |
+| `ctrl+c` | Quit (always, even while a request is pending) |
 
 Focus follows the panel. The focused panel has a highlighted border.
 Help and the status line show keys for that panel. In-panel movement is

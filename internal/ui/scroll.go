@@ -30,8 +30,43 @@ func sourceLineScroll(content, rendered string, line int) int {
 	return mapSourceSpan(content, rendered, line).scroll
 }
 
+const (
+	maxMapLines     = 2000
+	maxNeedleRunes  = 512
+	maxFoldedConcat = 512
+	maxMatchWindows = 400
+)
+
 func mapSourceSpan(content, rendered string, line int, needles ...string) sourceSpan {
+	if rendered == "" {
+		return sourceSpan{start: 0, end: -1, scroll: 0}
+	}
 	renderedLines := strings.Split(rendered, "\n")
+	nLines := len(renderedLines)
+	if nLines == 0 {
+		return sourceSpan{start: 0, end: -1, scroll: 0}
+	}
+	if nLines > maxMapLines {
+		off := 0
+		if line > 1 {
+			off = line - 1
+			if off > nLines-maxMapLines {
+				off = max(0, nLines-maxMapLines)
+			}
+		}
+		renderedLines = renderedLines[off:min(nLines, off+maxMapLines)]
+		span := mapSourceSpanWindow(content, renderedLines, line, needles)
+		if span.start >= 0 {
+			span.start += off
+			span.end += off
+			span.scroll += off
+		}
+		return clampSpan(span.start, span.end, nLines)
+	}
+	return mapSourceSpanWindow(content, renderedLines, line, needles)
+}
+
+func mapSourceSpanWindow(content string, renderedLines []string, line int, needles []string) sourceSpan {
 	nLines := len(renderedLines)
 	if nLines == 0 {
 		return sourceSpan{start: 0, end: -1, scroll: 0}
@@ -45,7 +80,7 @@ func mapSourceSpan(content, rendered string, line int, needles ...string) source
 	if start, end, ok := findRenderedRange(renderedLines, search); ok {
 		return clampSpan(start, end, nLines)
 	}
-	return legacySourceSpan(content, rendered, line, nLines)
+	return legacySourceSpan(content, strings.Join(renderedLines, "\n"), line, nLines)
 }
 
 func clampSpan(start, end, n int) sourceSpan {
@@ -257,7 +292,7 @@ func findRenderedRange(lines []string, needles []string) (start, end int, ok boo
 		plains[i] = foldPreviewText(l)
 	}
 	for _, needle := range needles {
-		folded := foldPreviewText(needle)
+		folded := foldPreviewText(clipNeedle(needle))
 		if utf8.RuneCountInString(folded) < 3 {
 			continue
 		}
@@ -269,7 +304,24 @@ func findRenderedRange(lines []string, needles []string) (start, end int, ok boo
 	return 0, 0, false
 }
 
+func clipNeedle(s string) string {
+	if s == "" {
+		return s
+	}
+	n := 0
+	for i := range s {
+		if n >= maxNeedleRunes {
+			return s[:i]
+		}
+		n++
+	}
+	return s
+}
+
 func matchFoldedRange(plains []string, needle string) (start, end int, ok bool) {
+	if needle == "" || len(plains) == 0 {
+		return 0, 0, false
+	}
 	for i, p := range plains {
 		if p == "" {
 			continue
@@ -279,13 +331,18 @@ func matchFoldedRange(plains []string, needle string) (start, end int, ok bool) 
 		}
 	}
 	bestStart, bestEnd := -1, -1
-	for i := 0; i < len(plains); i++ {
+	limit := len(plains)
+	if limit > maxMatchWindows {
+		limit = maxMatchWindows
+	}
+	maxCat := len(needle) + 64
+	if maxCat > maxFoldedConcat {
+		maxCat = maxFoldedConcat
+	}
+	for i := 0; i < limit; i++ {
 		var b strings.Builder
 		for j := i; j < len(plains); j++ {
 			if plains[j] == "" {
-				if b.Len() == 0 {
-					break
-				}
 				break
 			}
 			if b.Len() > 0 {
@@ -299,7 +356,7 @@ func matchFoldedRange(plains []string, needle string) (start, end int, ok bool) 
 				}
 				break
 			}
-			if len(cat) > len(needle)+64 {
+			if b.Len() > maxCat {
 				break
 			}
 		}

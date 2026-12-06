@@ -18,7 +18,7 @@ func (m Model) View() string {
 }
 
 func (m Model) view() string {
-	if m.width == 0 {
+	if m.width <= 0 {
 		return "perch"
 	}
 	header := m.viewHeader()

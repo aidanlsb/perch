@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestClientHealthSchemaInvoke(t *testing.T) {
@@ -347,6 +348,35 @@ func TestCommandFailureEnvelope(t *testing.T) {
 	_, _, err := c.Read(context.Background(), "missing")
 	if err == nil || !strings.Contains(err.Error(), "NOT_FOUND") {
 		t.Fatalf("got %v", err)
+	}
+}
+
+func TestClientContextTimeoutOnHang(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-r.Context().Done():
+			return
+		case <-time.After(30 * time.Second):
+		}
+	}))
+	t.Cleanup(srv.Close)
+	c := NewClient(srv.URL, "t")
+	ctx, cancel := context.WithTimeout(context.Background(), 150*time.Millisecond)
+	defer cancel()
+	start := time.Now()
+	_, err := c.Health(ctx)
+	if err == nil {
+		t.Fatal("expected timeout")
+	}
+	if time.Since(start) > 2*time.Second {
+		t.Fatalf("client waited too long: %s", time.Since(start))
+	}
+}
+
+func TestClientTimeoutIsSet(t *testing.T) {
+	c := NewClient("http://127.0.0.1:9", "t")
+	if c.HTTPClient == nil || c.HTTPClient.Timeout != defaultTimeout {
+		t.Fatalf("timeout %+v", c.HTTPClient)
 	}
 }
 

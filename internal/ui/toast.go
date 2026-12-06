@@ -57,16 +57,21 @@ func (m Model) chromeWanted() bool {
 	return false
 }
 
-func (m Model) chromeCmd() tea.Cmd {
-	if !m.chromeWanted() {
+// armChrome starts at most one spinner/toast tick. Update used to append a
+// new Tick on every message while loading; onChromeTick also re-armed, so
+// ticks doubled every 120ms and starved key handling.
+func (m *Model) armChrome() tea.Cmd {
+	if m.chromeArmed || !m.chromeWanted() {
 		return nil
 	}
+	m.chromeArmed = true
 	return tea.Tick(chromeTickEvery, func(time.Time) tea.Msg {
 		return chromeTickMsg{}
 	})
 }
 
 func (m Model) onChromeTick() (Model, tea.Cmd) {
+	m.chromeArmed = false
 	if m.chromeWanted() {
 		m.spinFrame++
 	}
@@ -77,5 +82,5 @@ func (m Model) onChromeTick() (Model, tea.Cmd) {
 			m.toastKind = ""
 		}
 	}
-	return m, m.chromeCmd()
+	return m, m.armChrome()
 }

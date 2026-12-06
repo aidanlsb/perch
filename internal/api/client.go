@@ -349,6 +349,14 @@ func (c *Client) do(req *http.Request) (*Envelope, error) {
 	req.Header.Set("User-Agent", ua)
 	req.Header.Set("Accept", "application/json")
 
+	ctx := req.Context()
+	if _, hasDeadline := ctx.Deadline(); !hasDeadline {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, defaultTimeout)
+		defer cancel()
+		req = req.WithContext(ctx)
+	}
+
 	httpClient := c.HTTPClient
 	if httpClient == nil {
 		httpClient = loopbackHTTPClient(defaultTimeout)

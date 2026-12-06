@@ -42,18 +42,20 @@ func CheckLoopbackURL(raw string) error {
 }
 
 func loopbackHTTPClient(timeout time.Duration) *http.Client {
-	transport := http.DefaultTransport.(*http.Transport).Clone()
-	baseDial := transport.DialContext
-	if baseDial == nil {
-		d := net.Dialer{Timeout: 10 * time.Second}
-		baseDial = d.DialContext
+	if timeout <= 0 {
+		timeout = 15 * time.Second
 	}
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	d := net.Dialer{Timeout: 5 * time.Second, KeepAlive: 30 * time.Second}
 	transport.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
 		if err := loopbackDialAddr(addr); err != nil {
 			return nil, err
 		}
-		return baseDial(ctx, network, addr)
+		return d.DialContext(ctx, network, addr)
 	}
+	transport.ResponseHeaderTimeout = timeout
+	transport.IdleConnTimeout = 30 * time.Second
+	transport.TLSHandshakeTimeout = 5 * time.Second
 	return &http.Client{
 		Timeout:   timeout,
 		Transport: transport,

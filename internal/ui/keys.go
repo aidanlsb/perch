@@ -17,7 +17,8 @@ type Binding struct {
 // Keymap is the single source of truth for Perch's shortcuts.
 // Navigation pickers live under the Space leader. ctrl-p and "," still work bare.
 var Keymap = []Binding{
-	{"global", "ctrl+c", "quit"},
+	{"global", "ctrl+c", "quit (always, even while a request is pending)"},
+	{"global", "q", "quit (browse / home / note; Space q is still queries)"},
 	{"global", "?", "toggle this help"},
 	{"global", "e", "open selected file in editor"},
 	{"global", ",", "open config at the current view"},

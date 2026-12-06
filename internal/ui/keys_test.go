@@ -351,7 +351,7 @@ func TestLeaderPickers(t *testing.T) {
 func TestBareNavKeysDoNothing(t *testing.T) {
 	m := loadBrowse(t)
 	src := m.p().sourceQuery
-	for _, k := range []string{"t", "d", "q", "f"} {
+	for _, k := range []string{"t", "d", "f"} {
 		m, cmd := m.update(key(k))
 		if cmd != nil {
 			t.Fatalf("bare %s ran a command", k)
@@ -456,16 +456,13 @@ func TestNotesPickerFromF(t *testing.T) {
 	}
 }
 
-func TestQOpensQueriesNotQuit(t *testing.T) {
+func TestQQuitsAndSpaceQOpensQueries(t *testing.T) {
 	m := loadBrowse(t)
-	m, cmd := m.update(key("q"))
-	if cmd != nil {
-		t.Fatal("bare q must not quit")
+	_, cmd := m.update(key("q"))
+	if cmd == nil {
+		t.Fatal("bare q should quit")
 	}
-	if m.overlay != overlayNone {
-		t.Fatalf("bare q overlay=%v", m.overlay)
-	}
-	m, cmd = pressLeader(m, "q")
+	m, cmd = pressLeader(loadBrowse(t), "q")
 	if cmd != nil {
 		t.Fatal("space q must not quit")
 	}
