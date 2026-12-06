@@ -60,22 +60,25 @@ Perch does not treat any of them as special:
 
 // File is Perch's own config. Raven does not read it.
 type File struct {
-	Path    string            `toml:"-"`
-	Source  string            `toml:"-"`
-	Lines   map[string]int    `toml:"-"` // "views.name" / "layouts.name" → 1-based line
-	ASCII   bool              `toml:"ascii"`
-	Views   map[string]View   `toml:"views"`
-	Layouts map[string]Layout `toml:"layouts"`
+	Path        string            `toml:"-"`
+	Source      string            `toml:"-"`
+	Lines       map[string]int    `toml:"-"` // "views.name" / "layouts.name" → 1-based line
+	ASCII       bool              `toml:"ascii"`
+	AfterCreate string            `toml:"after_create"`
+	Create      Create            `toml:"create"`
+	Views       map[string]View   `toml:"views"`
+	Layouts     map[string]Layout `toml:"layouts"`
 }
 
 // View is [views.<name>]: exactly one of type or query, plus a list/board/date presentation.
 // Renderer keys (kind, group_by, fields, sort, filter, granularity) sit on the view.
 // Optional [[views.<name>.actions]] declare per-view hotkeys.
 type View struct {
-	Type    string            `toml:"type" json:"type,omitempty"`
-	Query   string            `toml:"query" json:"query,omitempty"`
-	Inputs  map[string]string `toml:"inputs" json:"inputs,omitempty"`
-	Actions []Action          `toml:"actions" json:"actions,omitempty"`
+	Type        string            `toml:"type" json:"type,omitempty"`
+	Query       string            `toml:"query" json:"query,omitempty"`
+	Inputs      map[string]string `toml:"inputs" json:"inputs,omitempty"`
+	AfterCreate string            `toml:"after_create,omitempty" json:"after_create,omitempty"`
+	Actions     []Action          `toml:"actions" json:"actions,omitempty"`
 	Present
 	NestedLayout any `toml:"layout,omitempty" json:"-"`
 }
@@ -185,11 +188,16 @@ func Parse(path, src string) (*File, error) {
 	f.Views = decoded.Views
 	f.Layouts = decoded.Layouts
 	f.ASCII = decoded.ASCII
+	f.AfterCreate = decoded.AfterCreate
+	f.Create = decoded.Create
 	if f.Views == nil {
 		f.Views = map[string]View{}
 	}
 	if f.Layouts == nil {
 		f.Layouts = map[string]Layout{}
+	}
+	if err := f.normalizeCreateConfig(); err != nil {
+		return nil, err
 	}
 
 	for name, v := range f.Views {
@@ -253,10 +261,39 @@ func (v View) normalize() (View, error) {
 		}
 		v.Inputs = clean
 	}
+	if s := strings.TrimSpace(v.AfterCreate); s != "" {
+		n, err := NormalizeAfterCreate(s)
+		if err != nil {
+			return v, err
+		}
+		v.AfterCreate = n
+	}
 	if err := v.normalizeActions(); err != nil {
 		return v, err
 	}
 	return v, nil
+}
+
+func (f *File) normalizeCreateConfig() error {
+	if f == nil {
+		return nil
+	}
+	if s := strings.TrimSpace(f.AfterCreate); s != "" {
+		n, err := NormalizeAfterCreate(s)
+		if err != nil {
+			return &Error{Path: f.Path, Line: firstLine(f.Source, "after_create"), Msg: err.Error()}
+		}
+		f.AfterCreate = n
+	}
+	c, issues := normalizeCreate(f.Create)
+	for _, is := range issues {
+		if is.Level == IssueWarning {
+			continue
+		}
+		return &Error{Path: f.Path, Line: firstLine(f.Source, "create"), Msg: is.Message}
+	}
+	f.Create = c
+	return nil
 }
 
 func (v View) typeQueryChoice() error {
@@ -764,6 +801,10 @@ func (f *File) Validate(schema api.Schema) []string {
 			warns = append(warns, f.formatViewIssue(name, is.Message))
 		}
 	}
+	for _, is := range createSchemaIssues(f, schema) {
+		e := &Error{Msg: is.Message, Path: f.Path}
+		warns = append(warns, e.Error())
+	}
 	for _, name := range f.LayoutNames() {
 		for _, p := range f.Layouts[name].Leaves() {
 			if p.View != "" {
@@ -1064,6 +1105,16 @@ func CheckSource(path, src string) []Issue {
 		decoded.Layouts = map[string]Layout{}
 	}
 	var issues []Issue
+	for _, is := range afterCreateIssue("", decoded.AfterCreate) {
+		is.Line = firstLine(src, "after_create")
+		is.Path = path
+		issues = append(issues, is)
+	}
+	for _, is := range createKeyIssues(decoded.Create) {
+		is.Line = firstLine(src, "create")
+		is.Path = path
+		issues = append(issues, is)
+	}
 	for _, name := range sortedKeys(decoded.Views) {
 		line := lines["views."+name]
 		hasSource := meta.IsDefined("views", name, "source")

@@ -214,8 +214,12 @@ func TestHomeShortcuts(t *testing.T) {
 	}
 	m, _ = m.goHome()
 	m, _ = m.update(key("c"))
-	if m.overlay != overlayPicker || m.pickerKind != pickerTypes {
-		t.Fatalf("c new overlay=%v kind=%v", m.overlay, m.pickerKind)
+	if m.overlay != overlayNone {
+		t.Fatalf("bare c overlay=%v", m.overlay)
+	}
+	m, _ = pressLeader(m, "c")
+	if m.overlay != overlaySchema {
+		t.Fatalf("space c overlay=%v", m.overlay)
 	}
 	m, _ = m.goHome()
 	m, _ = m.update(key("a"))

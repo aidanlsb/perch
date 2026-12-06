@@ -1,17 +1,17 @@
 ◈ perch  home › open › home                                                     
 aidan  /vaults/aidan                                                            
 0 objects · 2 types · 0 traits · 2 saved queries                                
-daily 2026-10-28 will be created on open                                        
-╭─ ▸ v╭─ navigate  9/9 ──────────────────────────────────────────────────╮───╮  
-│▸ ope│▸ █                                                               │ry]│  
-│  peo│ ▸ home                                          vault dashboard  │ry]│  
-│  pro│   views & layouts                 saved views and panel layouts  │   │  
-│  wee│   types                                  schema types as a list  │   │  
-│     │   saved queries                                        from rvn  │   │  
+daily ╭─ navigate  10/10 ────────────────────────────────────────────────╮      
+╭─ ▸ v│▸ █                                                               │───╮  
+│▸ ope│ ▸ home                                          vault dashboard  │ry]│  
+│  peo│   views & layouts                 saved views and panel layouts  │ry]│  
+│  pro│   types                                  schema types as a list  │   │  
+│  wee│   saved queries                                        from rvn  │   │  
 │     │   daily note                                today / pick a date  │   │  
 │     │   find notes                                 fuzzy notes picker  │   │  
 │     │   content search                               full-text search  │   │  
-│     │   actions                                  create, edit, schema  │   │  
+│     │   actions                      this view, capture, move, delete  │   │  
+│     │   schema                       create, trait, set field, schema  │   │  
 │     │   open config                                 edit perch config  │   │  
 │     ╰──────────────────────────────────────────────────────────────────╯   │  
 │                        ││                        ││                        │  

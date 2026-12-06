@@ -65,6 +65,9 @@ func actionRow(o api.Object) config.Row {
 }
 
 func (m Model) runViewAction(act config.Action) (Model, tea.Cmd) {
+	if act.IsCreate() {
+		return m.runCreateAction(act)
+	}
 	if act.HasInputs() {
 		return m.startActionInputs(act)
 	}
@@ -76,6 +79,28 @@ func (m Model) runViewAction(act config.Action) (Model, tea.Cmd) {
 		return m, nil
 	}
 	return m.runInvokeAction(act)
+}
+
+func (m Model) runCreateAction(act config.Action) (Model, tea.Cmd) {
+	typ := act.CreateType()
+	if typ == "" {
+		m.status = "create type required"
+		return m, nil
+	}
+	var row config.Row
+	if obj := m.targetObject(); obj != nil {
+		row = actionRow(*obj)
+	}
+	prefills := map[string]string{}
+	for k, raw := range act.CreateFields() {
+		s, err := config.RenderTemplate(raw, row)
+		if err != nil {
+			m.errMsg = err.Error()
+			return m, nil
+		}
+		prefills[k] = s
+	}
+	return m.startCreate(typ, prefills, false)
 }
 
 func (m Model) runOpenAction(act config.Action) (Model, tea.Cmd) {

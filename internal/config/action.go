@@ -16,9 +16,9 @@ const (
 	IssueWarning = "warning"
 )
 
-// Action is one [[views.<name>.actions]] entry: a hotkey that either invokes
-// an rvn api command or opens a view / ad-hoc query. Exactly one of Invoke or
-// Open is required.
+// Action is one [[views.<name>.actions]] entry: a hotkey that invokes an
+// rvn api command, opens a view / ad-hoc query, or opens the create form.
+// Exactly one of Invoke, Open, or Create is required.
 type Action struct {
 	Key     string         `toml:"key" json:"key"`
 	Label   string         `toml:"label" json:"label"`
@@ -28,6 +28,7 @@ type Action struct {
 	Confirm bool           `toml:"confirm,omitempty" json:"confirm,omitempty"`
 	After   string         `toml:"after,omitempty" json:"after,omitempty"`
 	Open    *ActionOpen    `toml:"open,omitempty" json:"open,omitempty"`
+	Create  *ActionCreate  `toml:"create,omitempty" json:"create,omitempty"`
 }
 
 // ActionOpen is the open = { query | view } target of an action.
@@ -193,11 +194,25 @@ func normalizeAction(a Action, i int) (Action, []Issue) {
 	}
 	hasInvoke := a.Invoke != ""
 	hasOpen := a.Open != nil
+	create, createIssues := normalizeActionCreate(a.Create, prefix)
+	issues = append(issues, createIssues...)
+	a.Create = create
+	hasCreate := a.IsCreate()
+	nKind := 0
+	if hasInvoke {
+		nKind++
+	}
+	if hasOpen {
+		nKind++
+	}
+	if hasCreate {
+		nKind++
+	}
 	switch {
-	case hasInvoke && hasOpen:
-		issues = append(issues, Issue{Message: prefix + ": set exactly one of invoke or open"})
-	case !hasInvoke && !hasOpen:
-		issues = append(issues, Issue{Message: prefix + ": set exactly one of invoke or open"})
+	case nKind > 1:
+		issues = append(issues, Issue{Message: prefix + ": set exactly one of invoke, open, or create"})
+	case nKind == 0:
+		issues = append(issues, Issue{Message: prefix + ": set exactly one of invoke, open, or create"})
 	}
 	if hasInvoke {
 		if !validCommandID(a.Invoke) {
@@ -210,6 +225,14 @@ func normalizeAction(a Action, i int) (Action, []Issue) {
 		q, v := a.Open.Query, a.Open.View
 		if q != "" && v != "" {
 			issues = append(issues, Issue{Message: prefix + ": open must set exactly one of query or view"})
+		}
+	}
+	if hasCreate {
+		if len(a.Args) > 0 {
+			issues = append(issues, Issue{Message: prefix + ": create cannot set args"})
+		}
+		if len(a.Inputs) > 0 {
+			issues = append(issues, Issue{Message: prefix + ": create cannot set inputs"})
 		}
 	}
 	if a.After == "" {
@@ -257,6 +280,11 @@ func (a Action) templateStrings() []string {
 		}
 		if a.Open.View != "" {
 			out = append(out, a.Open.View)
+		}
+	}
+	if a.Create != nil {
+		for _, v := range a.Create.Fields {
+			out = append(out, v)
 		}
 	}
 	return out
@@ -335,7 +363,7 @@ var reservedActionKeys = map[string]struct{}{
 }
 
 var overrideActionKeys = map[string]struct{}{
-	"s": {}, "x": {}, "c": {}, "H": {}, "L": {},
+	"s": {}, "x": {}, "H": {}, "L": {},
 	"n": {}, "N": {}, "p": {}, "r": {}, "e": {}, "S": {},
 	",": {}, ".": {},
 }
@@ -579,6 +607,10 @@ func encodeActions(name string, actions []Action) string {
 			if a.AfterMode() != AfterRefresh {
 				fmt.Fprintf(&b, "after = %s\n", tomlString(a.AfterMode()))
 			}
+			continue
+		}
+		if a.IsCreate() {
+			fmt.Fprintf(&b, "create = %s\n", encodeCreateInline(a.Create))
 			continue
 		}
 		if a.Open != nil {

@@ -401,15 +401,7 @@ func TestBoardHLUnsetsEmptyColumn(t *testing.T) {
 func TestCreateObjectShortcut(t *testing.T) {
 	m, log := loadMutBrowse(t)
 	focusMain(&m)
-	m, _ = m.update(key("c"))
-	if m.overlay != overlayPrompt {
-		t.Fatalf("title prompt %v", m.overlay)
-	}
-	for _, r := range "Nova" {
-		m, _ = m.update(runeKey(r))
-	}
-	m, cmd := m.update(key("enter"))
-	m = flushMut(t, m, cmd)
+	m = submitCreate(t, m, "project", "Nova")
 	got := log.last("new")
 	if got.Args["type"] != "project" || got.Args["title"] != "Nova" {
 		t.Fatalf("new %+v", got.Args)
@@ -540,9 +532,8 @@ func TestReclassifyPreviewThenForce(t *testing.T) {
 
 func TestSchemaFlows(t *testing.T) {
 	m, log := loadMutBrowse(t)
-	m, _ = pressLeader(m, "a")
-	pickByID(&m, "schema_add_type")
-	m, _ = m.update(key("enter"))
+	m, _ = pressLeader(m, "c")
+	m, _ = m.update(key("T"))
 	for _, r := range "task" {
 		m, _ = m.update(runeKey(r))
 	}
@@ -554,9 +545,8 @@ func TestSchemaFlows(t *testing.T) {
 		t.Fatalf("add type %+v", log.last("schema_add_type").Args)
 	}
 
-	m, _ = pressLeader(m, "a")
-	pickByID(&m, "schema_add_field")
-	m, _ = m.update(key("enter"))
+	m, _ = pressLeader(m, "c")
+	m, _ = m.update(key("f"))
 	for _, r := range "state" {
 		m, _ = m.update(runeKey(r))
 	}
@@ -576,9 +566,8 @@ func TestSchemaFlows(t *testing.T) {
 		t.Fatalf("add field %+v", got.Args)
 	}
 
-	m, _ = pressLeader(m, "a")
-	pickByID(&m, "schema_add_trait")
-	m, _ = m.update(key("enter"))
+	m, _ = pressLeader(m, "c")
+	m, _ = m.update(key("A"))
 	for _, r := range "blocked" {
 		m, _ = m.update(runeKey(r))
 	}
@@ -591,9 +580,8 @@ func TestSchemaFlows(t *testing.T) {
 		t.Fatalf("add trait %+v", log.last("schema_add_trait").Args)
 	}
 
-	m, _ = pressLeader(m, "a")
-	pickByID(&m, "schema_rename_type")
-	m, _ = m.update(key("enter"))
+	m, _ = pressLeader(m, "c")
+	m, _ = m.update(key("r"))
 	pickByID(&m, "project")
 	m, _ = m.update(key("enter"))
 	for _, r := range "item" {
@@ -610,9 +598,8 @@ func TestSchemaFlows(t *testing.T) {
 		t.Fatalf("rename apply %+v", log.last("schema_rename_type").Args)
 	}
 
-	m, _ = pressLeader(m, "a")
-	pickByID(&m, "schema_rename_field")
-	m, _ = m.update(key("enter"))
+	m, _ = pressLeader(m, "c")
+	m, _ = m.update(key("F"))
 	pickByID(&m, "status")
 	m, _ = m.update(key("enter"))
 	for _, r := range "state" {
@@ -676,18 +663,24 @@ func TestActionsMenuOpens(t *testing.T) {
 	if m.overlay != overlayPicker || m.pickerKind != pickerActions {
 		t.Fatalf("overlay=%v kind=%v", m.overlay, m.pickerKind)
 	}
-	if len(m.pickerHit) < 8 {
+	if len(m.pickerHit) < 4 {
 		t.Fatalf("actions %v", labelsOf(m.pickerHit))
+	}
+	for _, it := range m.pickerHit {
+		if strings.Contains(it.ID, "schema_") {
+			t.Fatalf("schema action still in Space a: %s", it.ID)
+		}
 	}
 }
 
-func TestCreatePrefillsBoardColumn(t *testing.T) {
+func TestCreateDoesNotPrefillBoardColumn(t *testing.T) {
 	m := loadNamedView(t, namedViewCfg(), "projects")
 	focusMain(&m)
-	colKey := m.p().board[m.p().boardCol].Key
-	m, _ = m.update(key("c"))
-	if m.mut.fields["status"] != colKey && colKey != "" {
-		t.Fatalf("prefill status=%v want %q", m.mut.fields["status"], colKey)
+	m, _ = m.openCreateForm("project", nil)
+	for _, row := range m.form.rows {
+		if row.name == "status" && strings.TrimSpace(row.value) != "" {
+			t.Fatalf("board column leaked into create form: %q", row.value)
+		}
 	}
 }
 
@@ -751,12 +744,7 @@ func TestSetFieldRefreshesTypeViewDespiteStaleQuery(t *testing.T) {
 func TestCreateObjectStaysSelected(t *testing.T) {
 	m, log := loadMutBrowse(t)
 	focusMain(&m)
-	m, _ = m.update(key("c"))
-	for _, r := range "Nova" {
-		m, _ = m.update(runeKey(r))
-	}
-	m, cmd := m.update(key("enter"))
-	m = flushMut(t, m, cmd)
+	m = submitCreate(t, m, "project", "Nova")
 	if log.last("new").Args["title"] != "Nova" {
 		t.Fatalf("new %+v", log.last("new").Args)
 	}
@@ -764,25 +752,23 @@ func TestCreateObjectStaysSelected(t *testing.T) {
 	if sel == nil || sel.ID != "projects/new" {
 		t.Fatalf("created object not focused: %+v ids=%v", sel, idsOf(m.p().filtered))
 	}
+	if m.created.id != "projects/new" {
+		t.Fatalf("toast %+v", m.created)
+	}
 	if !strings.Contains(m.status, "created") {
 		t.Fatalf("status %q", m.status)
 	}
 }
 
-func TestCreateObjectOpensNoteWhenFilteredOut(t *testing.T) {
+func TestCreateObjectStaysInViewWhenFilteredOut(t *testing.T) {
 	m, _ := loadMutBrowse(t)
 	m.width, m.height = 80, 24
 	focusMain(&m)
-	m, _ = m.update(key("c"))
-	for _, r := range "Ghost" {
-		m, _ = m.update(runeKey(r))
-	}
-	m, cmd := m.update(key("enter"))
-	m = flushMut(t, m, cmd)
+	m = submitCreate(t, m, "project", "Ghost")
 	m.p().live = true
 	m.p().keepCursor = true
 	m.p().restoreID = "projects/new"
-	m, cmd = m.update(queryMsg{
+	m, cmd := m.update(queryMsg{
 		gen: m.p().gen, pane: m.p().id, typeName: "project",
 		objects: []api.Object{{
 			ID: "projects/a", Title: "Alpha", Type: "project",
@@ -792,12 +778,12 @@ func TestCreateObjectOpensNoteWhenFilteredOut(t *testing.T) {
 	if cmd != nil {
 		m = execCmds(t, m, cmd)
 	}
-	if m.screen != kindNote {
-		t.Fatalf("expected note view for created object outside results, screen=%s status=%s pending=%s filtered=%v",
-			m.screen, m.status, m.pendingCreated, idsOf(m.p().filtered))
+	if m.screen != kindBrowse {
+		t.Fatalf("default after_create is select, screen=%s", m.screen)
 	}
-	if m.note == nil || m.note.ObjectID != "projects/new" {
-		t.Fatalf("opened %+v", m.note)
+	sel := m.p().selectedObject()
+	if sel == nil || sel.ID != "projects/new" {
+		t.Fatalf("overlay lost: %+v filtered=%v", sel, idsOf(m.p().filtered))
 	}
 }
 
@@ -805,18 +791,16 @@ func TestCreateRequiredEnumEmptyDoesNotDismiss(t *testing.T) {
 	m := loadBrowse(t)
 	focusMain(&m)
 	ts := m.schema.Types["project"]
-	ts.Fields["status"] = api.FieldSchema{Type: "enum", Required: true, Values: nil}
+	ts.Fields["status"] = api.FieldSchema{Type: "enum", Required: true, Values: []string{"idea", "active"}}
 	m.schema.Types["project"] = ts
-	m, _ = m.update(key("c"))
-	for _, r := range "Nova" {
-		m, _ = m.update(runeKey(r))
+	m, _ = m.openCreateForm("project", nil)
+	m = fillCreateTitle(t, m, "Nova")
+	m, _ = m.update(key("ctrl+s"))
+	if m.overlay != overlayForm {
+		t.Fatalf("empty required enum must keep form, overlay=%v", m.overlay)
 	}
-	m, _ = m.update(key("enter"))
-	if m.overlay == overlayNone {
-		t.Fatal("empty required enum must not silently close")
-	}
-	if m.errMsg == "" && !strings.Contains(m.status, "no values") {
-		t.Fatalf("want visible error, status=%q err=%q", m.status, m.errMsg)
+	if m.form.err == "" && !strings.Contains(m.status, "required") {
+		t.Fatalf("want visible error, status=%q err=%q form=%q", m.status, m.errMsg, m.form.err)
 	}
 }
 

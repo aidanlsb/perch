@@ -28,6 +28,8 @@ func (m Model) openActionsPicker() (Model, tea.Cmd) {
 		switch {
 		case a.IsInvoke():
 			sub = a.Key + " · " + a.Invoke
+		case a.IsCreate():
+			sub = a.Key + " · create " + a.CreateType()
 		case a.OpenQuery() != "":
 			sub = a.Key + " · query"
 		case a.OpenView() != "":
@@ -41,17 +43,10 @@ func (m Model) openActionsPicker() (Model, tea.Cmd) {
 		})
 	}
 	items = append(items,
-		pickItem{Kind: pickerActions, Label: "New object…", ID: "new", Sub: "c"},
 		pickItem{Kind: pickerActions, Label: "Quick capture (add)…", ID: "capture"},
-		pickItem{Kind: pickerActions, Label: "Set / edit field or trait…", ID: "set", Sub: "s"},
 		pickItem{Kind: pickerActions, Label: "Move / rename object…", ID: "move"},
 		pickItem{Kind: pickerActions, Label: "Reclassify object…", ID: "reclassify"},
 		pickItem{Kind: pickerActions, Label: "Delete object to trash…", ID: "delete"},
-		pickItem{Kind: pickerActions, Label: "Schema: new type…", ID: "schema_add_type"},
-		pickItem{Kind: pickerActions, Label: "Schema: add field…", ID: "schema_add_field"},
-		pickItem{Kind: pickerActions, Label: "Schema: add trait…", ID: "schema_add_trait"},
-		pickItem{Kind: pickerActions, Label: "Schema: rename type…", ID: "schema_rename_type"},
-		pickItem{Kind: pickerActions, Label: "Schema: rename field…", ID: "schema_rename_field"},
 	)
 	m.pickerAll = items
 	m.refilterPicker()
@@ -62,28 +57,14 @@ func (m Model) openActionsPicker() (Model, tea.Cmd) {
 func (m Model) runAction(id string) (Model, tea.Cmd) {
 	var cmd tea.Cmd
 	switch id {
-	case "new":
-		m, cmd = m.startNewObject()
 	case "capture":
 		m, cmd = m.startCapture()
-	case "set":
-		m, cmd = m.startSet()
 	case "move":
 		m, cmd = m.startMove()
 	case "reclassify":
 		m, cmd = m.startReclassify()
 	case "delete":
 		m, cmd = m.startDelete()
-	case "schema_add_type":
-		m, cmd = m.startSchemaAddType()
-	case "schema_add_field":
-		m, cmd = m.startSchemaAddField()
-	case "schema_add_trait":
-		m, cmd = m.startSchemaAddTrait()
-	case "schema_rename_type":
-		m, cmd = m.startSchemaRenameType()
-	case "schema_rename_field":
-		m, cmd = m.startSchemaRenameField()
 	default:
 		if strings.HasPrefix(id, customActionPrefix) {
 			key := strings.TrimPrefix(id, customActionPrefix)
@@ -96,93 +77,6 @@ func (m Model) runAction(id string) (Model, tea.Cmd) {
 	}
 	m.mut.fromActions = true
 	return m, cmd
-}
-
-func (m Model) startNewObject() (Model, tea.Cmd) {
-	m.mut = mutState{kind: mutNew, fields: map[string]any{}, step: "type"}
-	p := m.p()
-	if p != nil && strings.TrimSpace(p.typeName) != "" {
-		m.mut.objType = p.typeName
-		m.prefillNewFields(p)
-		return m.promptNewTitle()
-	}
-	return m.openMutTypePicker()
-}
-
-func (m *Model) prefillNewFields(p *viewState) {
-	if p == nil {
-		return
-	}
-	if m.mut.fields == nil {
-		m.mut.fields = map[string]any{}
-	}
-	ts := m.schema.Types[m.mut.objType]
-	if p.spec.Kind == kindBoard && p.groupBy != "" && p.boardCol >= 0 && p.boardCol < len(p.board) {
-		if key := p.board[p.boardCol].Key; key != "" {
-			m.mut.fields[p.groupBy] = key
-		}
-	}
-	for k, v := range p.sourceInputs {
-		if _, ok := ts.Fields[k]; ok && strings.TrimSpace(v) != "" {
-			if _, exists := m.mut.fields[k]; !exists {
-				m.mut.fields[k] = v
-			}
-		}
-	}
-}
-
-func (m Model) promptNewTitle() (Model, tea.Cmd) {
-	m.mut.step = "title"
-	return m.openPrompt("title", "", false)
-}
-
-func (m Model) commitNewPrompt(val string) (Model, tea.Cmd) {
-	switch m.mut.step {
-	case "title":
-		m.mut.title = val
-		ts := m.schema.Types[m.mut.objType]
-		if nf := strings.TrimSpace(ts.NameField); nf != "" {
-			if _, ok := m.mut.fields[nf]; !ok {
-				m.mut.fields[nf] = val
-			}
-		}
-		m.mut.need = requiredFieldsWithoutDefault(ts, m.mut.fields)
-		m.mut.needIdx = 0
-		return m.nextNewField()
-	case "field", "value":
-		return m.commitNewFieldValue(val)
-	}
-	return m, nil
-}
-
-func (m Model) nextNewField() (Model, tea.Cmd) {
-	if m.mut.needIdx >= len(m.mut.need) {
-		return m.invokeNew(m.mut.objType, m.mut.title, m.mut.fields)
-	}
-	name := m.mut.need[m.mut.needIdx]
-	ts := m.schema.Types[m.mut.objType]
-	fs := ts.Fields[name]
-	m.mut.field = name
-	m.mut.schema = fs
-	m.mut.optional = false
-	m.mut.current = ""
-	m.mut.step = "value"
-	m.mut.kind = mutNew
-	return m.openValueWidget()
-}
-
-func (m Model) commitNewFieldValue(raw string) (Model, tea.Cmd) {
-	val, err := api.CoerceFieldValue(m.mut.schema.Type, raw)
-	if err != nil {
-		m.errMsg = err.Error()
-		return m, nil
-	}
-	if m.mut.fields == nil {
-		m.mut.fields = map[string]any{}
-	}
-	m.mut.fields[m.mut.field] = val
-	m.mut.needIdx++
-	return m.nextNewField()
 }
 
 func requiredFieldsWithoutDefault(ts api.TypeSchema, have map[string]any) []string {

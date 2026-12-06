@@ -52,6 +52,10 @@ func (m Model) view() string {
 		return overlayOn(frame, m.width, m.height, m.viewPrompt())
 	case overlayConfirm:
 		return overlayOn(frame, m.width, m.height, m.viewConfirm())
+	case overlaySchema:
+		return overlayOn(frame, m.width, m.height, m.viewSchema())
+	case overlayForm:
+		return overlayOn(frame, m.width, m.height, m.viewCreateForm())
 	case overlaySearch:
 		return frame
 	}
@@ -107,7 +111,10 @@ func (m Model) vantageStatus() string {
 		parts = append(parts, styleMuted.Render(m.spinGlyph()+" loading"))
 	}
 	chipW := max(16, m.width/3)
-	if m.toastLeft > 0 && m.toastText != "" {
+	if m.created.id != "" && m.overlay == overlayNone {
+		msg := "created " + m.created.id + "  enter open  e edit"
+		parts = append(parts, toastStyle(toastOK).Render(truncateTo(msg, max(chipW, m.width/2), g.Ellipsis)))
+	} else if m.toastLeft > 0 && m.toastText != "" {
 		parts = append(parts, toastStyle(m.toastKind).Render(truncateTo(m.toastText, chipW, g.Ellipsis)))
 	} else if m.errMsg != "" && m.overlay == overlayNone {
 		parts = append(parts, styleErr.Render(truncateTo(m.errMsg, max(chipW, m.width/2), g.Ellipsis)))
@@ -428,7 +435,7 @@ func (m Model) viewList(v *viewState, width, height int, focused bool) string {
 }
 
 func (m Model) emptyListHint() string {
-	return "no objects — c new  Space a actions  : query"
+	return "no objects — Space c create  Space a actions  : query"
 }
 
 func (m Model) viewBoard(v *viewState, width, height int, focused bool) string {
@@ -914,6 +921,8 @@ func (m Model) pickerTitle() string {
 		title = "value"
 	case pickerRefs:
 		title = "ref"
+	case pickerTraits:
+		title = "traits"
 	}
 	nHit := len(m.pickerHit)
 	nAll := len(m.pickerAll)
@@ -1562,4 +1571,78 @@ func windowLinesSpan(s string, offset, height, width, markStart, markEnd int) st
 		slice = append(slice, "")
 	}
 	return strings.Join(slice, "\n")
+}
+
+func (m Model) viewSchema() string {
+	g := m.g()
+	rowW := min(56, max(36, m.width-8))
+	var b strings.Builder
+	for _, it := range m.schemaItems() {
+		key := padTrunc(it.Key, 3)
+		line := styleKey.Render(key) + "  " + it.Label
+		if it.Sub != "" {
+			avail := rowW - lipgloss.Width(it.Key) - 4 - lipgloss.Width(it.Label)
+			if avail > 4 {
+				line += strings.Repeat(" ", max(1, avail-lipgloss.Width(it.Sub))) + styleDim.Render(it.Sub)
+			}
+		}
+		b.WriteString(truncateTo(line, rowW, g.Ellipsis) + "\n")
+	}
+	return m.modalFrame("schema", strings.TrimRight(b.String(), "\n"), min(60, m.width-4))
+}
+
+func (m Model) viewCreateForm() string {
+	g := m.g()
+	rowW := min(56, max(36, m.width-8))
+	title := "create"
+	if m.form.typeName != "" {
+		title += " · " + m.form.typeName
+	}
+	maxRows := max(6, min(14, m.height-10))
+	off := m.form.off
+	if m.form.cursor >= off+maxRows {
+		off = m.form.cursor - maxRows + 1
+	}
+	if m.form.cursor < off {
+		off = m.form.cursor
+	}
+	if off < 0 {
+		off = 0
+	}
+	end := min(len(m.form.rows), off+maxRows)
+	var b strings.Builder
+	for i := off; i < end; i++ {
+		row := m.form.rows[i]
+		sel := i == m.form.cursor
+		label := row.label
+		if row.required {
+			label += "*"
+		}
+		val := row.value
+		if strings.TrimSpace(val) == "" {
+			val = "—"
+		}
+		typ := row.schema.Type
+		if row.synthetic {
+			typ = "title"
+		}
+		right := val
+		if typ != "" {
+			right = val + "  " + typ
+		}
+		inner := max(8, rowW-1)
+		line := pickerRowLineG(g, pickItem{Label: label, Sub: right}, inner, sel)
+		if sel {
+			b.WriteString(styleNavSel.Width(rowW).Render(line))
+		} else {
+			b.WriteString(styleNav.Width(rowW).Render(line))
+		}
+		b.WriteByte('\n')
+	}
+	if err := strings.TrimSpace(m.form.err); err != "" {
+		b.WriteString(styleErr.Render(truncateTo(err, rowW, g.Ellipsis)))
+	} else if err := strings.TrimSpace(m.errMsg); err != "" && m.overlay == overlayForm {
+		b.WriteString(styleErr.Render(truncateTo(err, rowW, g.Ellipsis)))
+	}
+	return m.modalFrame(title, strings.TrimRight(b.String(), "\n"), min(60, m.width-4))
 }

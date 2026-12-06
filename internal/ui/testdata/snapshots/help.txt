@@ -10,7 +10,6 @@
 │ctrl-a                      select all visible rows                           │
 │s                           set / edit field or trait (selection if any)      │
 │x                           toggle / cycle trait value (selection if any)     │
-│c                           create a new object                               │
 │H / L                       move board card(s) to previous / next column      │
 │space t                     type picker (schema types)                        │
 │space d                     daily-note date picker                            │
@@ -18,7 +17,8 @@
 │space v / space l           views and layouts picker                          │
 │ctrl-p / space f            fuzzy notes picker                                │
 │space s                     full-text content search                          │
-│space a                     actions (this view, then create / edit / schema)  │
+│space a                     view actions (this view, then capture / move / de…│
+│space c                     schema (create, trait, set, schema add/rename)    │
 │space ,                     open config at the current view                   │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 j/k scroll  q / esc close                                                       

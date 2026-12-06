@@ -153,7 +153,7 @@ func TestEmptyStateIsActionable(t *testing.T) {
 	if !strings.Contains(plain, "no objects") {
 		t.Fatalf("missing empty copy:\n%s", plain)
 	}
-	if !strings.Contains(plain, "c") && !strings.Contains(strings.ToLower(plain), "new") {
+	if !strings.Contains(plain, "Space c") && !strings.Contains(strings.ToLower(plain), "create") {
 		t.Fatalf("empty state should say what to do:\n%s", plain)
 	}
 }
@@ -239,6 +239,8 @@ func snapshotSurfaces(t *testing.T) []snapSurf {
 		{"backlinks", backlinkSurface(t)},
 		{"picker", pickerSurface(t)},
 		{"actions", actionsSurface(t)},
+		{"schema", schemaSurface(t)},
+		{"createform", createFormSurface(t)},
 		{"help", helpSurface(t)},
 		{"confirm", confirmSurface(t)},
 		{"datepicker", datepickerSurface(t)},
@@ -375,6 +377,30 @@ func pickerSurface(t *testing.T) Model {
 	t.Helper()
 	m := listSurface(t)
 	m, _ = pressLeader(m, "t")
+	return m
+}
+
+func schemaSurface(t *testing.T) Model {
+	t.Helper()
+	m := listSurface(t)
+	m.cfg = pinCfg(t)
+	m = withTodoType(m)
+	m, _ = pressLeader(m, "c")
+	m.pollInterval = 0
+	return m
+}
+
+func createFormSurface(t *testing.T) Model {
+	t.Helper()
+	m := listSurface(t)
+	ts := m.schema.Types["project"]
+	st := ts.Fields["status"]
+	st.Required = true
+	st.Default = "idea"
+	ts.Fields["status"] = st
+	m.schema.Types["project"] = ts
+	m, _ = m.openCreateForm("project", map[string]string{"owner": "people/freya"})
+	m.pollInterval = 0
 	return m
 }
 

@@ -74,6 +74,19 @@ func (t TraitSchema) AsField() FieldSchema {
 	}
 }
 
+// SortedTraitNames returns trait names from GET /v1/schema, sorted.
+func (s Schema) SortedTraitNames() []string {
+	if len(s.Traits) == 0 {
+		return nil
+	}
+	names := make([]string, 0, len(s.Traits))
+	for name := range s.Traits {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	return names
+}
+
 // SortedTypeNames returns type names for the type picker. "section" is omitted
 // because Raven rejects type:section queries.
 func (s Schema) SortedTypeNames() []string {

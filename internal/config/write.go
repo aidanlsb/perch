@@ -271,6 +271,9 @@ func EncodeView(name string, v View) (string, error) {
 		}
 		b.WriteString(" }\n")
 	}
+	if nv.AfterCreate != "" && nv.AfterCreate != AfterCreateSelect {
+		fmt.Fprintf(&b, "after_create = %s\n", tomlString(nv.AfterCreate))
+	}
 	for _, line := range presentKV(nv.Present) {
 		b.WriteString(line)
 		b.WriteByte('\n')

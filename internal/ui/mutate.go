@@ -29,6 +29,7 @@ const (
 	mutSchemaRenameField mutKind = "schema_rename_field"
 	mutSaveQuery         mutKind = "save_query"
 	mutCustom            mutKind = "custom"
+	mutTraitAdd          mutKind = "trait_add"
 )
 
 const unsetPickID = "__unset__"
@@ -87,6 +88,7 @@ type mutState struct {
 	inputVals     map[string]string
 	inputIdx      int
 	inputErr      string
+	fromSchema    bool
 }
 
 type mutateMsg struct {
@@ -105,7 +107,7 @@ type dailyNoteMsg struct {
 
 func (m *Model) clearMut() {
 	m.mut = mutState{}
-	if m.datePurpose == "value" || m.datePurpose == "input" {
+	if m.datePurpose == "value" || m.datePurpose == "input" || m.datePurpose == "form" {
 		m.datePurpose = ""
 		m.datePick = datePicker{}
 	}
@@ -127,6 +129,17 @@ func (m Model) keysPrompt(msg tea.KeyMsg) (Model, tea.Cmd) {
 		}
 		if m.mut.optional && m.mut.kind == mutSet && m.mut.step == "value" {
 			return m.applyUnset()
+		}
+	case "ctrl+s":
+		if m.creatingForm() {
+			m, cmd := m.commitFormField(m.mut.promptBuf)
+			if cmd != nil {
+				return m, cmd
+			}
+			if m.form.err != "" {
+				return m, nil
+			}
+			return m.submitCreateForm()
 		}
 	case "ctrl+c":
 		return m, tea.Quit
@@ -176,12 +189,15 @@ func (m Model) commitPrompt() (Model, tea.Cmd) {
 	}
 	m.mut.inputErr = ""
 	switch m.mut.kind {
-	case mutSet, mutTrait:
+	case mutSet, mutTrait, mutTraitAdd:
 		return m.commitValue(val)
 	case mutCustom:
 		return m.commitActionInput(val)
 	case mutNew:
-		return m.commitNewPrompt(val)
+		if m.creatingForm() {
+			return m.commitFormField(val)
+		}
+		return m, nil
 	case mutCapture:
 		return m.invokeAdd(val, m.mut.captureTo)
 	case mutMove:
@@ -218,6 +234,10 @@ func (m Model) applyConfirmed() (Model, tea.Cmd) {
 		return m, nil
 	}
 	switch m.mut.kind {
+	case mutNew:
+		if m.mut.step == "cancel" {
+			return m.abortCreateForm()
+		}
 	case mutDelete:
 		m.mut.dryRun = false
 		if m.isMulti() {
@@ -275,6 +295,11 @@ func (m Model) onMutate(msg mutateMsg) (Model, tea.Cmd) {
 	m.loading = false
 	if msg.err != nil {
 		m.errMsg = msg.err.Error()
+		if msg.kind == mutNew && m.form.active() {
+			m.form.err = msg.err.Error()
+			m.overlay = overlayForm
+			m.status = m.form.err
+		}
 		return m, nil
 	}
 	if len(msg.batch) > 0 {
@@ -356,6 +381,8 @@ func (m Model) onMutate(msg mutateMsg) (Model, tea.Cmd) {
 		return m.afterApplied("updated trait")
 	case mutCapture:
 		return m.afterApplied("captured")
+	case mutTraitAdd:
+		return m.afterApplied("added trait " + m.mut.traitName)
 	}
 	return m.afterApplied("ok")
 }
@@ -376,8 +403,18 @@ func (m Model) afterApplied(status string) (Model, tea.Cmd) {
 	m.status = status
 	m.pendingStatus = status
 	m.flash(toastOK, status)
+	createMode := ""
 	if kind == mutNew && restore != "" {
-		m.pendingCreated = restore
+		createMode = m.afterCreateMode()
+		path := ""
+		for _, ov := range m.overlays {
+			if ov.created != nil && ov.id == restore {
+				path = ov.created.FilePath
+				break
+			}
+		}
+		m.created = createdToast{id: restore, path: path, typ: m.mut.objType}
+		m.form = createForm{}
 	}
 	reloadSchema := kind == mutSchemaAddType || kind == mutSchemaAddField || kind == mutSchemaAddTrait ||
 		kind == mutSchemaRenameType || kind == mutSchemaRenameField || kind == mutSaveQuery
@@ -427,6 +464,18 @@ func (m Model) afterApplied(status string) (Model, tea.Cmd) {
 	}
 	if after == config.AfterExit {
 		return m, tea.Quit
+	}
+	if kind == mutNew && restore != "" {
+		switch createMode {
+		case config.AfterCreateOpen:
+			m2, openCmd := m.openNote(restore)
+			m2, refresh := m2.liveRefetch(true)
+			return m2, batchCmds([]tea.Cmd{openCmd, refresh})
+		case config.AfterCreateEdit:
+			m2, editCmd := m.openEditorPath(m.created.path, restore, 0)
+			m2, refresh := m2.liveRefetch(true)
+			return m2, batchCmds([]tea.Cmd{editCmd, refresh})
+		}
 	}
 	if after == config.AfterNone {
 		return m, nil
@@ -599,9 +648,11 @@ func (m Model) invokeUpdateTrait(id, value string) (Model, tea.Cmd) {
 }
 
 func (m Model) invokeNew(typeName, title string, fields map[string]any) (Model, tea.Cmd) {
-	m.overlay = overlayNone
 	m.loading = true
 	m.mut.kind = mutNew
+	if m.form.active() {
+		m.overlay = overlayForm
+	}
 	c := m.client
 	return m, runMut(c, mutNew, func(ctx context.Context) (any, error) {
 		return c.NewObject(ctx, typeName, title, fields)

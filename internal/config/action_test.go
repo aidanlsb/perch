@@ -91,7 +91,7 @@ kind = "list"
 [[views.t.actions]]
 key = "d"
 label = "done"
-`, "exactly one of invoke or open"},
+`, "exactly one of invoke, open, or create"},
 		{"both invoke and open", `
 [views.t]
 query = "q"
@@ -101,7 +101,7 @@ key = "d"
 label = "done"
 invoke = "update"
 open = { query = "type:item" }
-`, "exactly one of invoke or open"},
+`, "exactly one of invoke, open, or create"},
 		{"both query and view", `
 [views.t]
 query = "q"

@@ -64,8 +64,6 @@ func (m Model) keysHome(msg tea.KeyMsg) (Model, tea.Cmd) {
 		m.overlay = overlayRQL
 		m.rql = ""
 		return m, nil
-	case "c":
-		return m.startNewObject()
 	case "a":
 		return m.openActionsPicker()
 	case ",":

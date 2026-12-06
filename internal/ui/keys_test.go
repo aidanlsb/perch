@@ -38,12 +38,12 @@ func TestKeymapHelpRenders(t *testing.T) {
 		t.Fatal("help")
 	}
 	out := m.View()
-	for _, want := range []string{"ctrl+c", "ctrl-h/j/k/l", "space t", "type picker", "daily-note date picker", "full-text content search", "fuzzy search", "navigation menu"} {
+	for _, want := range []string{"ctrl+c", "ctrl-h/j/k/l", "space t", "type picker", "daily-note date picker", "full-text content search", "fuzzy search", "navigation menu", "space c", "schema"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("help missing %q in %s", want, out)
 		}
 	}
-	for _, old := range []string{"ctrl-b", "ctrl-e", "space st", "space sd", "space sg", "space c"} {
+	for _, old := range []string{"ctrl-b", "ctrl-e", "space st", "space sd", "space sg"} {
 		if strings.Contains(out, old) {
 			t.Fatalf("help still lists removed key %q", old)
 		}
@@ -368,7 +368,7 @@ func TestLeaderPickers(t *testing.T) {
 func TestBareNavKeysDoNothing(t *testing.T) {
 	m := loadBrowse(t)
 	src := m.p().sourceQuery
-	for _, k := range []string{"t", "d", "f"} {
+	for _, k := range []string{"t", "d", "f", "c"} {
 		m, cmd := m.update(key(k))
 		if cmd != nil {
 			t.Fatalf("bare %s ran a command", k)
@@ -393,7 +393,7 @@ func TestSpaceLeader(t *testing.T) {
 		t.Fatalf("space overlay %v", m.overlay)
 	}
 	out := m.View()
-	for _, want := range []string{"space", "actions", "views", "types", "queries", "daily", "notes", "search", "config"} {
+	for _, want := range []string{"space", "actions", "schema", "views", "types", "queries", "daily", "notes", "search", "config"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("leader footer missing %q in %s", want, out)
 		}
@@ -403,10 +403,15 @@ func TestSpaceLeader(t *testing.T) {
 		t.Fatalf("esc should cancel leader, pending=%q overlay=%v", m.pending, m.overlay)
 	}
 	m, _ = m.update(key(" "))
-	m, _ = m.update(key("c"))
+	m, _ = m.update(key("z"))
 	if m.pending != "" || m.overlay != overlayNone {
 		t.Fatalf("unknown leader key should cancel, pending=%q overlay=%v", m.pending, m.overlay)
 	}
+	m, _ = pressLeader(m, "c")
+	if m.overlay != overlaySchema {
+		t.Fatalf("space c overlay=%v want schema", m.overlay)
+	}
+	m, _ = m.update(key("esc"))
 	m, _ = pressLeader(m, " ")
 	if m.overlay != overlayPicker || m.pickerKind != pickerNav {
 		t.Fatalf("space space overlay=%v kind=%v", m.overlay, m.pickerKind)

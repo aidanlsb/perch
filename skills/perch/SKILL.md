@@ -47,14 +47,18 @@ Prefer the CLI. There is no sidebar. `--ascii` / `PERCH_ASCII=1` /
 navigation keys use `Space` as a leader: `Space h` Home, `Space t` types, `Space d`
 daily, `Space q` saved queries, `Space v` views/layouts, `Space f` notes
 (`ctrl-p` stays), `Space s` full-text search, `Space a` actions,
+`Space c` schema (create, add trait, set field, schema add/rename),
 `Space Space` the navigation menu. `,` / `Space ,` opens config at the
-current view. Bare `t` `d` `f` do nothing in normal mode (on Home,
-`d`/`f`/`s`/`c`/`a` are shortcuts). Bare `v` toggles multi-select (`V`
+current view. Bare `t` `d` `f` `c` do nothing in normal mode (on Home,
+`d`/`f`/`s`/`a` are shortcuts; `Space c` is schema). Bare `v` toggles multi-select (`V`
 range-select, `ctrl-a` select all visible); `Space v` is still the views
 picker. Bare
-`s` sets a field or trait, `x` toggles a trait, `c` creates an object,
+`s` sets a field or trait, `x` toggles a trait,
 `H`/`L` move a board card. Config `[[views.*.actions]]` keys override
-those builtins in that view only. With a non-empty selection those
+those builtins in that view only. A `create` action binds that view's
+create key; with none, there is no create key (`Space c` still works).
+Pinned types are `[create.keys]` (e.g. `t = "todo"` → `Space c t`).
+`after_create` is `select` (default), `open`, or `edit`. With a non-empty selection those
 mutations (and `Space a` move / reclassify / delete / set field, and
 invoke actions) apply to every selected row after one confirmation;
 create, capture, and `open` actions stay single-target (cursor row). `x` on several traits uses the first item's toggled
@@ -135,10 +139,16 @@ not name.
 
 Perch does not know any vault's types, traits, or fields. Custom workflows
 are `[[views.<name>.actions]]` on a view. Layout panels inherit from that
-view. Each action has `key`, `label`, and exactly one of `invoke` or
-`open`. No shell.
+view. Each action has `key`, `label`, and exactly one of `invoke`,
+`open`, or `create`. No shell.
 
 ```toml
+after_create = "select"
+
+[create.keys]
+t = "todo"
+p = "project"
+
 [views.todos]
 query = "open-todos"
 kind = "list"
@@ -163,6 +173,11 @@ kind = "board"
 group_by = "state"
 
 [[views.projects.actions]]
+key = "n"
+label = "new todo"
+create = { type = "todo", fields = { project = "{{id}}" } }
+
+[[views.projects.actions]]
 key = "o"
 label = "open"
 invoke = "set"
@@ -179,6 +194,8 @@ open = { query = "trait:todo refs:{{id}}" }
   row: `update` gets `trait_id`, `set`/`unset`/`delete`/`reclassify` /
   `trait_add` get `reference`, `move` gets `source`. Extra `set` keys
   become `fields-json`.
+- `create = { type, fields }` opens the create form with templated
+  prefills. It binds only the declared key. `Space c` is still available.
 - `open.query` is inline RQL (the one exception to "no RQL in config").
   `open.view` opens a named view as a new history pane.
 - Templates substitute values only: `{{id}}`, `{{path}}`, `{{line}}`,
@@ -201,8 +218,8 @@ open = { query = "trait:todo refs:{{id}}" }
 - `after` is `refresh` (default), `exit` (quit after success; a triage
   loop is `perch todos` then `d`), or `none`.
 - Reserved keys (`j`/`k`/`q`/`esc`/`Space`/`enter`/`tab`/`v`/`?`/…) are
-  errors. Overriding `s`/`x`/`c`/`H`/`L`/… warns. `Space a` lists this
-  view's actions first.
+  errors. Overriding `s`/`x`/`n`/`H`/`L`/… warns. `Space a` lists this
+  view's actions first. Schema/create is `Space c`.
 
 Discover real command names with `rvn api` / `GET /v1/commands`. Do not
 invent trait or field names. After writing actions, `perch config check

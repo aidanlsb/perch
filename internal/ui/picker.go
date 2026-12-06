@@ -41,7 +41,8 @@ func (m Model) openNavPicker() (Model, tea.Cmd) {
 		pickItem{Kind: pickerNav, Label: "daily note", Sub: "today / pick a date", ID: "nav:daily"},
 		pickItem{Kind: pickerNav, Label: "find notes", Sub: "fuzzy notes picker", ID: "nav:notes"},
 		pickItem{Kind: pickerNav, Label: "content search", Sub: "full-text search", ID: "nav:search"},
-		pickItem{Kind: pickerNav, Label: "actions", Sub: "create, edit, schema", ID: "nav:actions"},
+		pickItem{Kind: pickerNav, Label: "actions", Sub: "this view, capture, move, delete", ID: "nav:actions"},
+		pickItem{Kind: pickerNav, Label: "schema", Sub: "create, trait, set field, schema", ID: "nav:schema"},
 		pickItem{Kind: pickerNav, Label: "open config", Sub: "edit perch config", ID: "nav:config"},
 	)
 	m.pickerAll = items
@@ -335,6 +336,8 @@ func (m Model) confirmNav(it pickItem) (Model, tea.Cmd) {
 		return m.openSearchPicker()
 	case "nav:actions":
 		return m.openActionsPicker()
+	case "nav:schema":
+		return m.openSchemaLeader()
 	case "nav:config":
 		return m.openConfigAtView()
 	default:
@@ -441,6 +444,24 @@ func (m Model) keysPicker(msg tea.KeyMsg) (Model, tea.Cmd) {
 		}
 	}
 	switch key {
+	case "ctrl+s":
+		if m.creatingForm() {
+			if (m.pickerKind == pickerValues || m.pickerKind == pickerRefs) && m.pickerCur >= 0 && m.pickerCur < len(m.pickerHit) {
+				it := m.pickerHit[m.pickerCur]
+				val := it.ID
+				if it.Unset || it.ID == unsetPickID {
+					val = ""
+				}
+				m, cmd := m.commitFormField(val)
+				if cmd != nil {
+					return m, cmd
+				}
+				if m.form.err != "" {
+					return m, nil
+				}
+			}
+			return m.submitCreateForm()
+		}
 	case "esc":
 		return m.pickerEscape()
 	case "enter":

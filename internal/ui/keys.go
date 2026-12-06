@@ -42,7 +42,6 @@ var Keymap = []Binding{
 	{"browse", "ctrl-a", "select all visible rows"},
 	{"browse", "s", "set / edit field or trait (selection if any)"},
 	{"browse", "x", "toggle / cycle trait value (selection if any)"},
-	{"browse", "c", "create a new object"},
 	{"browse", "H / L", "move board card(s) to previous / next column"},
 	{"browse", "space t", "type picker (schema types)"},
 	{"browse", "space d", "daily-note date picker"},
@@ -50,7 +49,8 @@ var Keymap = []Binding{
 	{"browse", "space v / space l", "views and layouts picker"},
 	{"browse", "ctrl-p / space f", "fuzzy notes picker"},
 	{"browse", "space s", "full-text content search"},
-	{"browse", "space a", "actions (this view, then create / edit / schema)"},
+	{"browse", "space a", "view actions (this view, then capture / move / delete)"},
+	{"browse", "space c", "schema (create, trait, set, schema add/rename)"},
 	{"browse", "space ,", "open config at the current view"},
 	{"browse", "space h / gh", "home"},
 	{"browse", "space space", "navigation menu"},
@@ -63,7 +63,7 @@ var Keymap = []Binding{
 	{"browse", "p", "toggle preview pane"},
 	{"browse", ":", "run an ad-hoc RQL query"},
 	{"browse", "r", "refresh (and reload config)"},
-	{"browse", "space", "leader (t/d/q/v/l/f/s/a/, / space)"},
+	{"browse", "space", "leader (t/d/q/v/l/f/s/a/c/, / space)"},
 	{"browse", "esc", "clear selection / search / close overlay / cancel leader"},
 
 	{"leader", "space h", "home"},
@@ -73,7 +73,8 @@ var Keymap = []Binding{
 	{"leader", "space v / space l", "views and layouts"},
 	{"leader", "space f", "notes picker"},
 	{"leader", "space s", "full-text content search"},
-	{"leader", "space a", "actions"},
+	{"leader", "space a", "view actions"},
+	{"leader", "space c", "schema"},
 	{"leader", "space ,", "open config at this view"},
 	{"leader", "space space", "navigation menu"},
 	{"leader", "esc", "cancel"},
@@ -97,7 +98,8 @@ var Keymap = []Binding{
 	{"note", "space v", "views and layouts picker"},
 	{"note", "ctrl-p / space f", "notes picker"},
 	{"note", "space s", "full-text content search"},
-	{"note", "space a", "actions"},
+	{"note", "space a", "view actions"},
+	{"note", "space c", "schema"},
 	{"note", "space space", "navigation menu"},
 	{"note", ",", "open config at this view"},
 
@@ -132,12 +134,26 @@ var Keymap = []Binding{
 	{"home", "f / ctrl-p", "find notes"},
 	{"home", "s / /", "content search"},
 	{"home", ":", "run RQL"},
-	{"home", "c", "new object"},
 	{"home", "a", "actions"},
+	{"home", "space c", "schema"},
 	{"home", ",", "edit config"},
 	{"home", "space h / gh", "home"},
 	{"home", "[ / ]", "back / forward"},
 	{"mutate", "ctrl-d", "unset optional field"},
+
+	{"schema", "n", "create object (type picker)"},
+	{"schema", "pinned keys", "create that type (from [create.keys])"},
+	{"schema", "a", "add a trait to the cursor object"},
+	{"schema", "s", "set a field on the cursor object"},
+	{"schema", "T / f / A", "schema: new type, add field, add trait"},
+	{"schema", "r / F", "schema: rename type / field"},
+	{"schema", "esc", "close"},
+
+	{"create", "tab / shift-tab", "next / previous field"},
+	{"create", "j/k", "move when not editing"},
+	{"create", "enter", "edit the focused field"},
+	{"create", "ctrl+s", "submit"},
+	{"create", "esc", "cancel (confirms if anything was entered)"},
 }
 
 func footerKeys(m Model) string {
@@ -146,7 +162,7 @@ func footerKeys(m Model) string {
 
 func footerParts(m Model) []string {
 	if m.pending == "space" {
-		return []string{"space menu", "h home", "a actions", "v/l views", "t types", "q queries", "d daily", "f notes", "s search", ", config", "esc cancel"}
+		return []string{"space menu", "h home", "c schema", "a actions", "v/l views", "t types", "q queries", "d daily", "f notes", "s search", ", config", "esc cancel"}
 	}
 	switch m.overlay {
 	case overlayHelp:
@@ -166,7 +182,7 @@ func footerParts(m Model) []string {
 		return []string{"j/k", "enter", "e edit", "esc"}
 	case overlayDate:
 		parts := []string{"h/l day", "j/k week", "H/L month", "t today", "tab type", "enter"}
-		if (m.datePurpose == "value" || m.datePurpose == "input") && m.mut.optional {
+		if (m.datePurpose == "value" || m.datePurpose == "input" || m.datePurpose == "form") && m.mut.optional {
 			parts = append(parts, "ctrl-d unset")
 		}
 		return append(parts, "esc")
@@ -183,9 +199,13 @@ func footerParts(m Model) []string {
 			return []string{"enter / esc"}
 		}
 		return []string{"enter apply", "esc cancel"}
+	case overlaySchema:
+		return []string{"n create", "a trait", "s set", "T/f schema", "esc"}
+	case overlayForm:
+		return []string{"j/k field", "enter edit", "ctrl+s submit", "esc"}
 	}
 	if m.screen == kindHome {
-		return []string{"h/l", "jk", "enter", "d today", "f find", "s search", ": rql", "c new", "a actions", "? help"}
+		return []string{"h/l", "jk", "enter", "d today", "f find", "s search", ": rql", "space c", "a actions", "? help"}
 	}
 	if m.screen == kindNote {
 		parts := []string{"hjkl", "tab link", "enter follow"}
@@ -223,11 +243,11 @@ func panelFooterParts(m Model) []string {
 	}
 	switch p.spec.Kind {
 	case kindBoard:
-		parts = append(parts, "hjkl board", "H/L card", "enter", "v sel", "s set", "c new", "space …", "? help")
+		parts = append(parts, "hjkl board", "H/L card", "enter", "v sel", "s set", "space c", "? help")
 	case kindDate:
-		parts = append(parts, "jk dates", ". gran", "enter", "v sel", "s set", "c new", "space …", "? help")
+		parts = append(parts, "jk dates", ". gran", "enter", "v sel", "s set", "space c", "? help")
 	default:
-		parts = append(parts, "jk list", "enter", "v sel", "s set", "c new", "space …", "? help")
+		parts = append(parts, "jk list", "enter", "v sel", "s set", "space c", "? help")
 	}
 	return parts
 }
@@ -277,7 +297,7 @@ func packFooter(parts []string, width int) string {
 }
 
 func helpSectionsFor(m Model) map[string]bool {
-	want := map[string]bool{"global": true}
+	want := map[string]bool{"global": true, "schema": true, "leader": true}
 	switch m.screen {
 	case kindNote:
 		want["note"] = true
@@ -286,6 +306,9 @@ func helpSectionsFor(m Model) map[string]bool {
 	default:
 		want["browse"] = true
 		want["focus"] = true
+	}
+	if m.overlay == overlayForm {
+		want["create"] = true
 	}
 	return want
 }
