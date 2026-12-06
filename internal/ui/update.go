@@ -258,10 +258,10 @@ func (m Model) onQuery(msg queryMsg) (Model, tea.Cmd) {
 	keep := p.keepCursor
 	live := p.live
 	m.pruneOverlays(msg.objects)
-	p.objects = m.applyMutOverlaysOpts(msg.objects, false)
 	if msg.typeName != "" {
 		p.typeName = msg.typeName
 	}
+	p.objects = m.applyCreatedOverlays(p, msg.objects)
 	p.hasMore = msg.hasMore
 	p.total = msg.total
 	if msg.queryKind != "" {
@@ -581,6 +581,25 @@ func (m Model) onKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		return m.keysPrompt(msg)
 	case overlayConfirm:
 		return m.keysConfirm(msg)
+	case overlaySchema:
+		return m.keysSchema(msg)
+	case overlayForm:
+		return m.keysForm(msg)
+	}
+	if m.created.id != "" {
+		switch key {
+		case "enter":
+			id := m.created.id
+			m.created = createdToast{}
+			return m.openNote(id)
+		case "e":
+			id := m.created.id
+			path := m.created.path
+			m.created = createdToast{}
+			return m.openEditorPath(path, id, 0)
+		default:
+			m.created = createdToast{}
+		}
 	}
 	if m.pending == "space" {
 		return m.keysLeader(msg)
@@ -666,6 +685,8 @@ func (m Model) keysLeader(msg tea.KeyMsg) (Model, tea.Cmd) {
 		return m.openSearchPicker()
 	case "a":
 		return m.openActionsPicker()
+	case "c":
+		return m.openSchemaLeader()
 	case ",":
 		return m.openConfigAtView()
 	case "esc":
@@ -795,8 +816,6 @@ func (m Model) keysBrowse(msg tea.KeyMsg) (Model, tea.Cmd) {
 		return m.startSet()
 	case "x":
 		return m.keysTraitFast()
-	case "c":
-		return m.startNewObject()
 	case "H":
 		return m.moveBoardCard(-1)
 	case "L":
@@ -1399,6 +1418,18 @@ func (m Model) openEditor() (Model, tea.Cmd) {
 	if err != nil {
 		m.errMsg = err.Error()
 		return m, nil
+	}
+	return m.openEditorPath(path, objectID, line)
+}
+
+func (m Model) openEditorPath(path, objectID string, line int) (Model, tea.Cmd) {
+	if strings.TrimSpace(path) == "" && strings.TrimSpace(objectID) != "" {
+		var err error
+		path, err = editor.FilePath(m.vaultPath, objectID)
+		if err != nil {
+			m.errMsg = err.Error()
+			return m, nil
+		}
 	}
 	ed := editor.Resolve(m.editor)
 	cmd, err := editor.CommandLine(ed, path, line)

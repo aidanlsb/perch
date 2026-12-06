@@ -44,6 +44,8 @@ const (
 	overlaySave
 	overlayPrompt
 	overlayConfirm
+	overlaySchema
+	overlayForm
 )
 
 type pickerKind int
@@ -59,6 +61,7 @@ const (
 	pickerFields
 	pickerValues
 	pickerRefs
+	pickerTraits
 )
 
 type histFrame struct {
@@ -242,6 +245,9 @@ type Model struct {
 	scrollNeedle   string
 	pendingCreated string
 	pendingStatus  string
+
+	form    createForm
+	created createdToast
 }
 
 type objectOverlay struct {

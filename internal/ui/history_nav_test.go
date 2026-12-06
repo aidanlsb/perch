@@ -234,28 +234,27 @@ func TestSetEscStepsBackToFieldPicker(t *testing.T) {
 
 func TestNewObjectEscStepsBack(t *testing.T) {
 	m := loadBrowse(t)
-	m, _ = m.update(key("c"))
-	if m.overlay != overlayPrompt {
-		t.Fatalf("title prompt, overlay=%v step=%s", m.overlay, m.mut.step)
+	m, _ = pressLeader(m, "c")
+	m, _ = m.update(key("n"))
+	if m.overlay != overlayPicker || m.pickerKind != pickerTypes {
+		t.Fatalf("type picker, overlay=%v kind=%v", m.overlay, m.pickerKind)
 	}
 	m, _ = m.update(key("esc"))
-	if m.overlay != overlayNone {
-		t.Fatalf("prefilled type: title is first step, esc aborts, overlay=%v", m.overlay)
+	if m.overlay != overlaySchema {
+		t.Fatalf("esc from type picker -> schema, overlay=%v", m.overlay)
 	}
 
 	m = loadBrowse(t)
-	m.p().typeName = ""
-	m, _ = m.update(key("c"))
-	if m.overlay != overlayPicker || m.pickerKind != pickerTypes {
-		t.Fatalf("no pane type: type picker, overlay=%v kind=%v", m.overlay, m.pickerKind)
-	}
+	m, _ = pressLeader(m, "c")
+	m, _ = m.update(key("n"))
+	pickByID(&m, "project")
 	m, _ = m.update(key("enter"))
-	if m.overlay != overlayPrompt {
-		t.Fatalf("title after type, overlay=%v", m.overlay)
+	if m.overlay != overlayForm {
+		t.Fatalf("form after type, overlay=%v", m.overlay)
 	}
 	m, _ = m.update(key("esc"))
-	if m.overlay != overlayPicker || m.pickerKind != pickerTypes {
-		t.Fatalf("esc from title -> type picker, overlay=%v kind=%v", m.overlay, m.pickerKind)
+	if m.overlay != overlaySchema {
+		t.Fatalf("clean form esc -> schema, overlay=%v", m.overlay)
 	}
 }
 

@@ -174,6 +174,11 @@ kind = "board"
 group_by = "state"
 
 [[views.projects.actions]]
+key = "n"
+label = "new todo"
+create = { type = "todo", fields = { project = "{{id}}" } }
+
+[[views.projects.actions]]
 key = "o"
 label = "open"
 invoke = "set"
@@ -184,6 +189,29 @@ key = "t"
 label = "open todos"
 open = { query = "trait:todo refs:{{id}}" }
 ```
+
+`create = { type, fields }` opens the same create form as `Space c`, with
+templated fields prefilled. The view's `key` is the only create binding
+on that view; with no create action there is no create key. `Space c`
+still works from every screen.
+
+Pinned create shortcuts live under `[create.keys]` (single characters
+that are not already `Space c` bindings: `n` create picker, `a` add
+trait, `s` set field, `T`/`f`/`A` schema add, `r`/`F` rename). Example:
+`t = "todo"` so `Space c t` opens the todo form. `after_create` is
+`select` (default), `open`, or `edit`, globally or per view. After
+create, matching visible views (same pane type name) overlay the new
+object and put the cursor on it. A toast offers `enter` to open it in
+Perch and `e` for the configured editor.
+
+The create form lists required fields first (title/name first when the
+schema or `new` needs it), then optional. Each field uses `WidgetForType`.
+Tab / shift-tab and j/k move; enter edits; ctrl+s submits; esc cancels
+(confirms if anything was entered). Optional fields may stay empty.
+`new` is create-only: if the object exists, the error stays on the form
+with what you typed.
+
+Each action sets exactly one of `invoke`, `open`, or `create`.
 
 Each `inputs` entry sets exactly one of `schema` or `kind`. Schema bindings
 are explicit (`trait:<name>` or `field:<type>.<field>`) and never inferred
@@ -224,15 +252,16 @@ invoke runs sequentially per object, one confirmation, per-object
 overlay, one refresh, cursor preserved; partial failures stay on
 screen. `open` always uses the cursor row.
 
-Custom keys override built-in single-key bindings (`s`, `x`, `c`, …)
+Custom keys override built-in single-key bindings (`s`, `x`, `n`, …)
 for that view only. `j`/`k`/`q`/`esc`/`Space`/`enter`/`tab`/`v`/`?` and
 other navigation keys are reserved. `perch config check` errors on
 reserved keys, duplicate keys, missing `key`/`label`, both or neither
-of `invoke`/`open`, bad templates, and unknown command names (checked
+of `invoke`/`open`/`create`, bad templates, and unknown command names (checked
 against the known `rvn api` surface). Collisions with overridable
 builtins are warnings. Layout panels inherit actions from their named
-view. `Space a` lists this view's actions first, then the global
-create/edit/schema menu. `?` help and the footer list them too.
+view. `Space a` lists this view's actions first, then capture / move /
+reclassify / delete. Schema and create live under `Space c` from every
+screen. `?` help and the footer list them too.
 
 Identity args are filled in when missing: `update` gets `trait_id`,
 `set`/`unset`/`delete`/`reclassify`/`trait_add` get `reference`, `move` gets
@@ -372,7 +401,8 @@ Perch-managed files. A skill directory without that receipt is left alone.
 Navigation keys use `Space` as a leader in browse and note mode. Press
 `Space` once to enter a pending leader state (the footer lists the
 keys). `esc` or an unknown key cancels. Bare `t` `d` `f`
-do nothing in normal mode so they cannot fire by accident. Bare `q`
+do nothing in normal mode so they cannot fire by accident. Bare `c` is
+not create (`Space c` is). Bare `q`
 quits; `Space q` is still saved queries. Bare `v`
 toggles multi-select; `Space v` is the views picker. Bare `s`
 edits a field or trait; `Space s` is content search. `ctrl-p` and
@@ -383,7 +413,7 @@ the navigation menu (Home is the first item).
 
 | Key | Opens |
 | --- | --- |
-| `Space Space` | Navigation menu: home, views, types, queries, daily, notes, search, actions, config |
+| `Space Space` | Navigation menu: home, views, types, queries, daily, notes, search, actions, schema, config |
 | `Space h` / `gh` | Home dashboard |
 | `Space t` | Types from `GET /v1/schema` (fuzzy). Selecting fills the main pane with that type's objects as a plain list. |
 | `Space d` | Daily-note date picker, starting on today (`GET /v1/session` `daily.today_id` when present). `h`/`l` move a day, `j`/`k` a week, `t` today. Enter resolves or creates that day's daily note via `daily`. |
@@ -391,14 +421,14 @@ the navigation menu (Home is the first item).
 | `Space v` | Saved views and layouts |
 | `ctrl-p` / `Space f` | Notes: fuzzy over the `objects` corpus (paginated, cached, background), plus Raven `search` after two characters |
 | `Space s` | Full-text content search (`POST /v1/invoke` command `search`) |
-| `Space a` | Actions: this view's config actions, then new object, capture, set field/trait, move, reclassify, delete, schema |
+| `Space a` | Actions: this view's config actions, then capture, move, reclassify, delete |
+| `Space c` | Schema leader (every screen): create, add trait, set field, schema add/rename. Pinned types from `[create.keys]`. |
 | `/` | Fuzzy search in the current view; `n` / `N` next/previous hit |
 | `:` | Ad-hoc RQL |
 | `,` / `Space ,` | Config at the current view's entry |
 | `S` | Save the on-screen view as `[views.name]` (ad-hoc RQL is saved in Raven first) |
 | `s` | Set / edit the selected object's field or a trait value (schema-typed widget). With a multi-selection, the field picker lists only fields common to every selected object's type. |
 | `x` | Fast-toggle a trait row (`bool`, two-value `enum`, or open the value picker). With a multi-selection, every row is set to the same target derived from the first selected item (see Keys). |
-| `c` | Create a new object of the focused pane's type (always the cursor; not the selection) |
 | `H` / `L` | Move the selected board card to the previous / next column (`set` / `unset` the group-by field). With a multi-selection, every selected card moves one column. |
 | `v` | Toggle selection on the cursor row and move down |
 | `V` | Range-select: anchor at the cursor, `j`/`k` extend, `v` or `V` commits the range into the selection |
@@ -457,14 +487,14 @@ into a fuzzy picker; it does not close it). Bare `q` quits from browse, Home, an
 | `Space v` | Views and layouts |
 | `ctrl-p` / `Space f` | Notes picker |
 | `Space s` | Full-text content search |
-| `Space a` | Actions menu (this view first, then create / edit / schema) |
-| view keys | Config `[[views.*.actions]]` hotkeys; override builtins in that view |
+| `Space a` | Actions menu (this view first, then capture / move / delete) |
+| `Space c` | Schema: create, add trait, set field, schema add/rename |
+| view keys | Config `[[views.*.actions]]` hotkeys; override builtins in that view. A `create` action binds that view's create key; with none, there is no create key. |
 | `v` | Toggle selection and move down |
 | `V` | Range-select (`j`/`k` extend; `v`/`V` commit) |
 | `ctrl-a` | Select all visible rows |
 | `s` | Set / edit field or trait (the selection if any, else the cursor) |
 | `x` | Toggle / cycle trait (the selection if any, else the cursor) |
-| `c` | New object |
 | `H` / `L` | Move board card(s) to previous / next column |
 | `/` | Fuzzy search in view |
 | `n` / `N` | Next / previous search hit |
@@ -514,7 +544,7 @@ cursor row:
 - `H`/`L` move every selected board card one column relative to its
   own column.
 - `Space a` move, reclassify, delete, and set field apply to the set.
-  Quick capture and create stay single-target. Multi-move treats the
+  Capture and view `create` actions stay single-target. Multi-move treats the
   destination as a directory prefix (`dest/` + the last path segment of
   each id).
 

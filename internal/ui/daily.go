@@ -31,8 +31,23 @@ func (m Model) todayID() string {
 
 func (m Model) keysDate(msg tea.KeyMsg) (Model, tea.Cmd) {
 	key := keyIdent(msg)
+	if key == "ctrl+s" && m.creatingForm() {
+		if m.datePurpose == "form" || m.datePurpose == "value" {
+			m, cmd := m.commitFormField(m.dateCur)
+			if cmd != nil {
+				return m, cmd
+			}
+			if m.form.err != "" {
+				return m, nil
+			}
+		}
+		return m.submitCreateForm()
+	}
 	if key == "ctrl+d" {
-		if m.datePurpose == "value" && m.mut.optional {
+		if (m.datePurpose == "value" || m.datePurpose == "form") && m.mut.optional {
+			if m.creatingForm() {
+				return m.commitFormField("")
+			}
 			return m.applyUnset()
 		}
 		if m.datePurpose == "input" && m.mut.optional {
@@ -58,12 +73,14 @@ func (m Model) keysDate(msg tea.KeyMsg) (Model, tea.Cmd) {
 			return m.commitValue(m.dateCur)
 		case "input":
 			return m.commitActionInput(m.dateCur)
+		case "form":
+			return m.commitFormField(m.dateCur)
 		default:
 			return m.openDailyDate(m.dateCur)
 		}
 	}
 	switch m.datePurpose {
-	case "value":
+	case "value", "form":
 		m.status = "date " + m.dateCur
 	case "input":
 		m.status = m.mut.promptLabel + " " + m.dateCur

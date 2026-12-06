@@ -64,10 +64,10 @@ func (m Model) dateEscape() (Model, tea.Cmd) {
 	if m.datePurpose == "input" && m.mut.kind != mutNone {
 		return m.mutStepBack()
 	}
-	if m.datePurpose == "value" && m.mut.kind != mutNone {
+	if (m.datePurpose == "value" || m.datePurpose == "form") && m.mut.kind != mutNone {
 		return m.mutStepBack()
 	}
-	if m.fromNav && m.datePurpose != "value" && m.datePurpose != "input" {
+	if m.fromNav && m.datePurpose != "value" && m.datePurpose != "input" && m.datePurpose != "form" {
 		m.fromNav = false
 		return m.openNavPicker()
 	}
@@ -98,7 +98,21 @@ func (m Model) mutStepBack() (Model, tea.Cmd) {
 		}
 		return m.abortMut()
 	case mutNew:
+		if m.creatingForm() {
+			if m.overlay == overlayConfirm && m.mut.step == "cancel" {
+				return m.showCreateForm()
+			}
+			if m.overlay != overlayForm {
+				return m.showCreateForm()
+			}
+			return m.cancelCreateForm()
+		}
 		return m.stepBackNew()
+	case mutTraitAdd:
+		if m.mut.step == "value" {
+			return m.openTraitPicker(nil)
+		}
+		return m.abortMut()
 	case mutReclassify:
 		return m.stepBackReclassify()
 	case mutSchemaAddType:
@@ -137,10 +151,15 @@ func (m Model) mutStepBack() (Model, tea.Cmd) {
 
 func (m Model) abortMut() (Model, tea.Cmd) {
 	fromActions := m.mut.fromActions
+	fromSchema := m.mut.fromSchema
+	m.form = createForm{}
 	m.clearMut()
 	m.overlay = overlayNone
 	m.datePurpose = ""
 	m.datePick = datePicker{}
+	if fromSchema {
+		return m.openSchemaLeader()
+	}
 	if fromActions {
 		return m.openActionsPicker()
 	}
@@ -148,26 +167,14 @@ func (m Model) abortMut() (Model, tea.Cmd) {
 }
 
 func (m Model) stepBackNew() (Model, tea.Cmd) {
-	switch m.mut.step {
-	case "value", "field":
-		if m.mut.needIdx > 0 {
-			m.mut.needIdx--
-			name := m.mut.need[m.mut.needIdx]
-			delete(m.mut.fields, name)
-			return m.nextNewField()
-		}
-		return m.promptNewTitle()
-	case "title":
-		if m.mut.pickedType {
-			m.mut.objType = ""
-			m.mut.pickedType = false
-			m.mut.step = "type"
-			return m.openMutTypePicker()
-		}
-		return m.abortMut()
-	default:
-		return m.abortMut()
+	if m.mut.pickedType && m.mut.fromSchema {
+		m.form = createForm{}
+		m.mut.objType = ""
+		m.mut.pickedType = false
+		m.mut.step = "type"
+		return m.openCreateTypePicker()
 	}
+	return m.abortMut()
 }
 
 func (m Model) stepBackReclassify() (Model, tea.Cmd) {

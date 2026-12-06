@@ -407,6 +407,8 @@ func key(s string) tea.KeyMsg {
 		return tea.KeyMsg{Type: tea.KeyCtrlO}
 	case "ctrl+i":
 		return tea.KeyMsg{Type: tea.KeyCtrlI}
+	case "ctrl+s":
+		return tea.KeyMsg{Type: tea.KeyCtrlS}
 	case "backspace":
 		return tea.KeyMsg{Type: tea.KeyBackspace}
 	case " ":

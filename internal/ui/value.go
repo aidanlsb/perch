@@ -469,6 +469,9 @@ func (m Model) openRefPicker() (Model, tea.Cmd) {
 func (m Model) openDateValue() (Model, tea.Cmd) {
 	m.overlay = overlayDate
 	m.datePurpose = "value"
+	if m.creatingForm() {
+		m.datePurpose = "form"
+	}
 	today := m.todayTime()
 	cur := today
 	var mark time.Time
@@ -512,6 +515,9 @@ func (m Model) confirmMutPicker(it pickItem) (Model, tea.Cmd) {
 		return m.commitActionInput(it.ID)
 	}
 	if it.Unset || it.ID == unsetPickID {
+		if m.creatingForm() && m.mut.step == "edit" {
+			return m.commitFormField("")
+		}
 		return m.applyUnset()
 	}
 	switch m.pickerKind {
@@ -521,7 +527,12 @@ func (m Model) confirmMutPicker(it pickItem) (Model, tea.Cmd) {
 		return m.commitValue(it.ID)
 	case pickerTypes:
 		return m.afterTypePicked(it.Type)
+	case pickerTraits:
+		return m.afterTraitPicked(it.ID)
 	case pickerValues:
+		if m.creatingForm() {
+			return m.commitFormField(it.ID)
+		}
 		if m.mut.step == "value" && (m.mut.kind == mutSet || m.mut.kind == mutTrait) {
 			return m.commitValue(it.ID)
 		}
@@ -547,7 +558,7 @@ func (m Model) afterTypePicked(name string) (Model, tea.Cmd) {
 	case mutNew:
 		m.mut.objType = name
 		m.mut.pickedType = true
-		return m.promptNewTitle()
+		return m.openCreateForm(name, nil)
 	case mutReclassify:
 		m.mut.newType = name
 		return m.startReclassifyFields()
@@ -590,6 +601,8 @@ func (m Model) commitValue(raw string) (Model, tea.Cmd) {
 		return m.commitActionInput(raw)
 	case mutTrait:
 		return m.applyTraitValue(raw)
+	case mutTraitAdd:
+		return m.invokeTraitAdd(m.mut.ref, m.mut.traitName, raw)
 	case mutSet:
 		val, err := api.CoerceFieldValue(m.mut.schema.Type, raw)
 		if err != nil {
@@ -599,7 +612,10 @@ func (m Model) commitValue(raw string) (Model, tea.Cmd) {
 		}
 		return m.applySetFields(map[string]any{m.mut.field: val})
 	case mutNew:
-		return m.commitNewFieldValue(raw)
+		if m.creatingForm() {
+			return m.commitFormField(raw)
+		}
+		return m, nil
 	case mutReclassify:
 		return m.commitReclassifyField(raw)
 	}

@@ -457,7 +457,7 @@ func (m Model) queryPane(p *viewState, selected string, keep, live bool) (Model,
 	ts := m.typeSchemaFor(p)
 	if !live {
 		if ent, ok := m.queryCache[cacheKey(query, inputs)]; ok {
-			p.objects = m.applyMutOverlays(ent.objects)
+			p.objects = m.applyCreatedOverlays(p, ent.objects)
 			if p.typeName == "" {
 				p.typeName = ent.typeName
 				ts = m.typeSchemaFor(p)

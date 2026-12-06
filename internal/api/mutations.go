@@ -196,6 +196,18 @@ func (c *Client) UpdateTrait(ctx context.Context, traitID, value string) (*Updat
 	return &out, nil
 }
 
+// TraitAdd invokes `trait_add`. Empty value is omitted (valueless traits).
+func (c *Client) TraitAdd(ctx context.Context, ref, trait, value string) (map[string]any, error) {
+	args := map[string]any{
+		"reference": ref,
+		"trait":     trait,
+	}
+	if strings.TrimSpace(value) != "" {
+		args["value"] = strings.TrimSpace(value)
+	}
+	return c.invokeMap(ctx, "trait_add", args)
+}
+
 // NewObject invokes `new`.
 func (c *Client) NewObject(ctx context.Context, typeName, title string, fields map[string]any) (*NewObjectResult, error) {
 	args := map[string]any{

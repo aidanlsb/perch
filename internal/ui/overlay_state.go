@@ -77,8 +77,17 @@ func mergeOverlay(a, b objectOverlay) objectOverlay {
 	return out
 }
 
-func (m *Model) applyMutOverlays(objs []api.Object) []api.Object {
-	return m.applyMutOverlaysOpts(objs, true)
+func (m *Model) applyCreatedOverlays(p *viewState, objs []api.Object) []api.Object {
+	appendCreated := false
+	if p != nil {
+		for _, ov := range m.overlays {
+			if ov.created != nil && paneMatchesCreated(p, *ov.created) {
+				appendCreated = true
+				break
+			}
+		}
+	}
+	return m.applyMutOverlaysOpts(objs, appendCreated)
 }
 
 func (m *Model) applyMutOverlaysOpts(objs []api.Object, appendCreated bool) []api.Object {
@@ -142,9 +151,6 @@ func (m *Model) pruneOverlays(server []api.Object) {
 	for _, ov := range m.overlays {
 		obj, ok := byID[ov.id]
 		if !ok {
-			if ov.created != nil {
-				continue
-			}
 			kept = append(kept, ov)
 			continue
 		}
@@ -157,6 +163,17 @@ func (m *Model) pruneOverlays(server []api.Object) {
 		return
 	}
 	m.overlays = kept
+}
+
+func paneMatchesCreated(p *viewState, obj api.Object) bool {
+	if p == nil || strings.TrimSpace(obj.ID) == "" {
+		return false
+	}
+	typ := strings.TrimSpace(obj.Type)
+	if typ == "" {
+		return false
+	}
+	return strings.TrimSpace(p.typeName) == typ
 }
 
 func overlaySatisfied(obj api.Object, ov objectOverlay) bool {
@@ -174,15 +191,24 @@ func overlaySatisfied(obj api.Object, ov objectOverlay) bool {
 }
 
 func (m *Model) applyOverlaysToPanes(restore string) {
+	var created *api.Object
+	for _, ov := range m.overlays {
+		if ov.created != nil && (restore == "" || ov.id == restore) {
+			cp := *ov.created
+			created = &cp
+			break
+		}
+	}
 	for _, p := range m.panes {
 		if p == nil {
 			continue
 		}
-		p.objects = m.applyMutOverlays(p.objects)
+		appendCreated := created != nil && paneMatchesCreated(p, *created)
+		p.objects = m.applyCreatedOverlays(p, p.objects)
 		ts := m.typeSchemaFor(p)
 		m.refreshObjectTitles(p.objects, ts)
 		p.applyFilterAndGroup(ts)
-		if restore != "" {
+		if restore != "" && appendCreated {
 			p.restoreID = restore
 			p.keepCursor = true
 			p.selectID(restore)
@@ -201,45 +227,13 @@ func (m Model) openCreatedIfMissing(p *viewState) (Model, tea.Cmd) {
 	if m.pendingCreated == "" || p == nil {
 		return m, nil
 	}
-	target := m.focus
-	if m.viewByID(target) == nil {
-		target = m.lastMainFocus
-	}
-	if target == "" && len(m.panes) > 0 {
-		target = m.panes[0].id
-	}
-	if p.id != target {
-		return m, nil
-	}
 	id := m.pendingCreated
 	if p.selectID(id) {
 		m.pendingCreated = ""
 		return m, nil
 	}
 	m.pendingCreated = ""
-	m.dropCreatedOverlay(id)
-	if m.pendingStatus == "" {
-		m.status = "created " + id
-	}
-	return m.openNote(id)
-}
-
-func (m *Model) dropCreatedOverlay(id string) {
-	if id == "" {
-		return
-	}
-	kept := m.overlays[:0]
-	for _, ov := range m.overlays {
-		if ov.created != nil && ov.id == id {
-			continue
-		}
-		kept = append(kept, ov)
-	}
-	if len(kept) == 0 {
-		m.overlays = nil
-		return
-	}
-	m.overlays = kept
+	return m, nil
 }
 
 func (m *Model) refreshObjectTitles(objs []api.Object, ts api.TypeSchema) {

@@ -21,4 +21,4 @@
 │                                                                              │
 │                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-hjkl board  H/L card  enter  v sel  s set  c new  space …  ? help               
+hjkl board  H/L card  enter  v sel  s set  space c  ? help                      
