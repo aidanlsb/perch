@@ -429,6 +429,16 @@ func TestParseTUIPollInterval(t *testing.T) {
 	}
 }
 
+func TestParseTUIASCII(t *testing.T) {
+	flags, err := ParseTUI([]string{"--ascii"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !flags.ASCII {
+		t.Fatal("ascii")
+	}
+}
+
 func decodeResp(t *testing.T, raw []byte) Response {
 	t.Helper()
 	var env Response

@@ -27,11 +27,11 @@ func (m Model) openActionsPicker() (Model, tea.Cmd) {
 		sub := a.Key
 		switch {
 		case a.IsInvoke():
-			sub += "  " + a.Invoke
+			sub = a.Key + " · " + a.Invoke
 		case a.OpenQuery() != "":
-			sub += "  open query"
+			sub = a.Key + " · query"
 		case a.OpenView() != "":
-			sub += "  open view"
+			sub = a.Key + " · view"
 		}
 		items = append(items, pickItem{
 			Kind:  pickerActions,
@@ -41,7 +41,7 @@ func (m Model) openActionsPicker() (Model, tea.Cmd) {
 		})
 	}
 	items = append(items,
-		pickItem{Kind: pickerActions, Label: "New object…", ID: "new", Sub: "c in browse"},
+		pickItem{Kind: pickerActions, Label: "New object…", ID: "new", Sub: "c"},
 		pickItem{Kind: pickerActions, Label: "Quick capture (add)…", ID: "capture"},
 		pickItem{Kind: pickerActions, Label: "Set / edit field or trait…", ID: "set", Sub: "s"},
 		pickItem{Kind: pickerActions, Label: "Move / rename object…", ID: "move"},

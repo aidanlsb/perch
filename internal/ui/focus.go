@@ -70,11 +70,7 @@ func (m Model) browseRegions(width, height int) []region {
 	if m.zoomed {
 		return []region{{id: m.zoomTarget(), x: 0, y: 0, w: width, h: height}}
 	}
-	if m.previewOn {
-		pw := max(previewMinW, width*2/5)
-		if pw > width-16 {
-			pw = max(previewMinW, width/3)
-		}
+	if pw := m.previewPaneWidth(); pw > 0 {
 		mainW := max(12, width-pw)
 		regs := m.treeRegions(m.tree, 0, 0, mainW, height)
 		regs = append(regs, region{id: focusPreview, x: mainW, y: 0, w: pw, h: height})

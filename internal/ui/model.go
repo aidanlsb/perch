@@ -115,6 +115,9 @@ type Options struct {
 	// PollInterval is how often to GET /v1/revision. Zero means 1s.
 	// Negative disables polling (tests).
 	PollInterval time.Duration
+	// ASCII forces an ASCII-only chrome (borders, cursors, brand).
+	// Also set by PERCH_ASCII=1 or config `ascii = true`.
+	ASCII bool
 }
 
 // Model is the Bubble Tea application state. Update is a pure-ish reducer
@@ -213,6 +216,11 @@ type Model struct {
 	errMsg     string
 	liveErr    string
 	loading    bool
+	ascii      bool
+	spinFrame  int
+	toastText  string
+	toastKind  string
+	toastLeft  int
 	gen        int
 	ready      bool
 	open       string
@@ -254,6 +262,10 @@ func NewModel(opts Options) Model {
 	case opts.PollInterval == 0:
 		poll = defaultPollInterval
 	}
+	cfgASCII := false
+	if cfg != nil {
+		cfgASCII = cfg.ASCII
+	}
 	return Model{
 		client:       opts.Client,
 		cfg:          cfg,
@@ -271,6 +283,7 @@ func NewModel(opts Options) Model {
 		open:         strings.TrimSpace(opts.Open),
 		openInputs:   copyStringMap(opts.OpenInputs),
 		pollInterval: poll,
+		ascii:        resolveASCII(opts.ASCII, cfgASCII),
 	}
 }
 

@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 )
 
 // Binding is one documented key. Help, footer, and tests share this table.
@@ -136,119 +137,153 @@ var Keymap = []Binding{
 	{"mutate", "ctrl-d", "unset optional field"},
 }
 
-const leaderFooter = "space  space menu  h home  a actions  v/l views  t types  q queries  d daily  f notes  s search  , config  esc cancel"
-
 func footerKeys(m Model) string {
+	return packFooter(footerParts(m), m.width)
+}
+
+func footerParts(m Model) []string {
 	if m.pending == "space" {
-		return leaderFooter
+		return []string{"space menu", "h home", "a actions", "v/l views", "t types", "q queries", "d daily", "f notes", "s search", ", config", "esc cancel"}
 	}
 	switch m.overlay {
 	case overlayHelp:
-		return "help  j/k  q / esc close"
+		return []string{"j/k scroll", "q / esc close"}
 	case overlaySearch:
-		return "search  enter keep  n/N next  esc clear"
+		return []string{"enter keep", "n/N next", "esc clear"}
 	case overlayPicker:
 		if m.pickerKind == pickerNav {
-			return "navigate  j/k  enter  esc"
+			return []string{"j/k", "enter", "esc"}
 		}
 		if m.pickerKind == pickerActions {
-			return "actions  j/k  enter  esc"
+			return []string{"j/k", "enter", "esc"}
 		}
 		if m.mut.optional && (m.pickerKind == pickerValues || m.pickerKind == pickerRefs) {
-			return "picker  j/k  enter  ctrl-d unset  esc"
+			return []string{"j/k", "enter", "ctrl-d unset", "esc"}
 		}
-		return "picker  j/k  enter  e edit  esc"
+		return []string{"j/k", "enter", "e edit", "esc"}
 	case overlayDate:
 		if m.datePurpose == "value" {
-			return "date  h/l day  j/k week  t today  enter set  ctrl-d unset  esc"
+			return []string{"h/l day", "j/k week", "t today", "enter set", "ctrl-d unset", "esc"}
 		}
-		return "daily  h/l day  j/k week  t today  enter open  esc"
+		return []string{"h/l day", "j/k week", "t today", "enter open", "esc"}
 	case overlayRQL:
-		return "query  enter run  esc"
+		return []string{"enter run", "esc"}
 	case overlayArgs:
-		return "args  enter next  esc back"
+		return []string{"enter next", "esc back"}
 	case overlaySave:
-		return "save view  enter write  esc"
+		return []string{"enter write", "esc"}
 	case overlayPrompt:
-		return "enter confirm  esc cancel"
+		return []string{"enter confirm", "esc cancel"}
 	case overlayConfirm:
-		return "enter apply  esc cancel"
+		if m.mut.resultOnly {
+			return []string{"enter / esc"}
+		}
+		return []string{"enter apply", "esc cancel"}
 	}
 	if m.screen == kindHome {
-		return "h/l sections  jk  enter  d today  f find  s search  : rql  c new  a actions  , config  [ ] hist  space …  ? help"
+		return []string{"h/l", "jk", "enter", "d today", "f find", "s search", ": rql", "c new", "a actions", "? help"}
 	}
 	if m.screen == kindNote {
+		parts := []string{"hjkl", "tab link", "enter follow"}
 		if isDailyNoteID(m.noteID()) {
-			return "hjkl  tab link  [d ]d day  enter follow  s set  [ ] hist  / search  e edit  space …  esc back  ? help"
+			parts = append(parts, "[d ]d day")
 		}
-		return "hjkl  tab link  enter follow  s set  [ ] hist  / search  e edit  space …  esc back  ? help"
+		return append(parts, "s set", "e edit", "[ ] hist", "space …", "esc back", "? help")
 	}
-	return focusFooter(m) + "  " + panelFooter(m)
+	return append(focusFooterParts(m), panelFooterParts(m)...)
 }
 
-func focusFooter(m Model) string {
+func focusFooterParts(m Model) []string {
 	if m.zoomed {
-		return "ctrl-w = restore"
+		return []string{"ctrl-w = restore"}
 	}
-	return "ctrl-hjkl panels"
+	if len(m.panes) > 1 || m.previewOn {
+		return []string{"ctrl-hjkl panels"}
+	}
+	return nil
 }
 
-func panelFooter(m Model) string {
-	switch m.focus {
-	case focusPreview:
-		return "j/k scroll  h back  e edit  p close  ? help"
-	default:
-		p := m.p()
-		if p.hasMarks() {
-			return selectionFooterFor(m)
-		}
-		switch p.spec.Kind {
-		case kindBoard:
-			return appendActionFooter(m, "hjkl board  H/L card  s set  c new  v sel  enter  space …  / search  S save  ? help")
-		case kindDate:
-			return appendActionFooter(m, "jk dates  . gran  s set  c new  v sel  enter  space …  / search  S save  ? help")
-		default:
-			return appendActionFooter(m, "jk list  s set  c new  v sel  enter  space …  / search  S save  , config  ? help")
-		}
+func panelFooterParts(m Model) []string {
+	if m.focus == focusPreview {
+		return []string{"j/k scroll", "h back", "e edit", "p close", "? help"}
 	}
-}
-
-func selectionFooterFor(m Model) string {
 	p := m.p()
-	base := "v toggle  V range  esc clear  s set  x  space a  ? help"
-	if p != nil && p.spec.Kind == kindBoard {
-		base = "v toggle  V range  esc clear  s set  x  H/L  space a  ? help"
+	var parts []string
+	parts = append(parts, viewActionParts(m)...)
+	if p.hasMarks() {
+		parts = append(parts, "v toggle", "V range", "esc clear", "s set", "x")
+		if p.spec.Kind == kindBoard {
+			parts = append(parts, "H/L")
+		}
+		return append(parts, "space a", "? help")
 	}
-	return appendActionFooter(m, base)
+	switch p.spec.Kind {
+	case kindBoard:
+		parts = append(parts, "hjkl board", "H/L card", "enter", "v sel", "s set", "c new", "space …", "? help")
+	case kindDate:
+		parts = append(parts, "jk dates", ". gran", "enter", "v sel", "s set", "c new", "space …", "? help")
+	default:
+		parts = append(parts, "jk list", "enter", "v sel", "s set", "c new", "space …", "? help")
+	}
+	return parts
 }
 
-func appendActionFooter(m Model, base string) string {
-	extra := viewActionFooter(m)
-	if extra == "" {
-		return base
-	}
-	return extra + "  " + base
-}
-
-func viewActionFooter(m Model) string {
+func viewActionParts(m Model) []string {
 	acts := m.paneActions()
 	if len(acts) == 0 {
-		return ""
+		return nil
 	}
-	var b strings.Builder
+	out := make([]string, 0, 4)
 	for i, a := range acts {
-		if i >= 4 {
-			b.WriteString("  …")
+		if i >= 3 {
+			out = append(out, "…")
 			break
 		}
-		if i > 0 {
+		out = append(out, a.Key+" "+a.Label)
+	}
+	return out
+}
+
+func packFooter(parts []string, width int) string {
+	if width <= 0 {
+		width = 80
+	}
+	var b strings.Builder
+	for _, p := range parts {
+		p = strings.TrimSpace(p)
+		if p == "" {
+			continue
+		}
+		next := p
+		if b.Len() > 0 {
+			next = b.String() + "  " + p
+		}
+		if lipgloss.Width(next) > width {
+			if b.Len() == 0 {
+				return truncate(p, width)
+			}
+			break
+		}
+		if b.Len() > 0 {
 			b.WriteString("  ")
 		}
-		b.WriteString(a.Key)
-		b.WriteByte(' ')
-		b.WriteString(a.Label)
+		b.WriteString(p)
 	}
 	return b.String()
+}
+
+func helpSectionsFor(m Model) map[string]bool {
+	want := map[string]bool{"global": true}
+	switch m.screen {
+	case kindNote:
+		want["note"] = true
+	case kindHome:
+		want["home"] = true
+	default:
+		want["browse"] = true
+		want["focus"] = true
+	}
+	return want
 }
 
 // keyIdent is the string we switch on for bindings.

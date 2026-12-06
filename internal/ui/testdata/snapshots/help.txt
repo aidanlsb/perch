@@ -1,0 +1,24 @@
+◈ perch  home › type:project › project                                          
+╭─ keys · project ─────────────────────────────────────────────────────────────╮
+│ browse                                                                       │
+│hjkl / arrows               move inside the focused panel                     │
+│gg / G                      top / bottom                                      │
+│ctrl-d / ctrl-u             half-page down / up                               │
+│enter                       open note, or move to the bound panel             │
+│v                           toggle selection and move down                    │
+│V                           range-select (j/k extend; v/V commit)             │
+│ctrl-a                      select all visible rows                           │
+│s                           set / edit field or trait (selection if any)      │
+│x                           toggle / cycle trait value (selection if any)     │
+│c                           create a new object                               │
+│H / L                       move board card(s) to previous / next column      │
+│space t                     type picker (schema types)                        │
+│space d                     daily-note date picker                            │
+│space q                     saved query picker                                │
+│space v / space l           views and layouts picker                          │
+│ctrl-p / space f            fuzzy notes picker                                │
+│space s                     full-text content search                          │
+│space a                     actions (this view, then create / edit / schema)  │
+│space ,                     open config at the current view                   │
+╰──────────────────────────────────────────────────────────────────────────────╯
+j/k scroll  q / esc close                                                       

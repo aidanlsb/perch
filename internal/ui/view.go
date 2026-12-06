@@ -10,6 +10,7 @@ import (
 	"github.com/aidanlsb/perch/internal/md"
 	"github.com/aidanlsb/perch/internal/termesc"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 )
 
 func (m Model) View() string {
@@ -57,64 +58,99 @@ func (m Model) view() string {
 }
 
 func (m Model) viewHeader() string {
-	brand := styleHeader.Render(brandMark)
+	g := m.g()
+	brand := styleHeader.Render(g.Brand)
 	right := m.vantageStatus()
 	rightW := lipgloss.Width(right)
-	trailBudget := max(8, m.width-lipgloss.Width(brand)-rightW-4)
-	trail := styleMuted.Render(formatBreadcrumb(m.breadcrumbs(), trailBudget))
+	brandW := lipgloss.Width(brand)
+	trailBudget := max(6, m.width-brandW-rightW-4)
+	trail := styleMuted.Render(formatBreadcrumbG(g, m.breadcrumbs(), trailBudget))
 	left := brand + "  " + trail
-	gap := max(1, m.width-lipgloss.Width(left)-rightW)
-	line := left + strings.Repeat(" ", gap) + right
-	if lipgloss.Width(line) < m.width {
-		line += strings.Repeat(" ", max(0, m.width-lipgloss.Width(line)))
+	gap := m.width - lipgloss.Width(left) - rightW
+	if gap < 1 {
+		need := lipgloss.Width(left) + rightW + 1 - m.width
+		if need > 0 && trailBudget-need >= 4 {
+			trail = styleMuted.Render(formatBreadcrumbG(g, m.breadcrumbs(), trailBudget-need))
+			left = brand + "  " + trail
+			gap = m.width - lipgloss.Width(left) - rightW
+		}
+		if gap < 0 {
+			left = truncateTo(left, max(0, m.width-rightW-1), g.Ellipsis)
+			gap = m.width - lipgloss.Width(left) - rightW
+		}
+		if gap < 0 {
+			return truncateTo(left+right, m.width, g.Ellipsis)
+		}
 	}
-	return truncate(line, m.width)
+	line := left + strings.Repeat(" ", gap) + right
+	if w := lipgloss.Width(line); w < m.width {
+		line += strings.Repeat(" ", m.width-w)
+	}
+	return line
 }
 
 func (m Model) vantageStatus() string {
+	g := m.g()
 	var parts []string
 	if m.overlay == overlaySearch || m.searchQ != "" {
 		s := "/" + m.searchQ
 		if m.overlay == overlaySearch {
-			s += "█"
+			s += g.Thumb
 		}
 		if n := len(m.searchHits); n > 0 && m.searchQ != "" {
 			s += fmt.Sprintf("  %d/%d", m.searchAt+1, n)
 		}
 		parts = append(parts, styleHeader.Render(s))
 	}
-	if m.loading {
-		parts = append(parts, styleMuted.Render("loading…"))
+	if (m.loading || m.previewLoading) && m.overlay == overlayNone {
+		parts = append(parts, styleMuted.Render(m.spinGlyph()+" loading"))
+	}
+	chipW := max(16, m.width/3)
+	if m.toastLeft > 0 && m.toastText != "" {
+		parts = append(parts, toastStyle(m.toastKind).Render(truncateTo(m.toastText, chipW, g.Ellipsis)))
+	} else if m.errMsg != "" && m.overlay == overlayNone {
+		parts = append(parts, styleErr.Render(truncateTo(m.errMsg, max(chipW, m.width/2), g.Ellipsis)))
+	} else if len(m.cfgWarnings) > 0 && m.overlay == overlayNone {
+		warnW := max(24, m.width/2)
+		if len(parts) > 0 {
+			warnW = chipW
+		}
+		parts = append(parts, styleWarn.Render(truncateLeft(m.cfgWarnings[0], warnW, g.Ellipsis)))
 	}
 	if live := m.liveBadge(); live != "" {
 		parts = append(parts, live)
 	}
-	if m.status != "" && !m.loading && m.overlay != overlaySearch && m.searchQ == "" {
-		parts = append(parts, styleStatus.Render(truncate(m.status, max(8, m.width/4))))
-	}
 	return strings.Join(parts, "  ")
+}
+
+func toastStyle(kind string) lipgloss.Style {
+	switch kind {
+	case toastOK:
+		return styleOk
+	case toastErr:
+		return styleErr
+	case toastWarn:
+		return styleWarn
+	default:
+		return styleStatus
+	}
 }
 
 func (m Model) liveBadge() string {
 	if m.pollInterval <= 0 {
 		return ""
 	}
+	g := m.g()
 	if m.liveErr != "" {
-		return styleWarn.Render(liveMark + " " + m.liveErr)
+		return styleWarn.Render(g.Live + " " + m.liveErr)
 	}
 	if m.revGeneration != "" {
-		return styleOk.Render(liveMark + " live")
+		return styleOk.Render(g.Live + " live")
 	}
-	return styleDim.Render(liveMark)
+	return styleDim.Render(g.Live)
 }
 
 func (m Model) viewFooter() string {
-	if m.errMsg != "" {
-		return styleErr.Render(truncate(m.errMsg, m.width))
-	}
-	if len(m.cfgWarnings) > 0 {
-		return styleWarn.Render(truncate(strings.Join(m.cfgWarnings, "; "), m.width))
-	}
 	return styleHintLine(footerKeys(m), m.width)
 }
 
@@ -127,17 +163,30 @@ func (m Model) viewBrowse(height int) string {
 			return m.viewPaneBox(m.viewByID(m.zoomTarget()), m.width, height, true)
 		}
 	}
-	if m.previewOn {
-		pw := max(previewMinW, m.width*2/5)
-		if pw > m.width-16 {
-			pw = max(previewMinW, m.width/3)
-		}
+	if pw := m.previewPaneWidth(); pw > 0 {
 		mainW := max(12, m.width-pw)
 		main := m.viewTree(m.tree, mainW, height)
 		prev := m.viewPreview(pw, height)
 		return lipgloss.JoinHorizontal(lipgloss.Top, main, prev)
 	}
 	return m.viewTree(m.tree, m.width, height)
+}
+
+func (m Model) previewPaneWidth() int {
+	if !m.previewOn {
+		return 0
+	}
+	if m.width < 56 {
+		return 0
+	}
+	pw := max(previewMinW, m.width*2/5)
+	if pw > m.width-16 {
+		pw = max(previewMinW, m.width/3)
+	}
+	if m.width-pw < 16 {
+		return 0
+	}
+	return pw
 }
 
 func (m Model) viewTree(n layoutTree, width, height int) string {
@@ -166,15 +215,15 @@ func (m Model) viewTree(n layoutTree, width, height int) string {
 func (m Model) viewPaneBox(v *viewState, width, height int, focused bool) string {
 	innerW := max(1, width-2)
 	innerH := max(1, height-2)
-	return frameBox(m.viewPane(v, innerW, innerH, focused), width, height, m.paneHeader(v, focused), focused, m.paneScroll(v, innerH))
+	return m.frameBox(m.viewPane(v, innerW, innerH, focused), width, height, m.paneHeader(v, focused), focused, m.paneScroll(v, innerH))
 }
 
 func (m Model) viewPane(v *viewState, width, height int, focused bool) string {
 	if v == nil {
-		return styleMuted.Render("empty")
+		return styleMuted.Render("empty" + m.g().Dot + " Space Space to navigate")
 	}
 	if v.loading && len(v.objects) == 0 {
-		return styleMuted.Render("loading…")
+		return styleMuted.Render(m.spinGlyph() + " loading")
 	}
 	switch v.spec.Kind {
 	case kindBoard:
@@ -198,7 +247,7 @@ func (m Model) paneHeader(v *viewState, focused bool) string {
 		name = v.id
 	}
 	if focused {
-		name = "▸ " + name
+		name = m.g().Cursor + " " + name
 	}
 	var parts []string
 	parts = append(parts, name)
@@ -221,7 +270,7 @@ func (m Model) paneHeader(v *viewState, focused bool) string {
 	if n := v.markCount(); n > 0 {
 		parts = append(parts, fmt.Sprintf("%d selected", n))
 	}
-	return strings.Join(parts, " · ")
+	return strings.Join(parts, " "+m.g().Dot+" ")
 }
 
 func (m Model) bindingSightline(v *viewState) string {
@@ -229,8 +278,9 @@ func (m Model) bindingSightline(v *viewState) string {
 		return ""
 	}
 	d := m.viewByID(v.bind)
+	arrow := m.g().Sight
 	if d == nil {
-		return sightArrow + " " + v.bind
+		return arrow + " " + v.bind
 	}
 	if sel := d.selectedObject(); sel != nil {
 		title := strings.TrimSpace(m.displayTitle(*sel))
@@ -238,7 +288,7 @@ func (m Model) bindingSightline(v *viewState) string {
 			title = sel.ID
 		}
 		if title != "" {
-			return sightArrow + " " + title
+			return arrow + " " + title
 		}
 	}
 	label := d.sourceLabel
@@ -248,7 +298,7 @@ func (m Model) bindingSightline(v *viewState) string {
 	if label == "" {
 		label = d.id
 	}
-	return sightArrow + " " + label
+	return arrow + " " + label
 }
 
 func (m Model) paneCount(v *viewState) string {
@@ -324,8 +374,9 @@ func (m Model) paneScroll(v *viewState, innerH int) scrollState {
 
 func (m Model) viewList(v *viewState, width, height int, focused bool) string {
 	if len(v.filtered) == 0 {
-		return styleMuted.Render("no objects")
+		return styleMuted.Render(m.emptyListHint())
 	}
+	g := m.g()
 	cols, flex := listColumns(v.filtered, v.listFields, m.typeSchemaFor(v))
 	off := v.listOff
 	if v.listCur < off {
@@ -338,14 +389,20 @@ func (m Model) viewList(v *viewState, width, height int, focused bool) string {
 		off = 0
 	}
 
-	innerW := max(1, width-2)
+	gutterW := listGutterW
+	innerW := max(1, width-gutterW)
+	cols, flex = trimListColumns(cols, flex, innerW)
 	widths := columnWidths(v.filtered, cols, innerW, flex)
 	heads := make([]string, len(cols))
 	for i, c := range cols {
-		heads[i] = columnHeading(c)
+		h := columnHeading(c)
+		if h != "" {
+			h = styleColHead.Render(h)
+		}
+		heads[i] = h
 	}
 	var b strings.Builder
-	b.WriteString(styleColHead.Render(formatRow(heads, widths)))
+	b.WriteString(strings.Repeat(" ", gutterW) + formatRow(heads, widths))
 	b.WriteByte('\n')
 	rows := height - 1
 	end := min(len(v.filtered), off+rows)
@@ -354,25 +411,30 @@ func (m Model) viewList(v *viewState, width, height int, focused bool) string {
 		cells := rowCells(obj, cols)
 		sel := i == v.listCur
 		marked := v.isMarked(obj.ID)
-		line := rowGutter(sel, marked) + formatRowFlex(cells, widths, flex)
+		line := rowGutterG(g, sel, marked) + formatRowFlex(cells, widths, flex)
 		st := selectStyle(sel, focused)
 		if !sel && marked {
 			st = styleRowIdle
 		}
 		if sel {
-			b.WriteString(st.Width(width).Render(truncate(line, width)))
+			b.WriteString(st.Width(width).Render(truncateTo(line, width, g.Ellipsis)))
 		} else {
-			b.WriteString(st.Render(truncate(line, width)))
+			b.WriteString(st.Render(truncateTo(line, width, g.Ellipsis)))
 		}
 		b.WriteByte('\n')
 	}
 	return strings.TrimRight(b.String(), "\n")
 }
 
+func (m Model) emptyListHint() string {
+	return "no objects — c new  Space a actions  : query"
+}
+
 func (m Model) viewBoard(v *viewState, width, height int, focused bool) string {
 	if len(v.board) == 0 {
-		return styleMuted.Render("no columns")
+		return styleMuted.Render("no columns — set group_by on this view")
 	}
+	g := m.g()
 	n := len(v.board)
 	gutter := 1
 	maxCols := max(1, (width+gutter)/(12+gutter))
@@ -389,7 +451,7 @@ func (m Model) viewBoard(v *viewState, width, height int, focused bool) string {
 	for i := start; i < end; i++ {
 		c := v.board[i]
 		active := i == v.boardCol
-		headTxt := truncate(fmt.Sprintf("%s  %d", c.Label, len(c.Items)), colW)
+		headTxt := truncateTo(fmt.Sprintf("%s  %d", c.Label, len(c.Items)), colW, g.Ellipsis)
 		var head string
 		if active {
 			head = styleBoardHead.Width(colW).Render(headTxt)
@@ -398,8 +460,7 @@ func (m Model) viewBoard(v *viewState, width, height int, focused bool) string {
 		}
 		var rows []string
 		rows = append(rows, head)
-		ruleN := min(colW, max(4, lipgloss.Width(c.Label)+2))
-		rows = append(rows, styleDim.Render(strings.Repeat("─", ruleN)))
+		rows = append(rows, styleDim.Width(colW).Render(strings.Repeat(g.H, colW)))
 		visible := height - 2
 		off := 0
 		if active && v.boardRow >= visible {
@@ -410,16 +471,16 @@ func (m Model) viewBoard(v *viewState, width, height int, focused bool) string {
 		for j := off; j < len(c.Items) && j-off < visible; j++ {
 			sel := active && j == v.boardRow
 			marked := v.isMarked(c.Items[j].ID)
-			title := truncate(m.displayTitle(c.Items[j]), cardW)
-			line := cardGutter(sel, marked) + title
+			title := truncateTo(m.displayTitle(c.Items[j]), cardW, g.Ellipsis)
+			line := cardGutterG(g, sel, marked) + title
 			st := selectStyle(sel, focused)
 			if !sel && marked {
 				st = styleRowIdle
 			}
-			rows = append(rows, st.Width(colW).Render(truncate(line, colW)))
+			rows = append(rows, st.Width(colW).Render(truncateTo(line, colW, g.Ellipsis)))
 			if showMeta && j-off+1 < visible {
 				if meta := cardMeta(c.Items[j], v.listFields, v.groupBy, m.displayTitle(c.Items[j])); meta != "" {
-					rows = append(rows, styleDim.Width(colW).Render(truncate(" "+meta, colW)))
+					rows = append(rows, styleDim.Width(colW).Render(truncateTo(" "+meta, colW, g.Ellipsis)))
 				}
 			}
 		}
@@ -428,7 +489,7 @@ func (m Model) viewBoard(v *viewState, width, height int, focused bool) string {
 		}
 		cols = append(cols, lipgloss.JoinVertical(lipgloss.Left, rows...))
 		if i < end-1 {
-			div := styleDim.Render("│")
+			div := styleDim.Render(g.V)
 			cols = append(cols, lipgloss.NewStyle().Height(height).Render(div))
 		}
 	}
@@ -452,27 +513,28 @@ func cardMeta(obj api.Object, fields []string, skip, title string) string {
 
 func (m Model) viewDate(v *viewState, width, height int, focused bool) string {
 	if len(v.dateCols) == 0 {
-		return styleMuted.Render("no dates")
+		return styleMuted.Render("no dates — set group_by on this view")
 	}
+	g := m.g()
 	var lines []string
 	for si, sec := range v.dateCols {
-		head := fmt.Sprintf("── %s · %d ", sec.Label, len(sec.Items))
+		head := fmt.Sprintf("%s %s %s %d ", strings.Repeat(g.H, 2), sec.Label, g.Dot, len(sec.Items))
 		if w := lipgloss.Width(head); w < width {
-			head += strings.Repeat("─", width-w)
+			head += strings.Repeat(g.H, width-w)
 		}
-		lines = append(lines, styleDateHead.Width(width).Render(truncate(head, width)))
+		lines = append(lines, styleDateHead.Width(width).Render(truncateTo(head, width, g.Ellipsis)))
 		for ri, obj := range sec.Items {
 			sel := si == v.dateSec && ri == v.dateRow
 			marked := v.isMarked(obj.ID)
-			label := rowGutter(sel, marked) + m.displayTitle(obj)
+			label := rowGutterG(g, sel, marked) + m.displayTitle(obj)
 			st := selectStyle(sel, focused)
 			if !sel && marked {
 				st = styleRowIdle
 			}
 			if sel {
-				lines = append(lines, st.Width(width).Render(truncate(label, width)))
+				lines = append(lines, st.Width(width).Render(truncateTo(label, width, g.Ellipsis)))
 			} else {
-				lines = append(lines, st.Render(truncate(label, width)))
+				lines = append(lines, st.Render(truncateTo(label, width, g.Ellipsis)))
 			}
 		}
 	}
@@ -500,7 +562,7 @@ func (m Model) viewDate(v *viewState, width, height int, focused bool) string {
 
 func (m Model) viewNote(height int) string {
 	if m.note == nil {
-		return styleMuted.Render("no note")
+		return styleMuted.Render("no note — enter on a row")
 	}
 	backW := 0
 	if len(m.note.Backlinks) > 0 {
@@ -513,7 +575,7 @@ func (m Model) viewNote(height int) string {
 	bodyH := max(1, height-used)
 	body := windowLines(m.noteBody, m.noteScroll, bodyH, mainW)
 	nLines := strings.Count(m.noteBody, "\n") + 1
-	body = withRightThumb(body, mainW, bodyH, m.noteScroll, nLines)
+	body = m.withRightThumb(body, mainW, bodyH, m.noteScroll, nLines)
 	main := lipgloss.JoinVertical(lipgloss.Left, header, body, linkBar)
 	if backW == 0 {
 		return main
@@ -557,11 +619,18 @@ func (m Model) viewNoteHeader(width int) string {
 		}
 		pills = append(pills, styleFMKey.Render(k+": ")+styleFMVal.Render(val))
 	}
-	meta := wrapJoined(pills, styleDim.Render("  ·  "), width)
+	meta := wrapJoined(pills, styleDim.Render("  "+m.g().Dot+"  "), width)
 	if meta == "" {
-		return top
+		return firstLine(top)
 	}
-	return top + "\n" + meta
+	return firstLine(top) + "\n" + firstLine(meta)
+}
+
+func firstLine(s string) string {
+	if i := strings.IndexByte(s, '\n'); i >= 0 {
+		return s[:i]
+	}
+	return s
 }
 
 func (m Model) viewLinkBar(width int) string {
@@ -583,8 +652,8 @@ func (m Model) viewLinkBar(width int) string {
 	if link.SpanOK(m.note.Content) {
 		text = m.note.Content[link.ByteStart:link.ByteEnd]
 	}
-	label := fmt.Sprintf("links %d/%d  %s  ● %s", m.linkIdx+1, len(m.note.Links), text, link.Status)
-	return st.Render(truncate(label, width))
+	label := fmt.Sprintf("links %d/%d  %s  %s %s", m.linkIdx+1, len(m.note.Links), text, m.g().Live, link.Status)
+	return st.Render(truncateTo(label, width, m.g().Ellipsis))
 }
 
 func (m Model) viewBacklinks(width, height int) string {
@@ -595,7 +664,7 @@ func (m Model) viewBacklinks(width, height int) string {
 	}
 	title := "backlinks · " + fmt.Sprintf("%d", n)
 	if focused {
-		title = "▸ " + title
+		title = m.g().Cursor + " " + title
 	}
 	previewH := 0
 	if m.note != nil && n > 0 && (focused || height >= 14) {
@@ -619,7 +688,7 @@ func (m Model) viewBacklinks(width, height int) string {
 		prev := m.viewBacklinkPreview(innerW, previewH)
 		body = lipgloss.JoinVertical(lipgloss.Left, list, prev)
 	}
-	return frameBox(body, width, height, title, focused, scrollState{})
+	return m.frameBox(body, width, height, title, focused, scrollState{})
 }
 
 func (m Model) viewBacklinkList(width, height int) string {
@@ -632,16 +701,16 @@ func (m Model) viewBacklinkList(width, height int) string {
 	for i, g := range m.note.Backlinks {
 		label := m.backlinkLabel(g)
 		sel := i == m.backIdx
-		line := rowCursor(sel, focused) + truncate(label, max(1, inner-2))
+		line := rowCursorG(m.g(), sel, focused) + truncateTo(label, max(1, inner-2), m.g().Ellipsis)
 		st := selectStyle(sel, focused)
 		if sel {
-			b.WriteString(st.Width(inner).Render(truncate(line, inner)))
+			b.WriteString(st.Width(inner).Render(truncateTo(line, inner, m.g().Ellipsis)))
 		} else {
-			b.WriteString(st.Render(truncate(line, inner)))
+			b.WriteString(st.Render(truncateTo(line, inner, m.g().Ellipsis)))
 		}
 		b.WriteByte('\n')
 		if snip := g.SnippetText(); snip != "" {
-			b.WriteString(styleDim.Render(truncate("  "+snip, inner)))
+			b.WriteString(styleDim.Render(truncateTo("  "+snip, inner, m.g().Ellipsis)))
 			b.WriteByte('\n')
 		}
 	}
@@ -685,7 +754,7 @@ func (m Model) viewBacklinkPreview(width, height int) string {
 	} else if rd.Path != "" {
 		head = rd.Path
 	}
-	b.WriteString(styleHeader.Render(truncate(head, width)))
+	b.WriteString(styleHeader.Render(truncateTo(head, width, m.g().Ellipsis)))
 	b.WriteByte('\n')
 	span := mapSourceSpan(rd.Content, body, line, backlinkNeedles(g, m.note.ObjectID)...)
 	used := 3
@@ -740,9 +809,20 @@ func backlinkAnchorLine(g api.BacklinkGroup, content, targetID string) int {
 }
 
 func (m Model) viewHelp() string {
+	want := helpSectionsFor(m)
 	var b strings.Builder
+	writeHelpSection := func(title string, body string) {
+		if strings.TrimSpace(body) == "" {
+			return
+		}
+		b.WriteString(styleSectionTitle.Render(title) + "\n")
+		b.WriteString(body)
+		if !strings.HasSuffix(body, "\n") {
+			b.WriteByte('\n')
+		}
+	}
 	if acts := m.paneActions(); len(acts) > 0 {
-		b.WriteString("\n" + styleSectionTitle.Render("this view") + "\n")
+		var sb strings.Builder
 		for _, a := range acts {
 			keys := padTrunc(a.Key, 26)
 			desc := a.Label
@@ -754,20 +834,29 @@ func (m Model) viewHelp() string {
 			case a.OpenView() != "":
 				desc += "  open view"
 			}
-			b.WriteString(styleKey.Render(keys) + "  " + styleDim.Render(desc) + "\n")
+			sb.WriteString(styleKey.Render(keys) + "  " + styleDim.Render(desc) + "\n")
 		}
+		writeHelpSection("this view", sb.String())
 	}
-	section := ""
-	for _, bind := range Keymap {
-		if bind.Section != section {
-			section = bind.Section
-			b.WriteString("\n" + styleSectionTitle.Render(section) + "\n")
+	for _, sec := range []string{"home", "browse", "note", "global", "focus"} {
+		if !want[sec] {
+			continue
 		}
-		keys := padTrunc(bind.Keys, 26)
-		b.WriteString(styleKey.Render(keys) + "  " + styleDim.Render(bind.Desc) + "\n")
+		var sb strings.Builder
+		for _, bind := range Keymap {
+			if bind.Section != sec {
+				continue
+			}
+			if sec == "browse" && bind.Keys == "esc" {
+				continue
+			}
+			keys := padTrunc(bind.Keys, 26)
+			sb.WriteString(styleKey.Render(keys) + "  " + styleDim.Render(bind.Desc) + "\n")
+		}
+		writeHelpSection(sec, sb.String())
 	}
 	lines := strings.Split(strings.TrimRight(b.String(), "\n"), "\n")
-	h := max(8, m.height-4)
+	h := max(6, m.height-4)
 	off := m.helpOff
 	if off > len(lines)-h {
 		off = max(0, len(lines)-h)
@@ -777,16 +866,26 @@ func (m Model) viewHelp() string {
 	}
 	end := min(len(lines), off+h)
 	body := strings.Join(lines[off:end], "\n")
-	w := min(84, max(40, m.width-4))
-	focus := m.focus
+	w := min(84, max(40, m.width))
+	return m.modalFrame("keys "+m.g().Dot+" "+m.helpTitleLabel(), body, w)
+}
+
+func (m Model) helpTitleLabel() string {
 	switch m.screen {
 	case kindNote:
-		focus = "note"
+		return "note"
 	case kindHome:
-		focus = "home"
+		return "home"
 	}
-	title := "keys · " + focus
-	return modalFrame(title, body, w)
+	if v := m.focusedView(); v != nil {
+		if v.viewName != "" {
+			return v.viewName
+		}
+		if v.sourceLabel != "" {
+			return v.sourceLabel
+		}
+	}
+	return "browse"
 }
 
 func (m Model) pickerTitle() string {
@@ -824,9 +923,9 @@ func (m Model) pickerTitle() string {
 func (m Model) viewPicker() string {
 	rowW := min(64, max(36, m.width-8))
 	var b strings.Builder
-	b.WriteString(styleHeader.Render("▸ ") + m.pickerQ + "█\n")
+	b.WriteString(styleHeader.Render(m.g().Cursor+" ") + m.pickerQ + m.g().Thumb + "\n")
 	if len(m.pickerHit) == 0 {
-		b.WriteString(styleDim.Render("no matches"))
+		b.WriteString(styleDim.Render("no matches — try another query"))
 	}
 	maxRows := max(6, min(16, m.height-8))
 	start := 0
@@ -837,7 +936,7 @@ func (m Model) viewPicker() string {
 	for i := start; i < end; i++ {
 		it := m.pickerHit[i]
 		sel := i == m.pickerCur
-		line := pickerRowLine(it, rowW, sel)
+		line := pickerRowLineG(m.g(), it, rowW, sel)
 		if sel {
 			b.WriteString(styleNavSel.Width(rowW).Render(line))
 		} else {
@@ -845,26 +944,26 @@ func (m Model) viewPicker() string {
 		}
 		b.WriteByte('\n')
 	}
-	return modalFrame(m.pickerTitle(), strings.TrimRight(b.String(), "\n"), min(68, m.width-4))
+	return m.modalFrame(m.pickerTitle(), strings.TrimRight(b.String(), "\n"), min(68, m.width-4))
 }
 
-func pickerRowLine(it pickItem, width int, selected bool) string {
+func pickerRowLineG(g glyphSet, it pickItem, width int, selected bool) string {
 	label := it.Label
 	if selected {
-		label = "▸ " + label
+		label = g.Cursor + " " + label
 	} else {
 		label = "  " + label
 	}
 	badge := it.Sub
 	if badge == "" || badge == it.Label {
-		return truncate(label, width)
+		return truncateTo(label, width, g.Ellipsis)
 	}
 	bw := lipgloss.Width(badge)
 	avail := width - bw - 1
 	if avail < 8 {
-		return truncate(label+"  "+badge, width)
+		return truncateTo(label+"  "+badge, width, g.Ellipsis)
 	}
-	label = truncate(label, avail)
+	label = truncateTo(label, avail, g.Ellipsis)
 	gap := max(1, avail-lipgloss.Width(label))
 	return label + strings.Repeat(" ", gap) + styleDim.Render(badge)
 }
@@ -880,7 +979,7 @@ func (m Model) viewDatePicker() string {
 	if m.datePurpose == "value" {
 		label = "date  "
 	}
-	b.WriteString(styleHeader.Render("▸ ") + cur.Format("Monday 2006-01-02") + "\n")
+	b.WriteString(styleHeader.Render(m.g().Cursor+" ") + cur.Format("Monday 2006-01-02") + "\n")
 	b.WriteString(styleDim.Render(cur.Format("January 2006")) + "\n")
 	b.WriteString(styleDim.Render("Su Mo Tu We Th Fr Sa") + "\n")
 	first := time.Date(cur.Year(), cur.Month(), 1, 0, 0, 0, 0, time.UTC)
@@ -921,7 +1020,7 @@ func (m Model) viewDatePicker() string {
 	if title == "" {
 		title = "date"
 	}
-	return modalFrame(title, strings.TrimRight(b.String(), "\n"), min(36, m.width-4))
+	return m.modalFrame(title, strings.TrimRight(b.String(), "\n"), min(36, m.width-4))
 }
 
 func daysInMonth(t time.Time) int {
@@ -935,8 +1034,8 @@ func sameDay(a, b time.Time) bool {
 }
 
 func (m Model) viewSave() string {
-	body := styleHeader.Render("▸ ") + m.saveName + "█"
-	return modalFrame("save view as", body, min(48, m.width-4))
+	body := styleHeader.Render(m.g().Cursor+" ") + m.saveName + m.g().Thumb
+	return m.modalFrame("save view as", body, min(48, m.width-4))
 }
 
 func (m Model) viewPrompt() string {
@@ -944,17 +1043,29 @@ func (m Model) viewPrompt() string {
 	if label == "" {
 		label = "value"
 	}
-	body := styleHeader.Render("▸ ") + m.mut.promptBuf + "█"
-	return modalFrame(label, body, min(56, m.width-4))
+	body := styleHeader.Render(m.g().Cursor+" ") + m.mut.promptBuf + m.g().Thumb
+	return m.modalFrame(label, body, min(56, m.width-4))
 }
 
 func (m Model) viewConfirm() string {
-	return modalFrame("confirm", m.mut.confirmText, min(64, m.width-4))
+	title := "confirm"
+	switch {
+	case m.mut.resultOnly:
+		title = "result"
+		if strings.Contains(m.mut.confirmText, "failed") {
+			title = "partial failure"
+		}
+	case m.mut.dryRun:
+		title = "dry-run"
+	}
+	body := strings.ReplaceAll(m.mut.confirmText, " [enter/esc]", "")
+	body = strings.TrimSuffix(body, "[enter/esc]")
+	return m.modalFrame(title, strings.TrimSpace(body), min(64, m.width-4))
 }
 
 func (m Model) viewRQL() string {
-	body := styleHeader.Render("▸ ") + m.rql + "█"
-	return modalFrame("query", body, min(64, m.width-4))
+	body := styleHeader.Render(m.g().Cursor+" ") + m.rql + m.g().Thumb
+	return m.modalFrame("query", body, min(64, m.width-4))
 }
 
 func (m Model) viewArgs() string {
@@ -975,7 +1086,7 @@ func (m Model) viewArgs() string {
 		}
 		line := n + ": " + val
 		if cur {
-			line = "▸ " + line
+			line = m.g().Cursor + " " + line
 		} else {
 			line = "  " + line
 		}
@@ -988,31 +1099,32 @@ func (m Model) viewArgs() string {
 	if name != "" {
 		title = "args · " + name
 	}
-	return modalFrame(title, strings.TrimRight(b.String(), "\n"), min(64, m.width-4))
+	return m.modalFrame(title, strings.TrimRight(b.String(), "\n"), min(64, m.width-4))
 }
 
 func (m Model) viewPreview(width, height int) string {
 	focused := m.focus == focusPreview
 	title := "preview"
 	if focused {
-		title = "▸ preview"
+		title = m.g().Cursor + " preview"
 	}
 	innerW := max(1, width-2)
 	innerH := max(1, height-2)
+	g := m.g()
 	var body string
 	scroll := scrollState{view: innerH}
 	switch {
 	case !m.previewOn:
 		body = ""
 	case m.previewLoading && m.preview == nil:
-		body = styleMuted.Render("loading…")
+		body = styleMuted.Render(m.spinGlyph() + " loading")
 	case m.preview == nil:
-		body = styleDim.Render("no selection")
+		body = styleDim.Render("no selection — move the cursor")
 	default:
 		used := 0
 		if sel := m.p().selectedObject(); sel != nil && !sel.IsFileObject() {
 			if caption := strings.TrimSpace(m.displayTitle(*sel)); caption != "" {
-				body = styleHeader.Render(truncate(caption, innerW)) + "\n"
+				body = styleHeader.Render(truncateTo(caption, innerW, g.Ellipsis)) + "\n"
 				used++
 			}
 		}
@@ -1020,7 +1132,7 @@ func (m Model) viewPreview(width, height int) string {
 		if head == "" {
 			head = m.preview.ObjectID
 		}
-		body += styleHeader.Render(truncate(head, innerW)) + "\n"
+		body += styleHeader.Render(truncateTo(head, innerW, g.Ellipsis)) + "\n"
 		used++
 		loc := m.preview.Path
 		if m.previewLine > 0 {
@@ -1034,7 +1146,7 @@ func (m Model) viewPreview(width, height int) string {
 			if m.previewLine > 0 {
 				st = styleHeader
 			}
-			body += st.Render(truncate(loc, innerW)) + "\n"
+			body += st.Render(truncateTo(loc, innerW, g.Ellipsis)) + "\n"
 			used++
 		}
 		markStart, markEnd := -1, -1
@@ -1049,7 +1161,7 @@ func (m Model) viewPreview(width, height int) string {
 		nLines := strings.Count(m.previewBody, "\n") + 1
 		scroll = scrollState{offset: m.previewScroll, total: nLines, view: winH}
 	}
-	return frameBox(body, width, height, title, focused, scroll)
+	return m.frameBox(body, width, height, title, focused, scroll)
 }
 
 func (m Model) objectType(id string) string {
@@ -1147,11 +1259,54 @@ func objectRowsNeedLabel(objects []api.Object) bool {
 	return false
 }
 
+const listGutterW = 3
+
 func columnHeading(c string) string {
 	if c == colLabel {
-		return ""
+		return "title"
 	}
 	return c
+}
+
+func trimListColumns(cols []string, flex, innerW int) ([]string, int) {
+	if len(cols) <= 1 {
+		if flex < 0 || flex >= len(cols) {
+			flex = 0
+		}
+		return cols, flex
+	}
+	var keepExtra int
+	switch {
+	case innerW < 36:
+		keepExtra = 0
+	case innerW < 48:
+		keepExtra = 1
+	case innerW < 56:
+		keepExtra = 2
+	default:
+		return cols, flex
+	}
+	if keepExtra >= len(cols)-1 {
+		return cols, flex
+	}
+	fi := flex
+	if fi < 0 || fi >= len(cols) {
+		fi = 0
+	}
+	out := make([]string, 0, 1+keepExtra)
+	out = append(out, cols[fi])
+	extras := make([]string, 0, keepExtra)
+	for i := len(cols) - 1; i >= 0 && len(extras) < keepExtra; i-- {
+		if i == fi {
+			continue
+		}
+		extras = append(extras, cols[i])
+	}
+	for l, r := 0, len(extras)-1; l < r; l, r = l+1, r-1 {
+		extras[l], extras[r] = extras[r], extras[l]
+	}
+	out = append(out, extras...)
+	return out, 0
 }
 
 func traitRows(objects []api.Object) bool {
@@ -1222,11 +1377,16 @@ func formatRowFlex(cells []string, widths []int, flex int) string {
 		if i < len(widths) {
 			w = widths[i]
 		}
-		p := padTrunc(c, w)
-		if flex >= 0 && i != flex {
-			p = styleDim.Render(p)
+		text := truncate(c, w)
+		styled := text
+		if flex >= 0 && i != flex && text != "" {
+			styled = styleDim.Render(text)
 		}
-		parts[i] = p
+		pad := w - lipgloss.Width(text)
+		if pad > 0 {
+			styled += strings.Repeat(" ", pad)
+		}
+		parts[i] = styled
 	}
 	return strings.Join(parts, "  ")
 }
@@ -1323,20 +1483,44 @@ func padTrunc(s string, w int) string {
 }
 
 func truncate(s string, w int) string {
+	return truncateTo(s, w, "…")
+}
+
+func truncateTo(s string, w int, ellipsis string) string {
 	if w <= 0 {
 		return ""
 	}
 	if lipgloss.Width(s) <= w {
 		return s
 	}
-	if w <= 1 {
-		return "…"
+	if ellipsis == "" {
+		ellipsis = "…"
 	}
-	runes := []rune(s)
-	for len(runes) > 0 && lipgloss.Width(string(runes)) > w-1 {
-		runes = runes[:len(runes)-1]
+	ew := lipgloss.Width(ellipsis)
+	if w <= ew {
+		return ansi.Truncate(ellipsis, w, "")
 	}
-	return string(runes) + "…"
+	return ansi.Truncate(s, w, ellipsis)
+}
+
+func truncateLeft(s string, w int, ellipsis string) string {
+	if w <= 0 {
+		return ""
+	}
+	if lipgloss.Width(s) <= w {
+		return s
+	}
+	if ellipsis == "" {
+		ellipsis = "…"
+	}
+	ew := lipgloss.Width(ellipsis)
+	if w <= ew {
+		return ansi.Truncate(ellipsis, w, "")
+	}
+	plain := ansi.Strip(s)
+	keep := w - ew
+	start := max(0, lipgloss.Width(plain)-keep)
+	return ellipsis + cellsFrom(plain, start)
 }
 
 func windowLines(s string, offset, height, width int) string {

@@ -1,6 +1,8 @@
 # Perch config. Raven does not read this file.
 # Default location: ~/.config/perch/config.toml
 #
+# ascii = true  # ASCII chrome (also --ascii / PERCH_ASCII=1)
+#
 # Names below (item, task, state, when, inbox, …) are examples. They are not
 # reserved. Perch does not assume a vault schema.
 #

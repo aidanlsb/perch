@@ -52,6 +52,7 @@ Flags:
   --rvn path           Path to the rvn binary
   --no-start           Never start rvn api; only connect
   --poll-interval dur  How often to poll GET /v1/revision (default 1s)
+  --ascii              ASCII chrome (also PERCH_ASCII=1 or config ascii = true)
   --version            Print version and exit
   --force              views rm: drop referencing layout panels
   --confirm            skill install/remove: apply the preview
@@ -205,6 +206,7 @@ func startTUI(flags cli.TUIFlags, cfgFile, open string, extra []string, jsonOut 
 		Open:         open,
 		OpenInputs:   openInputs,
 		PollInterval: flags.PollInterval,
+		ASCII:        flags.ASCII,
 	})
 
 	p := tea.NewProgram(model, tea.WithAltScreen(), tea.WithOutput(stdout))

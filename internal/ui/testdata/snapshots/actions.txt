@@ -1,0 +1,24 @@
+◈ perch  home › dash › todos                                                    
+╭─ ▸ todos · list · 1/1 ───────────────────────╮╭─ preview ────────────────────╮
+│   co╭─ actions  15/15 ─────────────────────────────────────────────────╮     │
+│▸  pa│▸ █                                                               │     │
+│     │ ▸ done                                               d · update  │     │
+│     │   done and quit                                      x · update  │     │
+│     │   done stay                                          n · update  │     │
+│     │   open project                                         t · view  │     │
+│     │   New object…                                                 c  │     │
+│     │   Quick capture (add)…                                           │     │
+│     │   Set / edit field or trait…                                  s  │     │
+│     │   Move / rename object…                                          │     │
+│     │   Reclassify object…                                             │     │
+│     │   Delete object to trash…                                        │     │
+│     │   Schema: new type…                                              │     │
+│     │   Schema: add field…                                             │     │
+│     │   Schema: add trait…                                             │     │
+│     │   Schema: rename type…                                           │     │
+│     │   Schema: rename field…                                          │     │
+│     ╰──────────────────────────────────────────────────────────────────╯     │
+│                                              ││                              │
+│                                              ││                              │
+╰──────────────────────────────────────────────╯╰──────────────────────────────╯
+j/k  enter  esc                                                                 

@@ -96,6 +96,7 @@ func Error(code, message string) error {
 type TUIFlags struct {
 	URL, Token, Vault, Rvn, Config string
 	NoStart, Help, Version, JSON   bool
+	ASCII                          bool
 	PollInterval                   time.Duration
 	Pos                            []string
 }
@@ -103,7 +104,7 @@ type TUIFlags struct {
 // ParseTUI extracts launch flags from args (flags may appear anywhere).
 func ParseTUI(args []string) (TUIFlags, error) {
 	p, err := parseArgs(args, argSpec{
-		bools: []string{"json", "no-start", "version", "help", "h", "force"},
+		bools: []string{"json", "no-start", "version", "help", "h", "force", "ascii"},
 		vals:  []string{"url", "token", "vault-path", "rvn", "config", "poll-interval"},
 	})
 	out := TUIFlags{
@@ -116,6 +117,7 @@ func ParseTUI(args []string) (TUIFlags, error) {
 		Help:    p.Bool["help"],
 		Version: p.Bool["version"],
 		JSON:    p.Bool["json"],
+		ASCII:   p.Bool["ascii"],
 		Pos:     p.Pos,
 	}
 	if err != nil {

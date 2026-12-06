@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aidanlsb/perch/internal/api"
 	tea "github.com/charmbracelet/bubbletea"
 )
 
@@ -174,6 +175,12 @@ func TestHelpOverlayListsSlashSearch(t *testing.T) {
 	if !strings.Contains(out, "fuzzy search in current view") {
 		t.Fatalf("browse / missing in help: %s", out)
 	}
+	m, _ = m.update(key("esc"))
+	m, _ = m.update(readMsg{gen: m.gen, result: &api.ReadResult{ObjectID: "projects/a", Path: "projects/a.md", Content: "hi\n"}})
+	if m.screen != kindNote {
+		t.Fatal("note")
+	}
+	m, _ = m.update(key("?"))
 	found := false
 	for i := 0; i < 80; i++ {
 		m.helpOff = i

@@ -39,6 +39,13 @@ perch --poll-interval 2s
 Hostnames such as `localhost` are rejected so DNS cannot steer the bearer
 token off-box.
 
+`--ascii` (or `PERCH_ASCII=1`, or `ascii = true` in config) swaps rounded
+borders, brand, and cursor glyphs for ASCII so a limited terminal still
+lines up. Success toasts auto-dismiss in the top bar; errors stay there
+until the next action. `?` help lists this view’s actions plus keys for
+the current screen, not the whole keymap. The footer packs the most
+relevant keys into the terminal width.
+
 Perch requires an `rvn api` that reports an index revision (`GET /v1/revision`,
 Raven PR 312). Older servers are a startup error. The TUI polls that endpoint
 about once a second (`--poll-interval`, or `PERCH_POLL_INTERVAL`) and refreshes

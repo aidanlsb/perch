@@ -1,0 +1,24 @@
+◈ perch  home › type:project › project                                          
+╭─ ▸ project · list · 1/2 ─────────────────────╮╭─ preview ────────────────────╮
+│   title                                status││Alpha                         │
+│▸  Alpha                                active││projects/a.md                 │
+│   Beta                                 idea  ││                              │
+│                                              ││  Hello world.               …│
+│                                              ││                              │
+│                                              ││                              │
+│                                              ││                              │
+│                                              ││                              │
+│                                              ││                              │
+│                                              ││                              │
+│                                              ││                              │
+│                                              ││                              │
+│                                              ││                              │
+│                                              ││                              │
+│                                              ││                              │
+│                                              ││                              │
+│                                              ││                              │
+│                                              ││                              │
+│                                              ││                              │
+│                                              ││                              │
+╰──────────────────────────────────────────────╯╰──────────────────────────────╯
+ctrl-hjkl panels  jk list  enter  v sel  s set  c new  space …  ? help          

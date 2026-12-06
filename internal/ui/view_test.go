@@ -184,7 +184,7 @@ func TestTraitListGivesContentTheWidth(t *testing.T) {
 	if !strings.Contains(out, "ask Freya about the spec") {
 		t.Fatalf("missing wikilink content:\n%s", out)
 	}
-	if !strings.Contains(out, "ambiguous-order-submissions") {
+	if !strings.Contains(out, "ambiguous-order-submission") {
 		t.Fatalf("missing empty-content fallback:\n%s", out)
 	}
 	if strings.Contains(out, ":trait:") {

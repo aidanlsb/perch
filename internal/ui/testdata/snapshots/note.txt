@@ -1,0 +1,24 @@
+◈ perch  home › type:project › projects/a                                       
+Alpha  [project]  projects/a.md                                 ╭─ backlinks… ─╮
+status: active                                                  │▸ people/odin │
+                                                                │──────────────│
+  See [[people/freya]].                                         │preview…      │
+                                                                │              │
+                                                                │              │
+                                                                │              │
+                                                                │              │
+                                                                │              │
+                                                                │              │
+                                                                │              │
+                                                                │              │
+                                                                │              │
+                                                                │              │
+                                                                │              │
+                                                                │              │
+                                                                │              │
+                                                                │              │
+                                                                │              │
+                                                                │              │
+                                                                │              │
+links 1/1  [[people/freya]]  ◉ resolved                         ╰──────────────╯
+hjkl  tab link  enter follow  s set  e edit  [ ] hist  space …  esc back  ? help
