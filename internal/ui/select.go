@@ -9,11 +9,6 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 )
 
-const (
-	cursorGlyph = "▸"
-	markGlyph   = "┃"
-)
-
 func (v *viewState) ensureSel() {
 	if v == nil {
 		return
@@ -258,25 +253,25 @@ func cloneIDSet(in map[string]struct{}) map[string]struct{} {
 	return out
 }
 
-func rowGutter(cursor, marked bool) string {
+func rowGutterG(g glyphSet, cursor, marked bool) string {
 	switch {
 	case cursor && marked:
-		return cursorGlyph + markGlyph
+		return g.Cursor + g.Mark + " "
 	case cursor:
-		return cursorGlyph + " "
+		return g.Cursor + "  "
 	case marked:
-		return " " + markGlyph
+		return " " + g.Mark + " "
 	default:
-		return "  "
+		return "   "
 	}
 }
 
-func cardGutter(cursor, marked bool) string {
+func cardGutterG(g glyphSet, cursor, marked bool) string {
 	switch {
 	case cursor:
-		return "▌"
+		return g.Card
 	case marked:
-		return markGlyph
+		return g.Mark
 	default:
 		return " "
 	}

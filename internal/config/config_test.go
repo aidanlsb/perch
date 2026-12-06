@@ -24,6 +24,16 @@ func TestExampleConfigLoads(t *testing.T) {
 	}
 }
 
+func TestParseASCII(t *testing.T) {
+	f, err := Parse("config.toml", "ascii = true\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !f.ASCII {
+		t.Fatal("ascii")
+	}
+}
+
 func TestLoadMissingIsEmpty(t *testing.T) {
 	f, err := Load(filepath.Join(t.TempDir(), "nope.toml"))
 	if err != nil || len(f.Views) != 0 || len(f.Layouts) != 0 {

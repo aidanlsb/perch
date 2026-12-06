@@ -42,6 +42,25 @@ func TestOverlayLineDoesNotSliceANSIByByte(t *testing.T) {
 	}
 }
 
+func TestOverlayFitsFrame(t *testing.T) {
+	base := strings.Repeat("row-content-here\n", 24)
+	modal := modalFrame("keys · browse", strings.Repeat("bind line\n", 30), 40)
+	out := overlayOn(base, 80, 24, modal)
+	plain := ansi.Strip(out)
+	lines := strings.Split(strings.TrimRight(plain, "\n"), "\n")
+	if len(lines) > 24 {
+		t.Fatalf("overlay grew frame to %d lines", len(lines))
+	}
+	for i, line := range lines {
+		if w := ansi.StringWidth(line); w > 80 {
+			t.Fatalf("line %d width %d: %q", i+1, w, line)
+		}
+	}
+	if !strings.Contains(plain, "keys") {
+		t.Fatalf("modal title missing:\n%s", plain)
+	}
+}
+
 func TestOverlayOnDimsBackdrop(t *testing.T) {
 	base := strings.Join([]string{
 		styleHeader.Render("perch  home"),

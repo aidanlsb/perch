@@ -13,11 +13,14 @@ import (
 )
 
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
-	return m.update(msg)
+	m, cmd := m.update(msg)
+	return m, batchCmds([]tea.Cmd{cmd, m.chromeCmd()})
 }
 
 func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
 	switch msg := msg.(type) {
+	case chromeTickMsg:
+		return m.onChromeTick()
 	case tea.WindowSizeMsg:
 		m.width = msg.Width
 		m.height = msg.Height

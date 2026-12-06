@@ -279,17 +279,15 @@ func (m Model) homeQueryItems() []homeItem {
 func (m Model) viewHome(height int) string {
 	banner := m.viewHomeBanner()
 	used := lipgloss.Height(banner)
-	strip := m.viewHomeStrip()
-	used += lipgloss.Height(strip)
 	innerH := max(6, height-used)
 	cols := m.viewHomeColumns(max(20, m.width), innerH)
-	return lipgloss.JoinVertical(lipgloss.Left, banner, cols, strip)
+	return lipgloss.JoinVertical(lipgloss.Left, banner, cols)
 }
 
 func (m Model) viewHomeBanner() string {
 	name := m.vaultDisplayName()
 	p := strings.TrimSpace(m.vaultPath)
-	head := styleHeader.Render(brandMark+"  ") + styleHeader.Render(name)
+	head := styleHeader.Render(name)
 	if p != "" && p != name {
 		head += "  " + styleMuted.Render(p)
 	}
@@ -297,7 +295,7 @@ func (m Model) viewHomeBanner() string {
 	nTraits := len(m.schema.Traits)
 	nQueries := len(m.schema.Queries)
 	nObjs := len(m.noteIndex)
-	stats := fmt.Sprintf("%d objects · %d types · %d traits · %d saved queries", nObjs, nTypes, nTraits, nQueries)
+	stats := fmt.Sprintf("%d objects %s %d types %s %d traits %s %d saved queries", nObjs, m.g().Dot, nTypes, m.g().Dot, nTraits, m.g().Dot, nQueries)
 	daily := m.homeDailyStatus()
 	w := max(1, m.width)
 	lines := []string{
@@ -337,16 +335,30 @@ func (m Model) homeDailyStatus() string {
 	return "daily " + id + " will be created on open"
 }
 
-func (m Model) viewHomeStrip() string {
-	return styleHintLine("d today  f find  s search  : rql  c new  a actions  , config  Space h home", m.width)
-}
-
 func (m Model) viewHomeColumns(width, height int) string {
 	titles := []string{"views & layouts", "types", "saved queries"}
 	n := int(homeSectionCount)
+	if width < 72 {
+		i := m.homeSec
+		if i < 0 || i >= n {
+			i = 0
+		}
+		tabs := make([]string, 0, n)
+		for j := 0; j < n; j++ {
+			label := titles[j]
+			if j == i {
+				tabs = append(tabs, styleHeader.Render(m.g().Cursor+" "+label))
+			} else {
+				tabs = append(tabs, styleDim.Render("  "+label))
+			}
+		}
+		strip := truncateTo(strings.Join(tabs, "  "), width, m.g().Ellipsis)
+		body := m.viewHomeSection(homeSection(i), titles[i], width, max(4, height-1), true)
+		return lipgloss.JoinVertical(lipgloss.Left, strip, body)
+	}
 	colW := max(18, (width-n+1)/n)
 	if colW*n > width {
-		colW = max(16, width/n)
+		colW = max(12, width/n)
 	}
 	parts := make([]string, 0, n)
 	for i := 0; i < n; i++ {
@@ -360,13 +372,13 @@ func (m Model) viewHomeSection(sec homeSection, title string, width, height int,
 	items := m.homeItems(sec)
 	head := title
 	if focused {
-		head = "▸ " + title
+		head = m.g().Cursor + " " + title
 	}
-	head = fmt.Sprintf("%s · %d", head, len(items))
+	head = fmt.Sprintf("%s %s %d", head, m.g().Dot, len(items))
 	innerW := max(1, width-2)
 	innerH := max(1, height-2)
 	if len(items) == 0 {
-		return frameBox(styleDim.Render(m.homeEmptyHint(sec)), width, height, head, focused, scrollState{})
+		return m.frameBox(styleDim.Render(m.homeEmptyHint(sec)), width, height, head, focused, scrollState{})
 	}
 	cur := clamp(m.homeCur[sec], 0, len(items)-1)
 	off := 0
@@ -379,7 +391,7 @@ func (m Model) viewHomeSection(sec homeSection, title string, width, height int,
 	for i := off; i < end; i++ {
 		it := items[i]
 		sel := i == cur
-		line := homeItemLine(it, innerW, sel)
+		line := homeItemLineG(m.g(), it, innerW, sel)
 		st := selectStyle(sel, focused)
 		if sel {
 			b.WriteString(st.Width(innerW).Render(line))
@@ -389,13 +401,13 @@ func (m Model) viewHomeSection(sec homeSection, title string, width, height int,
 		b.WriteByte('\n')
 	}
 	scroll := scrollState{offset: off, total: len(items), view: innerH}
-	return frameBox(strings.TrimRight(b.String(), "\n"), width, height, head, focused, scroll)
+	return m.frameBox(strings.TrimRight(b.String(), "\n"), width, height, head, focused, scroll)
 }
 
-func homeItemLine(it homeItem, width int, selected bool) string {
+func homeItemLineG(g glyphSet, it homeItem, width int, selected bool) string {
 	label := it.Label
 	if selected {
-		label = "▸ " + label
+		label = g.Cursor + " " + label
 	} else {
 		label = "  " + label
 	}
@@ -408,21 +420,21 @@ func homeItemLine(it homeItem, width int, selected bool) string {
 	bw := lipgloss.Width(right)
 	avail := width - bw - 1
 	if avail < 6 {
-		return truncate(label+" "+right, width)
+		return truncateTo(label+" "+right, width, g.Ellipsis)
 	}
-	label = truncate(label, avail)
+	label = truncateTo(label, avail, g.Ellipsis)
 	if sub != "" && lipgloss.Width(label)+bw+4 < width {
 		extra := avail - lipgloss.Width(label) - 1
 		if extra > 6 {
-			sub = truncate(sub, extra)
+			sub = truncateTo(sub, extra, g.Ellipsis)
 			label = label + " " + styleDim.Render(sub)
 			avail = width - bw - 1
-			label = truncate(label, avail)
+			label = truncateTo(label, avail, g.Ellipsis)
 		}
 	}
 	gap := max(1, avail-lipgloss.Width(label))
 	if right == "" {
-		return truncate(label, width)
+		return truncateTo(label, width, g.Ellipsis)
 	}
 	return label + strings.Repeat(" ", gap) + styleDim.Render(right)
 }
@@ -430,7 +442,7 @@ func homeItemLine(it homeItem, width int, selected bool) string {
 func (m Model) homeEmptyHint(sec homeSection) string {
 	switch sec {
 	case homeViews:
-		return "no views yet — S saves a query, or add [views.*] / [layouts.*]"
+		return "no views yet — S saves a query, or perch views add"
 	case homeTypes:
 		return "no types in schema"
 	case homeQueries:

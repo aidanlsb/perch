@@ -63,6 +63,7 @@ type File struct {
 	Path    string            `toml:"-"`
 	Source  string            `toml:"-"`
 	Lines   map[string]int    `toml:"-"` // "views.name" / "layouts.name" → 1-based line
+	ASCII   bool              `toml:"ascii"`
 	Views   map[string]View   `toml:"views"`
 	Layouts map[string]Layout `toml:"layouts"`
 }
@@ -183,6 +184,7 @@ func Parse(path, src string) (*File, error) {
 	}
 	f.Views = decoded.Views
 	f.Layouts = decoded.Layouts
+	f.ASCII = decoded.ASCII
 	if f.Views == nil {
 		f.Views = map[string]View{}
 	}

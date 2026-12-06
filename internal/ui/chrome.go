@@ -9,15 +9,6 @@ import (
 	"github.com/rivo/uniseg"
 )
 
-const (
-	crumbSep   = " › "
-	sightArrow = "⟵"
-	liveMark   = "◉"
-	brandMark  = "◈ perch"
-	thumbGlyph = "█"
-	trackGlyph = "│"
-)
-
 type scrollState struct {
 	offset int
 	total  int
@@ -29,36 +20,44 @@ func (s scrollState) active() bool {
 }
 
 func frameBox(body string, width, height int, title string, focused bool, scroll scrollState) string {
+	return renderFrame(unicodeGlyphs, body, width, height, title, focused, scroll)
+}
+
+func (m Model) frameBox(body string, width, height int, title string, focused bool, scroll scrollState) string {
+	return renderFrame(m.g(), body, width, height, title, focused, scroll)
+}
+
+func renderFrame(g glyphSet, body string, width, height int, title string, focused bool, scroll scrollState) string {
 	if width < 2 || height < 1 {
-		return truncate(body, max(0, width))
+		return truncateTo(body, max(0, width), g.Ellipsis)
 	}
 	fg := colBorder
 	if focused {
 		fg = colAccent
 	}
 	edge := lipgloss.NewStyle().Foreground(fg)
-	top := borderTitleLine(title, width, focused)
+	top := borderTitleLineG(g, title, width, focused)
 	if height == 1 {
 		return top
 	}
 	innerW := max(1, width-2)
-	bot := edge.Render("╰" + strings.Repeat("─", innerW) + "╯")
+	bot := edge.Render(g.LL + strings.Repeat(g.H, innerW) + g.LR)
 	if height == 2 {
 		return top + "\n" + bot
 	}
 	innerH := height - 2
-	lines := fitLines(body, innerW, innerH)
+	lines := fitLinesG(g, body, innerW, innerH)
 	var b strings.Builder
 	b.WriteString(top)
 	b.WriteByte('\n')
 	for i, line := range lines {
-		right := trackGlyph
+		right := g.Track
 		st := edge
 		if scroll.active() && thumbAt(i, innerH, scroll.offset, scroll.total) {
-			right = thumbGlyph
+			right = g.Thumb
 			st = styleThumb
 		}
-		b.WriteString(edge.Render(trackGlyph))
+		b.WriteString(edge.Render(g.V))
 		b.WriteString(line)
 		b.WriteString(st.Render(right))
 		b.WriteByte('\n')
@@ -67,24 +66,24 @@ func frameBox(body string, width, height int, title string, focused bool, scroll
 	return b.String()
 }
 
-func borderTitleLine(title string, width int, focused bool) string {
+func borderTitleLineG(g glyphSet, title string, width int, focused bool) string {
 	fg := colBorder
 	if focused {
 		fg = colAccent
 	}
 	st := lipgloss.NewStyle().Foreground(fg)
 	if width < 2 {
-		return st.Render(truncate("╭╮", width))
+		return st.Render(truncateTo(g.UL+g.UR, width, g.Ellipsis))
 	}
 	inner := width - 2
 	if strings.TrimSpace(ansi.Strip(title)) == "" {
-		return st.Render("╭" + strings.Repeat("─", inner) + "╮")
+		return st.Render(g.UL + strings.Repeat(g.H, inner) + g.UR)
 	}
 	label := " " + title + " "
 	maxLabel := max(0, inner-2)
 	if lipgloss.Width(label) > maxLabel {
 		plain := strings.TrimSpace(ansi.Strip(title))
-		label = " " + truncate(plain, max(0, maxLabel-2)) + " "
+		label = " " + truncateTo(plain, max(0, maxLabel-2), g.Ellipsis) + " "
 	}
 	rest := inner - lipgloss.Width(label)
 	left := 1
@@ -92,28 +91,36 @@ func borderTitleLine(title string, width int, focused bool) string {
 		left = max(0, rest)
 	}
 	right := max(0, rest-left)
-	return st.Render("╭"+strings.Repeat("─", left)) + label + st.Render(strings.Repeat("─", right)+"╮")
+	return st.Render(g.UL+strings.Repeat(g.H, left)) + label + st.Render(strings.Repeat(g.H, right)+g.UR)
 }
 
 func modalFrame(title, body string, width int) string {
+	return modalFrameG(unicodeGlyphs, title, body, width)
+}
+
+func (m Model) modalFrame(title, body string, width int) string {
+	return modalFrameG(m.g(), title, body, width)
+}
+
+func modalFrameG(g glyphSet, title, body string, width int) string {
 	if width < 8 {
 		width = 8
 	}
 	innerW := max(1, width-2)
-	inner := fitWidth(body, innerW)
+	inner := fitWidthG(g, body, innerW)
 	h := lipgloss.Height(inner) + 2
-	return frameBox(inner, width, h, title, true, scrollState{})
+	return renderFrame(g, inner, width, h, title, true, scrollState{})
 }
 
-func fitWidth(s string, width int) string {
+func fitWidthG(g glyphSet, s string, width int) string {
 	raw := strings.Split(s, "\n")
 	for i, line := range raw {
-		raw[i] = padToWidth(line, width)
+		raw[i] = padToWidthG(g, line, width)
 	}
 	return strings.Join(raw, "\n")
 }
 
-func fitLines(s string, width, height int) []string {
+func fitLinesG(g glyphSet, s string, width, height int) []string {
 	raw := strings.Split(s, "\n")
 	out := make([]string, height)
 	for i := 0; i < height; i++ {
@@ -121,13 +128,13 @@ func fitLines(s string, width, height int) []string {
 		if i < len(raw) {
 			line = raw[i]
 		}
-		out[i] = padToWidth(line, width)
+		out[i] = padToWidthG(g, line, width)
 	}
 	return out
 }
 
-func padToWidth(s string, width int) string {
-	s = truncate(s, width)
+func padToWidthG(g glyphSet, s string, width int) string {
+	s = truncateTo(s, width, g.Ellipsis)
 	pad := width - lipgloss.Width(s)
 	if pad > 0 {
 		s += strings.Repeat(" ", pad)
@@ -157,19 +164,23 @@ func thumbAt(row, viewH, offset, total int) bool {
 	return row >= start && row < start+thumb
 }
 
-func withRightThumb(s string, width, height, offset, total int) string {
+func (m Model) withRightThumb(s string, width, height, offset, total int) string {
+	return withRightThumbG(m.g(), s, width, height, offset, total)
+}
+
+func withRightThumbG(g glyphSet, s string, width, height, offset, total int) string {
 	if width < 2 || height < 1 || total <= height {
-		return fitWidth(s, width)
+		return fitWidthG(g, s, width)
 	}
 	innerW := width - 1
-	lines := fitLines(s, innerW, height)
+	lines := fitLinesG(g, s, innerW, height)
 	var b strings.Builder
 	for i, line := range lines {
 		b.WriteString(line)
 		if thumbAt(i, height, offset, total) {
-			b.WriteString(styleThumb.Render(thumbGlyph))
+			b.WriteString(styleThumb.Render(g.Thumb))
 		} else {
-			b.WriteString(styleDim.Render(trackGlyph))
+			b.WriteString(styleDim.Render(g.Track))
 		}
 		if i < len(lines)-1 {
 			b.WriteByte('\n')
@@ -180,10 +191,11 @@ func withRightThumb(s string, width, height, offset, total int) string {
 
 func dimFrame(s string, width, height int) string {
 	lines := strings.Split(s, "\n")
-	if height < 1 {
-		height = len(lines)
+	n := len(lines)
+	if height > 0 {
+		n = height
 	}
-	out := make([]string, max(height, len(lines)))
+	out := make([]string, n)
 	for i := range out {
 		plain := ""
 		if i < len(lines) {
@@ -199,14 +211,38 @@ func dimFrame(s string, width, height int) string {
 	return strings.Join(out, "\n")
 }
 
+func clipModal(modal string, width, height int) string {
+	if height < 1 {
+		return ""
+	}
+	lines := strings.Split(modal, "\n")
+	if len(lines) > height {
+		lines = lines[:height]
+	}
+	if width > 0 {
+		for i, ln := range lines {
+			if lipgloss.Width(ln) > width {
+				lines[i] = ansi.Truncate(ln, width, "")
+			}
+		}
+	}
+	return strings.Join(lines, "\n")
+}
+
 func overlayOn(base string, width, height int, modal string) string {
 	base = dimFrame(base, width, height)
+	maxH := height
+	maxW := width
+	if height > 2 {
+		maxH = height - 2
+	}
+	modal = clipModal(modal, maxW, max(3, maxH))
 	mw := lipgloss.Width(modal)
 	mh := lipgloss.Height(modal)
 	x := max(0, (width-mw)/2)
-	y := max(0, (height-mh)/3)
-	if y+mh > height {
-		y = max(0, height-mh)
+	y := max(1, (height-mh)/3)
+	if height > 0 && y+mh > height-1 {
+		y = max(0, height-1-mh)
 	}
 	return placeOverlay(base, modal, x, y)
 }
@@ -214,10 +250,6 @@ func overlayOn(base string, width, height int, modal string) string {
 func placeOverlay(base, modal string, x, y int) string {
 	bases := strings.Split(base, "\n")
 	mods := strings.Split(modal, "\n")
-	need := y + len(mods)
-	for len(bases) < need {
-		bases = append(bases, "")
-	}
 	for i, line := range mods {
 		row := y + i
 		if row < 0 || row >= len(bases) {
@@ -285,24 +317,32 @@ func cellsFrom(s string, start int) string {
 }
 
 func formatBreadcrumb(crumbs []string, width int) string {
+	return formatBreadcrumbG(unicodeGlyphs, crumbs, width)
+}
+
+func formatBreadcrumbG(g glyphSet, crumbs []string, width int) string {
 	if width <= 0 || len(crumbs) == 0 {
 		return ""
 	}
 	join := func(cs []string) string {
-		return strings.Join(cs, crumbSep)
+		return strings.Join(cs, g.Crumb)
 	}
 	s := join(crumbs)
 	if lipgloss.Width(s) <= width {
 		return s
 	}
+	prefix := g.Ellipsis + strings.TrimLeft(g.Crumb, " ")
+	if !strings.HasPrefix(prefix, g.Ellipsis) {
+		prefix = g.Ellipsis + g.Crumb
+	}
 	for len(crumbs) > 1 {
 		crumbs = crumbs[1:]
-		s = "… › " + join(crumbs)
+		s = prefix + join(crumbs)
 		if lipgloss.Width(s) <= width {
 			return s
 		}
 	}
-	return truncate("… › "+crumbs[0], width)
+	return truncateTo(prefix+crumbs[0], width, g.Ellipsis)
 }
 
 func styleHintLine(s string, width int) string {
@@ -356,9 +396,9 @@ func wrapJoined(parts []string, sep string, width int) string {
 	return strings.Join(lines, "\n")
 }
 
-func rowCursor(selected, focused bool) string {
+func rowCursorG(g glyphSet, selected, focused bool) string {
 	if selected {
-		return "▸ "
+		return g.Cursor + " "
 	}
 	return "  "
 }

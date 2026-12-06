@@ -363,6 +363,7 @@ func (m Model) afterApplied(status string) (Model, tea.Cmd) {
 	m.errMsg = ""
 	m.status = status
 	m.pendingStatus = status
+	m.flash(toastOK, status)
 	if kind == mutNew && restore != "" {
 		m.pendingCreated = restore
 	}

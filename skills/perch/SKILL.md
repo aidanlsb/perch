@@ -42,7 +42,8 @@ hotkeys (the CLI cannot add those yet). Do not operate the TUI.
 
 ## TUI navigation
 
-Prefer the CLI. There is no sidebar. If the user is already in the TUI,
+Prefer the CLI. There is no sidebar. `--ascii` / `PERCH_ASCII=1` /
+`ascii = true` in config force ASCII chrome. If the user is already in the TUI,
 navigation keys use `Space` as a leader: `Space h` Home, `Space t` types, `Space d`
 daily, `Space q` saved queries, `Space v` views/layouts, `Space f` notes
 (`ctrl-p` stays), `Space s` full-text search, `Space a` actions,
