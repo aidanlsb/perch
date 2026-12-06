@@ -136,10 +136,23 @@ func wrapPlain(s string, width int) string {
 }
 
 func markdownStyle(darkBackground bool) ansi.StyleConfig {
+	var s ansi.StyleConfig
 	if darkBackground {
-		return styles.DarkStyleConfig
+		s = styles.DarkStyleConfig
+	} else {
+		s = lightStyle()
 	}
-	return lightStyle()
+	return fitDocument(s)
+}
+
+// fitDocument drops Glamour's default 2-cell document margin and the extra
+// blank block prefix/suffix so wrap width is the pane inner width.
+func fitDocument(s ansi.StyleConfig) ansi.StyleConfig {
+	zero := uint(0)
+	s.Document.Margin = &zero
+	s.Document.BlockPrefix = ""
+	s.Document.BlockSuffix = ""
+	return s
 }
 
 // lightStyle is Glamour's light theme with a few contrast fixes: the stock

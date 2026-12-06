@@ -234,6 +234,7 @@ func snapshotSurfaces(t *testing.T) []snapSurf {
 		{"date", dateSurface(t)},
 		{"layout", layoutSurface(t)},
 		{"preview", previewSurface(t)},
+		{"traitpreview", traitPreviewModel(t, 80, 24)},
 		{"note", noteSurface(t)},
 		{"backlinks", backlinkSurface(t)},
 		{"picker", pickerSurface(t)},

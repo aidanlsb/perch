@@ -77,10 +77,32 @@ func mapSourceSpanWindow(content string, renderedLines []string, line int, needl
 	if block != "" {
 		search = append(search, block)
 	}
-	if start, end, ok := findRenderedRange(renderedLines, search); ok {
+	hint := legacyBodyOffset(content, line)
+	if start, end, ok := findRenderedRange(renderedLines, search, hint); ok {
 		return clampSpan(start, end, nLines)
 	}
 	return legacySourceSpan(content, strings.Join(renderedLines, "\n"), line, nLines)
+}
+
+func (s sourceSpan) scrollInView(viewH, nLines int) int {
+	if !s.ok() {
+		return 0
+	}
+	if viewH < 1 {
+		viewH = 1
+	}
+	off := s.start - viewH/3
+	if off < 0 {
+		off = 0
+	}
+	if s.end >= off+viewH {
+		off = max(0, s.end-viewH+1)
+	}
+	maxOff := max(0, nLines-viewH)
+	if off > maxOff {
+		off = maxOff
+	}
+	return off
 }
 
 func clampSpan(start, end, n int) sourceSpan {
@@ -286,22 +308,32 @@ func leadingIndent(s string) int {
 	return n
 }
 
-func findRenderedRange(lines []string, needles []string) (start, end int, ok bool) {
+func findRenderedRange(lines []string, needles []string, hint int) (start, end int, ok bool) {
 	plains := make([]string, len(lines))
 	for i, l := range lines {
 		plains[i] = foldPreviewText(l)
 	}
+	bestStart, bestEnd, bestDist := -1, -1, -1
 	for _, needle := range needles {
 		folded := foldPreviewText(clipNeedle(needle))
 		if utf8.RuneCountInString(folded) < 3 {
 			continue
 		}
-		if s, e, found := matchFoldedRange(plains, folded); found {
-			s, e = expandRenderedBlock(lines, s, e)
-			return s, e, true
+		if s, e, found := matchFoldedRange(lines, plains, folded, hint); found {
+			d := s - hint
+			if d < 0 {
+				d = -d
+			}
+			if bestStart < 0 || d < bestDist {
+				bestStart, bestEnd, bestDist = s, e, d
+			}
 		}
 	}
-	return 0, 0, false
+	if bestStart < 0 {
+		return 0, 0, false
+	}
+	bestStart, bestEnd = expandRenderedBlock(lines, bestStart, bestEnd)
+	return bestStart, bestEnd, true
 }
 
 func clipNeedle(s string) string {
@@ -318,19 +350,29 @@ func clipNeedle(s string) string {
 	return s
 }
 
-func matchFoldedRange(plains []string, needle string) (start, end int, ok bool) {
+func matchFoldedRange(lines, plains []string, needle string, hint int) (start, end int, ok bool) {
 	if needle == "" || len(plains) == 0 {
 		return 0, 0, false
+	}
+	bestStart, bestEnd, bestDist := -1, -1, -1
+	consider := func(s, e int) {
+		d := absInt(s - hint)
+		span := e - s
+		if bestStart < 0 || d < bestDist || (d == bestDist && span < bestEnd-bestStart) {
+			bestStart, bestEnd, bestDist = s, e, d
+		}
 	}
 	for i, p := range plains {
 		if p == "" {
 			continue
 		}
 		if strings.Contains(p, needle) {
-			return i, i, true
+			consider(i, i)
 		}
 	}
-	bestStart, bestEnd := -1, -1
+	if bestStart >= 0 {
+		return bestStart, bestEnd, true
+	}
 	limit := len(plains)
 	if limit > maxMatchWindows {
 		limit = maxMatchWindows
@@ -345,15 +387,16 @@ func matchFoldedRange(plains []string, needle string) (start, end int, ok bool) 
 			if plains[j] == "" {
 				break
 			}
+			if j > i && j < len(lines) && renderedBlockStart(strings.TrimSpace(termesc.Plain(lines[j]))) {
+				break
+			}
 			if b.Len() > 0 {
 				b.WriteByte(' ')
 			}
 			b.WriteString(plains[j])
 			cat := b.String()
 			if strings.Contains(cat, needle) {
-				if bestStart < 0 || j-i < bestEnd-bestStart {
-					bestStart, bestEnd = i, j
-				}
+				consider(i, j)
 				break
 			}
 			if b.Len() > maxCat {
@@ -365,6 +408,13 @@ func matchFoldedRange(plains []string, needle string) (start, end int, ok bool) 
 		return 0, 0, false
 	}
 	return bestStart, bestEnd, true
+}
+
+func absInt(n int) int {
+	if n < 0 {
+		return -n
+	}
+	return n
 }
 
 func expandRenderedBlock(lines []string, start, end int) (int, int) {
@@ -397,6 +447,7 @@ func expandRenderedBlock(lines []string, start, end int) (int, int) {
 }
 
 func renderedBlockStart(s string) bool {
+	s = strings.TrimLeft(s, " \t")
 	if s == "" {
 		return true
 	}

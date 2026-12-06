@@ -63,6 +63,27 @@ func TestMapSourceSpanFindsWrappedListItem(t *testing.T) {
 	}
 }
 
+func TestMapSourceSpanDoesNotCrossListItems(t *testing.T) {
+	content := traitPreviewNote()
+	line := sourceLineContaining(t, content, "Ship it @priority(high)")
+	rendered := md.Render(mustBody(content), 28)
+	span := mapSourceSpan(content, rendered, line, "Ship it", "Ship it @priority(high)")
+	if !span.ok() {
+		t.Fatalf("no span\n%s", ansi.Strip(rendered))
+	}
+	lines := strings.Split(ansi.Strip(rendered), "\n")
+	block := strings.Join(lines[span.start:span.end+1], "\n")
+	if !strings.Contains(block, "Ship it") {
+		t.Fatalf("missed trait:\n%s", block)
+	}
+	if strings.Contains(block, "short item") {
+		t.Fatalf("leaked onto previous item:\n%s", block)
+	}
+	if strings.Contains(block, "another item") {
+		t.Fatalf("leaked onto next item:\n%s", block)
+	}
+}
+
 func TestMapSourceSpanUsesNeedleOverWrongLine(t *testing.T) {
 	content := traitNoteContent()
 	rendered := md.Render(mustBody(content), 40)
