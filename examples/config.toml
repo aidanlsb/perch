@@ -86,6 +86,13 @@ invoke = "update"
 args = { value = "false" }
 after = "exit"
 
+[[views.todos.actions]]
+key = "D"
+label = "due"
+invoke = "trait_add"
+args = { trait = "due", value = "{{input.date}}" }
+inputs = [ { name = "date", schema = "trait:due", prompt = "Due date" } ]
+
 [views.tasks]
 type = "task"
 inputs = { item = "{{selected}}" }

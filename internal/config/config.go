@@ -760,6 +760,9 @@ func (f *File) Validate(schema api.Schema) []string {
 		for _, msg := range validateView("views."+name, v, schema) {
 			warns = append(warns, f.formatViewIssue(name, msg))
 		}
+		for _, is := range actionSchemaIssues(name, v, schema) {
+			warns = append(warns, f.formatViewIssue(name, is.Message))
+		}
 	}
 	for _, name := range f.LayoutNames() {
 		for _, p := range f.Layouts[name].Leaves() {

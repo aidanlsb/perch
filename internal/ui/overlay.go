@@ -61,10 +61,13 @@ func (m Model) confirmEscape() (Model, tea.Cmd) {
 }
 
 func (m Model) dateEscape() (Model, tea.Cmd) {
+	if m.datePurpose == "input" && m.mut.kind != mutNone {
+		return m.mutStepBack()
+	}
 	if m.datePurpose == "value" && m.mut.kind != mutNone {
 		return m.mutStepBack()
 	}
-	if m.fromNav && m.datePurpose != "value" {
+	if m.fromNav && m.datePurpose != "value" && m.datePurpose != "input" {
 		m.fromNav = false
 		return m.openNavPicker()
 	}
@@ -121,6 +124,13 @@ func (m Model) mutStepBack() (Model, tea.Cmd) {
 		return m.abortMut()
 	case mutCapture, mutMove, mutDelete, mutSaveQuery:
 		return m.abortMut()
+	case mutCustom:
+		if m.collectingActionInput() && m.mut.inputIdx > 0 {
+			m.mut.inputIdx--
+			m.mut.inputErr = ""
+			return m.nextActionInput()
+		}
+		return m.abortMut()
 	}
 	return m.abortMut()
 }
@@ -130,6 +140,7 @@ func (m Model) abortMut() (Model, tea.Cmd) {
 	m.clearMut()
 	m.overlay = overlayNone
 	m.datePurpose = ""
+	m.datePick = datePicker{}
 	if fromActions {
 		return m.openActionsPicker()
 	}

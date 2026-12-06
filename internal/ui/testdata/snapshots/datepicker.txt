@@ -1,0 +1,24 @@
+◈ perch  home › type:project › project                                          
+╭─ ▸ project · list · 1/2 ─────────────────────────────────────────────────────╮
+│   title                                 id          due         owner  status│
+│▸  Alph╭─ daily ──────────────────────────────────────────────────────╮ active│
+│   Beta│▸ Sunday  2026-12-06                                          │ idea  │
+│       │December 2026                                                 │       │
+│       │Su Mo Tu We Th Fr Sa                                          │       │
+│       │       1  2  3  4  5                                          │       │
+│       │ 6  7  8  9 10 11 12                                          │       │
+│       │13 14 15 16 17 18 19                                          │       │
+│       │20 21 22 23 24 25 26                                          │       │
+│       │27 28 29 30 31                                                │       │
+│       │type  YYYY-MM-DD  today  +3d  monday                          │       │
+│       │today 2026-12-06                                              │       │
+│       │h/l day  j/k week  H/L month  t today  tab type  enter        │       │
+│       ╰──────────────────────────────────────────────────────────────╯       │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────╯
+h/l day  j/k week  H/L month  t today  tab type  enter  esc                     

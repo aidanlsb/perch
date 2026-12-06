@@ -153,7 +153,8 @@ type Model struct {
 	emptyPane     *viewState
 	cfgWarnings   []string
 	dateCur       string // YYYY-MM-DD in the daily picker
-	datePurpose   string // daily | value
+	datePurpose   string // daily | value | input
+	datePick      datePicker
 	helpOff       int
 
 	searchQ    string

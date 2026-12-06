@@ -36,6 +36,7 @@ func TestRenderTemplate(t *testing.T) {
 			"state": "open",
 			"count": 2,
 		},
+		Inputs: map[string]string{"date": "2026-12-10"},
 	}
 	got, err := RenderTemplate("{{id}} {{path}}:{{line}} {{type}}={{value}} {{fields.state}} {{fields.count}} {{fields.missing}}", row)
 	if err != nil {
@@ -47,5 +48,28 @@ func TestRenderTemplate(t *testing.T) {
 	}
 	if _, err := RenderTemplate("{{nope}}", row); err == nil {
 		t.Fatal("expected unknown var")
+	}
+	got, err = RenderTemplate("@due({{input.date}})", row)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != "@due(2026-12-10)" {
+		t.Fatalf("got %q", got)
+	}
+	if _, err := RenderTemplate("{{input.missing}}", row); err == nil {
+		t.Fatal("expected unknown input")
+	}
+}
+
+func TestValidateTemplateInputs(t *testing.T) {
+	allowed := map[string]bool{"date": true}
+	if err := ValidateTemplateInputs("{{input.date}} {{id}}", allowed); err != nil {
+		t.Fatal(err)
+	}
+	if err := ValidateTemplateInputs("{{input.other}}", allowed); err == nil {
+		t.Fatal("expected unknown input")
+	}
+	if err := ValidateTemplate("{{input.date}}"); err == nil {
+		t.Fatal("input names require a declared inputs list")
 	}
 }

@@ -112,8 +112,10 @@ var Keymap = []Binding{
 
 	{"daily", "h/l", "previous / next day"},
 	{"daily", "j/k", "previous / next week"},
+	{"daily", "H/L or [ / ]", "previous / next month"},
 	{"daily", "t", "today"},
-	{"daily", "enter", "open or create that day's daily note"},
+	{"daily", "tab", "type a date (ISO, today, +3d, monday)"},
+	{"daily", "enter", "confirm date"},
 	{"daily", "ctrl-d", "unset optional date field"},
 	{"daily", "q / esc", "close"},
 
@@ -163,10 +165,11 @@ func footerParts(m Model) []string {
 		}
 		return []string{"j/k", "enter", "e edit", "esc"}
 	case overlayDate:
-		if m.datePurpose == "value" {
-			return []string{"h/l day", "j/k week", "t today", "enter set", "ctrl-d unset", "esc"}
+		parts := []string{"h/l day", "j/k week", "H/L month", "t today", "tab type", "enter"}
+		if (m.datePurpose == "value" || m.datePurpose == "input") && m.mut.optional {
+			parts = append(parts, "ctrl-d unset")
 		}
-		return []string{"h/l day", "j/k week", "t today", "enter open", "esc"}
+		return append(parts, "esc")
 	case overlayRQL:
 		return []string{"enter run", "esc"}
 	case overlayArgs:

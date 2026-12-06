@@ -24,6 +24,7 @@ type Action struct {
 	Label   string         `toml:"label" json:"label"`
 	Invoke  string         `toml:"invoke,omitempty" json:"invoke,omitempty"`
 	Args    map[string]any `toml:"args,omitempty" json:"args,omitempty"`
+	Inputs  []ActionInput  `toml:"inputs,omitempty" json:"inputs,omitempty"`
 	Confirm bool           `toml:"confirm,omitempty" json:"confirm,omitempty"`
 	After   string         `toml:"after,omitempty" json:"after,omitempty"`
 	Open    *ActionOpen    `toml:"open,omitempty" json:"open,omitempty"`
@@ -43,6 +44,7 @@ type Row struct {
 	Type   string
 	Value  string
 	Fields map[string]any
+	Inputs map[string]string
 }
 
 func (a Action) IsInvoke() bool {
@@ -229,8 +231,15 @@ func normalizeAction(a Action, i int) (Action, []Issue) {
 		}
 		a.Args = clean
 	}
+	ins, inIssues := normalizeInputs(a.Inputs)
+	for _, is := range inIssues {
+		is.Message = prefix + ": " + is.Message
+		issues = append(issues, is)
+	}
+	a.Inputs = ins
+	allowed := a.inputNameSet()
 	for _, s := range a.templateStrings() {
-		if err := ValidateTemplate(s); err != nil {
+		if err := ValidateTemplateInputs(s, allowed); err != nil {
 			issues = append(issues, Issue{Message: prefix + ": " + err.Error()})
 		}
 	}
@@ -355,6 +364,7 @@ var KnownInvokeCommands = map[string]struct{}{
 	"search": {}, "section_create": {}, "section_delete": {},
 	"section_move": {}, "section_rename": {},
 	"set": {}, "trash_empty": {}, "unset": {}, "update": {}, "write": {},
+	"trait_add": {},
 	"check_fix": {}, "reindex": {}, "skill_install": {}, "skill_remove": {},
 }
 
@@ -510,7 +520,7 @@ func injectIdentity(command string, args map[string]any, id string) {
 	switch command {
 	case "update":
 		setIfMissing(args, "trait_id", id)
-	case "set", "unset", "delete", "reclassify", "read", "backlinks":
+	case "set", "unset", "delete", "reclassify", "read", "backlinks", "trait_add":
 		setIfMissing(args, "reference", id)
 	case "move":
 		setIfMissing(args, "source", id)
@@ -560,6 +570,9 @@ func encodeActions(name string, actions []Action) string {
 			if len(a.Args) > 0 {
 				b.WriteString("args = " + encodeArgMap(a.Args) + "\n")
 			}
+			if encoded := encodeInputList(a.Inputs); encoded != "" {
+				b.WriteString("inputs = " + encoded + "\n")
+			}
 			if a.Confirm {
 				b.WriteString("confirm = true\n")
 			}
@@ -575,8 +588,65 @@ func encodeActions(name string, actions []Action) string {
 				fmt.Fprintf(&b, "open = { view = %s }\n", tomlString(a.Open.View))
 			}
 		}
+		if encoded := encodeInputList(a.Inputs); encoded != "" {
+			b.WriteString("inputs = " + encoded + "\n")
+		}
 	}
 	return b.String()
+}
+
+func encodeInputList(ins []ActionInput) string {
+	if len(ins) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString("[")
+	for i, in := range ins {
+		if i > 0 {
+			b.WriteString(", ")
+		}
+		b.WriteString(encodeInputInline(in))
+	}
+	b.WriteString("]")
+	return b.String()
+}
+
+func encodeInputInline(in ActionInput) string {
+	var parts []string
+	parts = append(parts, "name = "+tomlString(in.Name))
+	if in.Kind != "" {
+		parts = append(parts, "kind = "+tomlString(in.Kind))
+	}
+	if in.Schema != "" {
+		parts = append(parts, "schema = "+tomlString(in.Schema))
+	}
+	if in.Prompt != "" {
+		parts = append(parts, "prompt = "+tomlString(in.Prompt))
+	}
+	if in.Default != "" {
+		parts = append(parts, "default = "+tomlString(in.Default))
+	}
+	if in.Required != nil {
+		if *in.Required {
+			parts = append(parts, "required = true")
+		} else {
+			parts = append(parts, "required = false")
+		}
+	}
+	if len(in.Options) > 0 {
+		var opts []string
+		for _, o := range in.Options {
+			opts = append(opts, tomlString(o))
+		}
+		parts = append(parts, "options = ["+strings.Join(opts, ", ")+"]")
+	}
+	if in.Format != "" {
+		parts = append(parts, "format = "+tomlString(in.Format))
+	}
+	if in.Query != "" {
+		parts = append(parts, "query = "+tomlString(in.Query))
+	}
+	return "{ " + strings.Join(parts, ", ") + " }"
 }
 
 func encodeArgMap(m map[string]any) string {

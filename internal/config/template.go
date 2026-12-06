@@ -12,10 +12,26 @@ var templateVar = regexp.MustCompile(`\{\{\s*([^{}]+?)\s*\}\}`)
 // ValidateTemplate reports unknown template variables. Values only: no
 // conditionals or loops. Allowed: id, path, line, type, value, fields.<name>.
 func ValidateTemplate(s string) error {
+	return ValidateTemplateInputs(s, nil)
+}
+
+// ValidateTemplateInputs is ValidateTemplate plus {{input.<name>}} for names
+// in allowed. Unknown input names are an error.
+func ValidateTemplateInputs(s string, allowed map[string]bool) error {
 	for _, name := range templateNames(s) {
-		if !validTemplateName(name) {
-			return fmt.Errorf("unknown template variable {{%s}}", name)
+		if validTemplateName(name) {
+			continue
 		}
+		if in, ok := inputTemplateName(name); ok {
+			if allowed == nil {
+				return fmt.Errorf("unknown template variable {{%s}}", name)
+			}
+			if !allowed[in] {
+				return fmt.Errorf("unknown template variable {{%s}}", name)
+			}
+			continue
+		}
+		return fmt.Errorf("unknown template variable {{%s}}", name)
 	}
 	return nil
 }
@@ -47,6 +63,17 @@ func validTemplateName(name string) bool {
 	return false
 }
 
+func inputTemplateName(name string) (string, bool) {
+	if !strings.HasPrefix(name, "input.") {
+		return "", false
+	}
+	field := strings.TrimPrefix(name, "input.")
+	if !validFieldName(field) {
+		return "", false
+	}
+	return field, true
+}
+
 func validFieldName(s string) bool {
 	if s == "" {
 		return false
@@ -67,7 +94,7 @@ func validFieldName(s string) bool {
 }
 
 // RenderTemplate substitutes {{id}}, {{path}}, {{line}}, {{type}}, {{value}},
-// and {{fields.<name>}} from row. Unknown variables are an error.
+// {{fields.<name>}}, and {{input.<name>}} from row. Unknown variables are an error.
 func RenderTemplate(s string, row Row) (string, error) {
 	var first error
 	out := templateVar.ReplaceAllStringFunc(s, func(match string) string {
@@ -110,6 +137,15 @@ func (r Row) lookup(name string) (string, error) {
 			return "", nil
 		}
 		return argString(r.Fields[field]), nil
+	}
+	if in, ok := inputTemplateName(name); ok {
+		if r.Inputs == nil {
+			return "", fmt.Errorf("unknown template variable {{%s}}", name)
+		}
+		if _, exists := r.Inputs[in]; !exists {
+			return "", fmt.Errorf("unknown template variable {{%s}}", name)
+		}
+		return r.Inputs[in], nil
 	}
 	return "", fmt.Errorf("unknown template variable {{%s}}", name)
 }

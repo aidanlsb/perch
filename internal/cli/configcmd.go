@@ -16,8 +16,10 @@ const configUsage = `perch config path|check
 
 check does not talk to a vault. It reuses the same structural validator
 as load (kinds, group_by, layout trees, unknown view references, view
-actions). Invoke command names are checked against the known rvn api
-surface. Collisions with essential nav keys (j/k/q/esc/Space/enter/tab/v/?)
+actions, input schema/kind syntax, {{input.<name>}} names). Invoke command
+names are checked against the known rvn api surface. Bound schema
+elements are existence-checked later against GET /v1/schema (TUI load
+and refresh). Collisions with essential nav keys (j/k/q/esc/Space/enter/tab/v/?)
 are errors; other built-in keys (s/x/c/H/L/…) warn and are overridden
 for that view.
 `
