@@ -389,6 +389,11 @@ func (c *Client) do(req *http.Request) (*Envelope, error) {
 	return &env, nil
 }
 
+// InvokeError is the command failure from an ok:false envelope.
+func InvokeError(env *Envelope) error {
+	return envelopeErr(env)
+}
+
 func envelopeErr(env *Envelope) error {
 	if env == nil {
 		return fmt.Errorf("empty raven envelope")

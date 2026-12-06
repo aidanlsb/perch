@@ -75,6 +75,9 @@ func (m Model) onSchema(msg schemaMsg) (Model, tea.Cmd) {
 	if msg.schema != nil {
 		m.schema = *msg.schema
 	}
+	if msg.commands != nil {
+		m.commands = msg.commands
+	}
 	m.applyRevision(msg.revision)
 	m.ready = true
 	m.loading = false
@@ -83,6 +86,15 @@ func (m Model) onSchema(msg schemaMsg) (Model, tea.Cmd) {
 	m.status = fmt.Sprintf("%d types", len(m.schema.Types))
 	if m.cfg != nil {
 		m.cfgWarnings = m.cfg.Validate(m.schema)
+		if m.commands != nil {
+			known := map[string]struct{}{}
+			for _, c := range m.commands.Commands {
+				if c.ID != "" {
+					known[c.ID] = struct{}{}
+				}
+			}
+			m.cfgWarnings = append(m.cfgWarnings, m.cfg.ValidateCommands(known)...)
+		}
 		if len(m.cfgWarnings) > 0 {
 			m.status = "config: " + m.cfgWarnings[0]
 		}
@@ -709,6 +721,9 @@ func (m Model) keysBrowse(msg tea.KeyMsg) (Model, tea.Cmd) {
 	}
 	if m2, cmd, ok := m.keysSelect(key); ok {
 		return m2, cmd
+	}
+	if act, ok := m.actionByKey(key); ok {
+		return m.runViewAction(act)
 	}
 	switch key {
 	case "esc":

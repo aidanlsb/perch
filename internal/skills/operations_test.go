@@ -21,7 +21,7 @@ func TestLoadCatalogHasPerch(t *testing.T) {
 		t.Fatalf("%+v", skill.Spec)
 	}
 	body := string(skill.Files["SKILL.md"])
-	for _, want := range []string{"--json", "config check", "{{selected}}", "vault schema", "views add", "layouts add"} {
+	for _, want := range []string{"--json", "config check", "{{selected}}", "vault schema", "views add", "layouts add", "[[views.<name>.actions]]", "invoke"} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("SKILL.md missing %q", want)
 		}

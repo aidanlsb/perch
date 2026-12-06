@@ -122,12 +122,14 @@ type Commands struct {
 	Commands   []CommandInfo `json:"commands"`
 }
 
-// CommandInfo is one allowlisted command description.
+// CommandInfo is one allowlisted command description from GET /v1/commands.
 type CommandInfo struct {
 	ID          string `json:"id"`
 	Summary     string `json:"summary"`
 	Description string `json:"description"`
 	ReadOnly    bool   `json:"read_only"`
+	Destructive bool   `json:"destructive"`
+	PreviewMode string `json:"preview_mode,omitempty"`
 }
 
 // Schema is GET /v1/schema / `schema` command data.

@@ -275,6 +275,7 @@ func EncodeView(name string, v View) (string, error) {
 		b.WriteString(line)
 		b.WriteByte('\n')
 	}
+	b.WriteString(encodeActions(name, nv.Actions))
 	return b.String(), nil
 }
 
@@ -492,11 +493,16 @@ func stripTables(src, kind, name string) string {
 }
 
 func isKindTableHeader(trim, kind, name string) bool {
-	prefix := "[" + kind + "."
-	if !strings.HasPrefix(trim, prefix) || !strings.HasSuffix(trim, "]") {
+	s := strings.TrimSpace(trim)
+	s = strings.TrimPrefix(s, "[")
+	s = strings.TrimSuffix(s, "]")
+	s = strings.TrimPrefix(s, "[")
+	s = strings.TrimSuffix(s, "]")
+	prefix := kind + "."
+	if !strings.HasPrefix(s, prefix) {
 		return false
 	}
-	inner := strings.TrimSuffix(strings.TrimPrefix(trim, prefix), "]")
+	inner := strings.TrimPrefix(s, prefix)
 	if inner == name || strings.HasPrefix(inner, name+".") {
 		return true
 	}

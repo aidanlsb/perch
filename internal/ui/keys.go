@@ -1,6 +1,10 @@
 package ui
 
-import tea "github.com/charmbracelet/bubbletea"
+import (
+	"strings"
+
+	tea "github.com/charmbracelet/bubbletea"
+)
 
 // Binding is one documented key. Help, footer, and tests share this table.
 type Binding struct {
@@ -44,7 +48,7 @@ var Keymap = []Binding{
 	{"browse", "space v / space l", "views and layouts picker"},
 	{"browse", "ctrl-p / space f", "fuzzy notes picker"},
 	{"browse", "space s", "full-text content search"},
-	{"browse", "space a", "actions (create, edit, schema)"},
+	{"browse", "space a", "actions (this view, then create / edit / schema)"},
 	{"browse", "space ,", "open config at the current view"},
 	{"browse", "space h / gh", "home"},
 	{"browse", "space space", "navigation menu"},
@@ -196,24 +200,55 @@ func panelFooter(m Model) string {
 	default:
 		p := m.p()
 		if p.hasMarks() {
-			return selectionFooter(p)
+			return selectionFooterFor(m)
 		}
 		switch p.spec.Kind {
 		case kindBoard:
-			return "hjkl board  H/L card  s set  c new  v sel  enter  space …  / search  S save  ? help"
+			return appendActionFooter(m, "hjkl board  H/L card  s set  c new  v sel  enter  space …  / search  S save  ? help")
 		case kindDate:
-			return "jk dates  . gran  s set  c new  v sel  enter  space …  / search  S save  ? help"
+			return appendActionFooter(m, "jk dates  . gran  s set  c new  v sel  enter  space …  / search  S save  ? help")
 		default:
-			return "jk list  s set  c new  v sel  enter  space …  / search  S save  , config  ? help"
+			return appendActionFooter(m, "jk list  s set  c new  v sel  enter  space …  / search  S save  , config  ? help")
 		}
 	}
 }
 
-func selectionFooter(p *viewState) string {
+func selectionFooterFor(m Model) string {
+	p := m.p()
+	base := "v toggle  V range  esc clear  s set  x  space a  ? help"
 	if p != nil && p.spec.Kind == kindBoard {
-		return "v toggle  V range  esc clear  s set  x  H/L  space a  ? help"
+		base = "v toggle  V range  esc clear  s set  x  H/L  space a  ? help"
 	}
-	return "v toggle  V range  esc clear  s set  x  space a  ? help"
+	return appendActionFooter(m, base)
+}
+
+func appendActionFooter(m Model, base string) string {
+	extra := viewActionFooter(m)
+	if extra == "" {
+		return base
+	}
+	return extra + "  " + base
+}
+
+func viewActionFooter(m Model) string {
+	acts := m.paneActions()
+	if len(acts) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	for i, a := range acts {
+		if i >= 4 {
+			b.WriteString("  …")
+			break
+		}
+		if i > 0 {
+			b.WriteString("  ")
+		}
+		b.WriteString(a.Key)
+		b.WriteByte(' ')
+		b.WriteString(a.Label)
+	}
+	return b.String()
 }
 
 // keyIdent is the string we switch on for bindings.

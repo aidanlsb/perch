@@ -6,7 +6,8 @@
 #
 # A view is exactly one of type (a schema type name) or query (a Raven saved
 # query name), plus one list/board/date presentation. Inline RQL is not
-# allowed here; use `:` in the TUI for ad-hoc queries.
+# allowed on a view except as open.query on [[views.*.actions]]; use `:` in
+# the TUI for ad-hoc queries.
 # {{selected}} is filled from the panel named in bind.
 #
 # A layout is a nested split of panels. A leaf is a named view, or a type
@@ -27,6 +28,26 @@ type = "item"
 kind = "board"
 group_by = "state"
 fields = ["state", "when"]
+
+# Per-view hotkeys. Exactly one of invoke (an rvn api command) or open.
+# {{id}} / {{path}} / {{line}} / {{type}} / {{value}} / {{fields.<name>}}
+# are the only template variables. Layout panels inherit these from the view.
+[[views.projects.actions]]
+key = "o"
+label = "open"
+invoke = "set"
+args = { state = "open" }
+
+[[views.projects.actions]]
+key = "D"
+label = "done"
+invoke = "set"
+args = { state = "done" }
+
+[[views.projects.actions]]
+key = "t"
+label = "open todos"
+open = { query = "trait:todo refs:{{id}}" }
 
 [views.by-when]
 type = "item"
@@ -50,6 +71,18 @@ granularity = "week"
 query = "inbox"
 kind = "list"
 sort = "label"
+
+# A todo dashboard. `perch todos`, press d, quit (after = "exit").
+[views.todos]
+query = "open-todos"
+kind = "list"
+
+[[views.todos.actions]]
+key = "d"
+label = "done"
+invoke = "update"
+args = { value = "false" }
+after = "exit"
 
 [views.tasks]
 type = "task"

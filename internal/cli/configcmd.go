@@ -15,7 +15,11 @@ const configUsage = `perch config path|check
   check   Validate the file. Errors include line numbers.
 
 check does not talk to a vault. It reuses the same structural validator
-as load (kinds, group_by, layout trees, unknown view references).
+as load (kinds, group_by, layout trees, unknown view references, view
+actions). Invoke command names are checked against the known rvn api
+surface. Collisions with essential nav keys (j/k/q/esc/Space/enter/tab/v/?)
+are errors; other built-in keys (s/x/c/H/L/…) warn and are overridden
+for that view.
 `
 
 func runConfig(args []string, stdout, stderr io.Writer) error {
@@ -60,7 +64,8 @@ func configCheck(path string, stdout, stderr io.Writer, jsonOut bool) error {
 	exists := statErr == nil
 	issues := config.Check(path)
 	errs := make([]map[string]any, 0, len(issues))
-	var lines []string
+	warns := make([]map[string]any, 0)
+	var errLines, warnLines []string
 	for _, is := range issues {
 		item := map[string]any{"message": is.Message}
 		if is.Line > 0 {
@@ -69,25 +74,41 @@ func configCheck(path string, stdout, stderr io.Writer, jsonOut bool) error {
 		if is.Path != "" {
 			item["path"] = is.Path
 		}
-		errs = append(errs, item)
 		loc := path
 		if is.Line > 0 {
 			loc = fmt.Sprintf("%s:%d", path, is.Line)
 		}
-		lines = append(lines, loc+": "+strings.TrimSpace(is.Message))
+		line := loc + ": " + strings.TrimSpace(is.Message)
+		if is.Level == config.IssueWarning {
+			item["level"] = config.IssueWarning
+			warns = append(warns, item)
+			warnLines = append(warnLines, loc+": warning: "+strings.TrimSpace(is.Message))
+			continue
+		}
+		errs = append(errs, item)
+		errLines = append(errLines, line)
 	}
 	data := map[string]any{
-		"path":   path,
-		"exists": exists,
-		"valid":  len(issues) == 0,
-		"errors": errs,
+		"path":     path,
+		"exists":   exists,
+		"valid":    len(errs) == 0,
+		"errors":   errs,
+		"warnings": warns,
 	}
-	if len(issues) == 0 {
-		return writeOK(stdout, jsonOut, data, "ok")
+	if len(errs) == 0 {
+		human := "ok"
+		if len(warns) > 0 {
+			human = fmt.Sprintf("ok (%d warning(s))", len(warns))
+			if !jsonOut {
+				fmt.Fprintln(stderr, strings.Join(warnLines, "\n"))
+			}
+		}
+		return writeOK(stdout, jsonOut, data, human)
 	}
-	msg := fmt.Sprintf("%d error(s)", len(issues))
+	msg := fmt.Sprintf("%d error(s)", len(errs))
 	if !jsonOut {
-		fmt.Fprintln(stderr, strings.Join(lines, "\n"))
+		all := append(append([]string{}, errLines...), warnLines...)
+		fmt.Fprintln(stderr, strings.Join(all, "\n"))
 		return ErrReported
 	}
 	return writeErr(stdout, stderr, true, failDetails(CodeValidationFailed, msg, data))

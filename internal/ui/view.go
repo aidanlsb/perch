@@ -741,6 +741,22 @@ func backlinkAnchorLine(g api.BacklinkGroup, content, targetID string) int {
 
 func (m Model) viewHelp() string {
 	var b strings.Builder
+	if acts := m.paneActions(); len(acts) > 0 {
+		b.WriteString("\n" + styleSectionTitle.Render("this view") + "\n")
+		for _, a := range acts {
+			keys := padTrunc(a.Key, 26)
+			desc := a.Label
+			switch {
+			case a.IsInvoke():
+				desc += "  " + a.Invoke
+			case a.OpenQuery() != "":
+				desc += "  open query"
+			case a.OpenView() != "":
+				desc += "  open view"
+			}
+			b.WriteString(styleKey.Render(keys) + "  " + styleDim.Render(desc) + "\n")
+		}
+	}
 	section := ""
 	for _, bind := range Keymap {
 		if bind.Section != section {

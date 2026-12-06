@@ -222,9 +222,21 @@ func (m Model) reloadFromSchema(msg schemaMsg) (Model, tea.Cmd) {
 	if msg.schema != nil {
 		m.schema = *msg.schema
 	}
+	if msg.commands != nil {
+		m.commands = msg.commands
+	}
 	m.applyRevision(msg.revision)
 	if m.cfg != nil {
 		m.cfgWarnings = m.cfg.Validate(m.schema)
+		if m.commands != nil {
+			known := map[string]struct{}{}
+			for _, c := range m.commands.Commands {
+				if c.ID != "" {
+					known[c.ID] = struct{}{}
+				}
+			}
+			m.cfgWarnings = append(m.cfgWarnings, m.cfg.ValidateCommands(known)...)
+		}
 	}
 	m.rebindPanesFromSchema()
 	if name := m.pendingOpenType; name != "" {

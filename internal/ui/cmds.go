@@ -16,6 +16,7 @@ type schemaMsg struct {
 	queries  []api.SavedQuery
 	session  *api.Session
 	revision *api.Revision
+	commands *api.Commands
 	reload   bool
 	err      error
 }
@@ -121,7 +122,8 @@ func fetchStartup(c *api.Client, reload bool) tea.Cmd {
 				sch.Queries[q.Name] = q
 			}
 		}
-		return schemaMsg{schema: sch, queries: qs, session: sess, revision: rev, reload: reload}
+		cmds, _ := c.Commands(ctx)
+		return schemaMsg{schema: sch, queries: qs, session: sess, revision: rev, commands: cmds, reload: reload}
 	}
 }
 

@@ -69,10 +69,12 @@ type File struct {
 
 // View is [views.<name>]: exactly one of type or query, plus a list/board/date presentation.
 // Renderer keys (kind, group_by, fields, sort, filter, granularity) sit on the view.
+// Optional [[views.<name>.actions]] declare per-view hotkeys.
 type View struct {
-	Type   string            `toml:"type" json:"type,omitempty"`
-	Query  string            `toml:"query" json:"query,omitempty"`
-	Inputs map[string]string `toml:"inputs" json:"inputs,omitempty"`
+	Type    string            `toml:"type" json:"type,omitempty"`
+	Query   string            `toml:"query" json:"query,omitempty"`
+	Inputs  map[string]string `toml:"inputs" json:"inputs,omitempty"`
+	Actions []Action          `toml:"actions" json:"actions,omitempty"`
 	Present
 	NestedLayout any `toml:"layout,omitempty" json:"-"`
 }
@@ -201,6 +203,15 @@ func Parse(path, src string) (*File, error) {
 		}
 		f.Views[name] = nv
 	}
+	for name, v := range f.Views {
+		for i, a := range v.Actions {
+			if target := a.OpenView(); target != "" {
+				if _, ok := f.Views[target]; !ok {
+					return nil, &Error{Path: path, Line: f.viewLine(name), Msg: fmt.Sprintf("views.%s: actions[%d]: unknown view %q", name, i, target)}
+				}
+			}
+		}
+	}
 	for name, l := range f.Layouts {
 		nl, err := l.normalize()
 		if err != nil {
@@ -239,6 +250,9 @@ func (v View) normalize() (View, error) {
 			clean[k] = val
 		}
 		v.Inputs = clean
+	}
+	if err := v.normalizeActions(); err != nil {
+		return v, err
 	}
 	return v, nil
 }
@@ -759,6 +773,22 @@ func (f *File) Validate(schema api.Schema) []string {
 	return warns
 }
 
+// ValidateCommands reports invoke names that are not in the live rvn api
+// command list (GET /v1/commands). perch config check uses KnownInvokeCommands
+// instead; this is the TUI path.
+func (f *File) ValidateCommands(known map[string]struct{}) []string {
+	if f == nil || len(known) == 0 {
+		return nil
+	}
+	var warns []string
+	for _, name := range f.ViewNames() {
+		for _, is := range actionCommandIssues(name, f.Views[name], known) {
+			warns = append(warns, f.formatViewIssue(name, is.Message))
+		}
+	}
+	return warns
+}
+
 func (f *File) formatViewIssue(name, msg string) string {
 	e := &Error{Msg: msg}
 	if f != nil {
@@ -963,10 +993,12 @@ func isSlice(v any) bool {
 }
 
 // Issue is one config problem with an optional 1-based line.
+// Level is "warning" for non-fatal problems (key overrides); empty is an error.
 type Issue struct {
 	Line    int    `json:"line,omitempty"`
 	Path    string `json:"path,omitempty"`
 	Message string `json:"message"`
+	Level   string `json:"level,omitempty"`
 }
 
 // Check reads path and returns every structural problem. A missing file is valid.
@@ -1037,9 +1069,23 @@ func CheckSource(path, src string) []Issue {
 			issues = append(issues, Issue{Line: line, Path: path, Message: nestedLayoutRemoved})
 			continue
 		}
-		nv, nerr := decoded.Views[name].normalize()
+		raw := decoded.Views[name]
+		for _, is := range actionIssuesForView(name, raw, decoded.Views) {
+			is.Line = line
+			is.Path = path
+			issues = append(issues, is)
+		}
+		for _, is := range actionCommandIssues(name, raw, KnownInvokeCommands) {
+			is.Line = line
+			is.Path = path
+			issues = append(issues, is)
+		}
+		nv, nerr := raw.normalize()
 		if nerr != nil {
 			if hasSource && isTypeQueryChoiceError(nerr) {
+				continue
+			}
+			if strings.Contains(nerr.Error(), "actions[") {
 				continue
 			}
 			issues = append(issues, Issue{Line: line, Path: path, Message: fmt.Sprintf("views.%s: %s", name, nerr.Error())})

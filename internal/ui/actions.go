@@ -22,19 +22,38 @@ func (m Model) openActionsPicker() (Model, tea.Cmd) {
 	m.pickerKind = pickerActions
 	m.pickerQ = ""
 	m.pickerCur = 0
-	m.pickerAll = []pickItem{
-		{Kind: pickerActions, Label: "New object…", ID: "new", Sub: "c in browse"},
-		{Kind: pickerActions, Label: "Quick capture (add)…", ID: "capture"},
-		{Kind: pickerActions, Label: "Set / edit field or trait…", ID: "set", Sub: "s"},
-		{Kind: pickerActions, Label: "Move / rename object…", ID: "move"},
-		{Kind: pickerActions, Label: "Reclassify object…", ID: "reclassify"},
-		{Kind: pickerActions, Label: "Delete object to trash…", ID: "delete"},
-		{Kind: pickerActions, Label: "Schema: new type…", ID: "schema_add_type"},
-		{Kind: pickerActions, Label: "Schema: add field…", ID: "schema_add_field"},
-		{Kind: pickerActions, Label: "Schema: add trait…", ID: "schema_add_trait"},
-		{Kind: pickerActions, Label: "Schema: rename type…", ID: "schema_rename_type"},
-		{Kind: pickerActions, Label: "Schema: rename field…", ID: "schema_rename_field"},
+	var items []pickItem
+	for _, a := range m.paneActions() {
+		sub := a.Key
+		switch {
+		case a.IsInvoke():
+			sub += "  " + a.Invoke
+		case a.OpenQuery() != "":
+			sub += "  open query"
+		case a.OpenView() != "":
+			sub += "  open view"
+		}
+		items = append(items, pickItem{
+			Kind:  pickerActions,
+			Label: a.Label,
+			ID:    customActionPrefix + a.Key,
+			Sub:   sub,
+		})
 	}
+	items = append(items,
+		pickItem{Kind: pickerActions, Label: "New object…", ID: "new", Sub: "c in browse"},
+		pickItem{Kind: pickerActions, Label: "Quick capture (add)…", ID: "capture"},
+		pickItem{Kind: pickerActions, Label: "Set / edit field or trait…", ID: "set", Sub: "s"},
+		pickItem{Kind: pickerActions, Label: "Move / rename object…", ID: "move"},
+		pickItem{Kind: pickerActions, Label: "Reclassify object…", ID: "reclassify"},
+		pickItem{Kind: pickerActions, Label: "Delete object to trash…", ID: "delete"},
+		pickItem{Kind: pickerActions, Label: "Schema: new type…", ID: "schema_add_type"},
+		pickItem{Kind: pickerActions, Label: "Schema: add field…", ID: "schema_add_field"},
+		pickItem{Kind: pickerActions, Label: "Schema: add trait…", ID: "schema_add_trait"},
+		pickItem{Kind: pickerActions, Label: "Schema: rename type…", ID: "schema_rename_type"},
+		pickItem{Kind: pickerActions, Label: "Schema: rename field…", ID: "schema_rename_field"},
+	)
+	m.pickerAll = items
 	m.refilterPicker()
 	m.status = "actions"
 	return m, nil
@@ -66,6 +85,12 @@ func (m Model) runAction(id string) (Model, tea.Cmd) {
 	case "schema_rename_field":
 		m, cmd = m.startSchemaRenameField()
 	default:
+		if strings.HasPrefix(id, customActionPrefix) {
+			key := strings.TrimPrefix(id, customActionPrefix)
+			if act, ok := m.actionByKey(key); ok {
+				return m.runViewAction(act)
+			}
+		}
 		m.overlay = overlayNone
 		return m, nil
 	}
