@@ -7,7 +7,7 @@ does not write vault files itself.
 
 ## Install
 
-Requires Go 1.27.3+ and a `rvn` binary on `PATH`.
+Requires Go 1.27.4+ and a `rvn` binary on `PATH`.
 
 ```bash
 go install github.com/aidanlsb/perch/cmd/perch@latest
