@@ -9,6 +9,7 @@ import (
 
 	"github.com/aidanlsb/perch/internal/api"
 	"github.com/aidanlsb/perch/internal/config"
+	"github.com/aidanlsb/perch/internal/md"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 )
@@ -41,6 +42,7 @@ func TestSnapshotsKeySurfaces(t *testing.T) {
 
 	for _, dark := range []bool{true, false} {
 		lipgloss.SetHasDarkBackground(dark)
+		md.PinBackground(dark)
 		theme := "dark"
 		if !dark {
 			theme = "light"
@@ -83,6 +85,7 @@ func TestSnapshotsKeySurfaces(t *testing.T) {
 		}
 	}
 	lipgloss.SetHasDarkBackground(true)
+	md.PinBackground(true)
 }
 
 func TestSnapshotASCIIFallback(t *testing.T) {

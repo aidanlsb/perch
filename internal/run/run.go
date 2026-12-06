@@ -5,12 +5,15 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"strings"
+	"time"
 
 	"github.com/aidanlsb/perch/internal/api"
 	"github.com/aidanlsb/perch/internal/cli"
 	"github.com/aidanlsb/perch/internal/config"
 	"github.com/aidanlsb/perch/internal/editor"
+	"github.com/aidanlsb/perch/internal/md"
 	"github.com/aidanlsb/perch/internal/proc"
 	"github.com/aidanlsb/perch/internal/ui"
 	tea "github.com/charmbracelet/bubbletea"
@@ -157,7 +160,7 @@ func startTUI(flags cli.TUIFlags, cfgFile, open string, extra []string, jsonOut 
 		return cli.Report(stdout, stderr, jsonOut, err)
 	}
 
-	ctx := context.Background()
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	handle, err := proc.Connect(ctx, proc.Options{
 		URL:       flags.URL,
 		Token:     flags.Token,
@@ -165,13 +168,16 @@ func startTUI(flags cli.TUIFlags, cfgFile, open string, extra []string, jsonOut 
 		Rvn:       flags.Rvn,
 		NoStart:   flags.NoStart,
 	})
+	cancel()
 	if err != nil {
 		return err
 	}
 	defer func() { _ = handle.Close() }()
 
 	client := api.NewClient(handle.URL, handle.Token)
+	ctx, cancel = context.WithTimeout(context.Background(), 15*time.Second)
 	if _, revErr := client.Revision(ctx); revErr != nil {
+		cancel()
 		if errors.Is(revErr, api.ErrNoRevision) {
 			return fmt.Errorf("%s", api.RevisionRequired)
 		}
@@ -180,21 +186,26 @@ func startTUI(flags cli.TUIFlags, cfgFile, open string, extra []string, jsonOut 
 	var openInputs map[string]string
 	if open != "" {
 		tgt, err := resolveLaunchTarget(ctx, client, cfg, open, extra)
+		cancel()
 		if err != nil {
 			return cli.Report(stdout, stderr, jsonOut, err)
 		}
 		openInputs = tgt.Inputs
+	} else {
+		cancel()
 	}
 	vaultPath := firstNonEmpty(handle.VaultPath, flags.Vault)
 	ed := ""
 	edMode := editor.ModeAuto
-	if sess, sessErr := client.Session(ctx); sessErr == nil && sess != nil {
+	sessCtx, sessCancel := context.WithTimeout(context.Background(), 15*time.Second)
+	if sess, sessErr := client.Session(sessCtx); sessErr == nil && sess != nil {
 		if strings.TrimSpace(sess.VaultPath) != "" {
 			vaultPath = sess.VaultPath
 		}
 		ed = sess.Editor
 		edMode = sess.EditorMode
 	}
+	sessCancel()
 	ed = editor.Resolve(ed)
 	model := ui.NewModel(ui.Options{
 		Client:       client,
@@ -209,9 +220,28 @@ func startTUI(flags cli.TUIFlags, cfgFile, open string, extra []string, jsonOut 
 		ASCII:        flags.ASCII,
 	})
 
+	pinMarkdownBackground()
+	restore := saveTTY(os.Stdin, os.Stdout)
+	defer restore()
+	installSIGQUITDump(restore)
+
 	p := tea.NewProgram(model, tea.WithAltScreen(), tea.WithOutput(stdout))
 	_, err = p.Run()
+	restore()
 	return err
+}
+
+func pinMarkdownBackground() {
+	dark := true
+	if v := strings.TrimSpace(os.Getenv("COLORFGBG")); v != "" {
+		if i := strings.LastIndex(v, ";"); i >= 0 {
+			switch strings.TrimSpace(v[i+1:]) {
+			case "7", "15":
+				dark = false
+			}
+		}
+	}
+	md.PinBackground(dark)
 }
 
 func resolveLaunchTarget(ctx context.Context, client *api.Client, cfg *config.File, name string, extra []string) (cli.Target, error) {

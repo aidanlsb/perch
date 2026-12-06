@@ -212,19 +212,20 @@ type Model struct {
 	corpusDone    bool
 	corpusLoading bool
 
-	status     string
-	errMsg     string
-	liveErr    string
-	loading    bool
-	ascii      bool
-	spinFrame  int
-	toastText  string
-	toastKind  string
-	toastLeft  int
-	gen        int
-	ready      bool
-	open       string
-	openInputs map[string]string
+	status      string
+	errMsg      string
+	liveErr     string
+	loading     bool
+	ascii       bool
+	spinFrame   int
+	chromeArmed bool
+	toastText   string
+	toastKind   string
+	toastLeft   int
+	gen         int
+	ready       bool
+	open        string
+	openInputs  map[string]string
 
 	pollInterval  time.Duration
 	revGeneration string

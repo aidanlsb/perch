@@ -521,12 +521,29 @@ func copyAnyMap(in map[string]any) map[string]any {
 	return out
 }
 
+const (
+	perInvokeTimeout = 15 * time.Second
+	maxBatchBudget   = 60 * time.Second
+)
+
+func batchBudget(n int) time.Duration {
+	d := perInvokeTimeout
+	if n > 1 {
+		d *= time.Duration(n)
+		if d > maxBatchBudget {
+			d = maxBatchBudget
+		}
+	}
+	return d
+}
+
 func runMut(c *api.Client, kind mutKind, fn func(context.Context) (any, error)) tea.Cmd {
 	return func() tea.Msg {
+		defer finishSlow(string(kind), time.Now())
 		if c == nil {
 			return mutateMsg{kind: kind, err: errNoClient}
 		}
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		ctx, cancel := context.WithTimeout(context.Background(), perInvokeTimeout)
 		defer cancel()
 		data, err := fn(ctx)
 		return mutateMsg{kind: kind, data: data, err: err}
@@ -700,7 +717,8 @@ func fetchEnsureDaily(c *api.Client, gen int, date string) tea.Cmd {
 		if c == nil {
 			return dailyNoteMsg{gen: gen, date: date, err: errNoClient}
 		}
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer finishSlow("daily", time.Now())
+		ctx, cancel := context.WithTimeout(context.Background(), perInvokeTimeout)
 		defer cancel()
 		res, err := c.EnsureDaily(ctx, date)
 		return dailyNoteMsg{gen: gen, date: date, result: res, err: err}

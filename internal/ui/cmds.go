@@ -96,6 +96,7 @@ func fetchSchema(c *api.Client) tea.Cmd {
 
 func fetchStartup(c *api.Client, reload bool) tea.Cmd {
 	return func() tea.Msg {
+		defer finishSlow("schema", time.Now())
 		if c == nil {
 			return schemaMsg{reload: reload, err: errNoClient}
 		}
@@ -129,6 +130,7 @@ func fetchStartup(c *api.Client, reload bool) tea.Cmd {
 
 func fetchRevision(c *api.Client) tea.Cmd {
 	return func() tea.Msg {
+		defer finishSlow("revision", time.Now())
 		if c == nil {
 			return revisionMsg{err: errNoClient}
 		}
@@ -144,6 +146,7 @@ func fetchRevision(c *api.Client) tea.Cmd {
 
 func fetchQuery(c *api.Client, pane string, gen int, query, typeName string, limit int, ts api.TypeSchema, inputs map[string]string) tea.Cmd {
 	return func() tea.Msg {
+		defer finishSlow("query", time.Now())
 		if c == nil {
 			return queryMsg{gen: gen, pane: pane, err: errNoClient}
 		}
@@ -179,6 +182,7 @@ func fetchRead(c *api.Client, gen int, ref, purpose string) tea.Cmd {
 
 func fetchReadFull(c *api.Client, gen int, ref, purpose string, keep, live bool) tea.Cmd {
 	return func() tea.Msg {
+		defer finishSlow("read", time.Now())
 		if c == nil {
 			return readMsg{gen: gen, purpose: purpose, id: ref, keep: keep, live: live, err: errNoClient}
 		}
@@ -198,6 +202,7 @@ func fetchReadFull(c *api.Client, gen int, ref, purpose string, keep, live bool)
 
 func fetchDate(c *api.Client, gen int, date string) tea.Cmd {
 	return func() tea.Msg {
+		defer finishSlow("date", time.Now())
 		if c == nil {
 			return dateMsg{gen: gen, date: date, err: errNoClient}
 		}
@@ -213,6 +218,7 @@ func fetchDate(c *api.Client, gen int, date string) tea.Cmd {
 
 func fetchSearch(c *api.Client, gen int, q string) tea.Cmd {
 	return func() tea.Msg {
+		defer finishSlow("search", time.Now())
 		if c == nil {
 			return searchMsg{gen: gen, query: q, err: errNoClient}
 		}
@@ -230,6 +236,7 @@ const objectsPageSize = 200
 
 func fetchObjectsPage(c *api.Client, offset, limit int) tea.Cmd {
 	return func() tea.Msg {
+		defer finishSlow("objects", time.Now())
 		if c == nil {
 			return objectsMsg{fallback: true, err: errNoClient}
 		}
@@ -259,6 +266,7 @@ func fetchObjectsPage(c *api.Client, offset, limit int) tea.Cmd {
 
 func fetchPrefetch(c *api.Client, typeName string, rest []string, limit int, ts api.TypeSchema) tea.Cmd {
 	return func() tea.Msg {
+		defer finishSlow("prefetch", time.Now())
 		if c == nil || typeName == "" {
 			return prefetchMsg{rest: rest}
 		}

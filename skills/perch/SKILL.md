@@ -48,7 +48,7 @@ navigation keys use `Space` as a leader: `Space h` Home, `Space t` types, `Space
 daily, `Space q` saved queries, `Space v` views/layouts, `Space f` notes
 (`ctrl-p` stays), `Space s` full-text search, `Space a` actions,
 `Space Space` the navigation menu. `,` / `Space ,` opens config at the
-current view. Bare `t` `d` `q` `f` do nothing in normal mode (on Home,
+current view. Bare `t` `d` `f` do nothing in normal mode (on Home,
 `d`/`f`/`s`/`c`/`a` are shortcuts). Bare `v` toggles multi-select (`V`
 range-select, `ctrl-a` select all visible); `Space v` is still the views
 picker. Bare
@@ -59,7 +59,9 @@ mutations (and `Space a` move / reclassify / delete / set field, and
 invoke actions) apply to every selected row after one confirmation;
 create, capture, and `open` actions stay single-target (cursor row). `x` on several traits uses the first item's toggled
 value (bool: all true or all false; two-value enum: the other value;
-larger enums: one picker). `q` does not quit (`ctrl+c` quits). `esc` /
+larger enums: one picker). Bare `q` quits from browse, Home, and note
+(`Space q` is still saved queries). `ctrl+c` always quits, even while a
+request is pending. `esc` /
 `backspace` unwind local focus then pop Home/browse/note history; `esc`
 clears an active selection before search, preview, zoom, or history. Panel motions (`ctrl-h/j/k/l`, `ctrl-w` plus a
 direction, tab) move among main panels. In-panel scrolling is `ctrl-d` /

@@ -339,7 +339,18 @@ func TestQuit(t *testing.T) {
 	m := loadBrowse(t)
 	_, cmd := m.update(key("ctrl+c"))
 	if cmd == nil {
-		t.Fatal("quit")
+		t.Fatal("ctrl+c quit")
+	}
+	_, cmd = m.update(key("q"))
+	if cmd == nil {
+		t.Fatal("q quit")
+	}
+	m, _ = m.update(key(" "))
+	m.overlay = overlayDate
+	mm, cmd := m.Update(key("ctrl+c"))
+	_ = mm
+	if cmd == nil {
+		t.Fatal("ctrl+c must quit from a date overlay")
 	}
 }
 

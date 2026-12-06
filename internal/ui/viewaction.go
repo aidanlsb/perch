@@ -187,20 +187,18 @@ func (m Model) invokeCustom(byID map[string]api.Object) (Model, tea.Cmd) {
 		m.mut.restoreID = p.selectedRowID()
 	}
 	return m, func() tea.Msg {
+		defer finishSlow("invoke", time.Now())
 		if c == nil {
 			return mutateMsg{kind: kind, err: errNoClient}
 		}
-		d := 15 * time.Second
-		if n > 1 {
-			d *= time.Duration(n)
-			if d > 60*time.Second {
-				d = 60 * time.Second
-			}
-		}
-		ctx, cancel := context.WithTimeout(context.Background(), d)
+		ctx, cancel := context.WithTimeout(context.Background(), batchBudget(n))
 		defer cancel()
 		items := make([]batchItem, 0, n)
 		for _, id := range ids {
+			if err := ctx.Err(); err != nil {
+				items = append(items, batchItem{ID: id, Err: err})
+				continue
+			}
 			obj, ok := byID[id]
 			if !ok {
 				obj = api.Object{ID: id}
@@ -213,7 +211,9 @@ func (m Model) invokeCustom(byID map[string]api.Object) (Model, tea.Cmd) {
 			if dry && act.SupportsDryRun() {
 				args["dry-run"] = true
 			}
-			data, err := invokeCustomCommand(ctx, c, act.Invoke, args)
+			itemCtx, itemCancel := context.WithTimeout(ctx, perInvokeTimeout)
+			data, err := invokeCustomCommand(itemCtx, c, act.Invoke, args)
+			itemCancel()
 			items = append(items, batchItem{ID: id, Data: data, Err: err})
 		}
 		return mutateMsg{kind: kind, batch: items}

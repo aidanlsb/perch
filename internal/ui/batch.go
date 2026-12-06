@@ -33,21 +33,21 @@ func (m Model) invokeBatch(kind mutKind, ids []string, fn func(ctx context.Conte
 		m.mut.restoreID = p.selectedRowID()
 	}
 	return m, func() tea.Msg {
+		defer finishSlow("batch", time.Now())
 		if c == nil {
 			return mutateMsg{kind: kind, err: errNoClient}
 		}
-		d := 15 * time.Second
-		if n > 1 {
-			d *= time.Duration(n)
-			if d > 60*time.Second {
-				d = 60 * time.Second
-			}
-		}
-		ctx, cancel := context.WithTimeout(context.Background(), d)
+		ctx, cancel := context.WithTimeout(context.Background(), batchBudget(n))
 		defer cancel()
 		items := make([]batchItem, 0, n)
 		for _, id := range ids {
-			data, err := fn(ctx, id)
+			if err := ctx.Err(); err != nil {
+				items = append(items, batchItem{ID: id, Err: err})
+				continue
+			}
+			itemCtx, itemCancel := context.WithTimeout(ctx, perInvokeTimeout)
+			data, err := fn(itemCtx, id)
+			itemCancel()
 			items = append(items, batchItem{ID: id, Data: data, Err: err})
 		}
 		return mutateMsg{kind: kind, batch: items}
@@ -250,24 +250,27 @@ func (m Model) invokeBoardOps() (Model, tea.Cmd) {
 	c := m.client
 	kind := mutSet
 	return m, func() tea.Msg {
+		defer finishSlow("board-ops", time.Now())
 		if c == nil {
 			return mutateMsg{kind: kind, err: errNoClient}
 		}
-		d := 15 * time.Second * time.Duration(len(ops))
-		if d > 60*time.Second {
-			d = 60 * time.Second
-		}
-		ctx, cancel := context.WithTimeout(context.Background(), d)
+		ctx, cancel := context.WithTimeout(context.Background(), batchBudget(len(ops)))
 		defer cancel()
 		items := make([]batchItem, 0, len(ops))
 		for _, op := range ops {
+			if err := ctx.Err(); err != nil {
+				items = append(items, batchItem{ID: op.ID, Err: err})
+				continue
+			}
+			itemCtx, itemCancel := context.WithTimeout(ctx, perInvokeTimeout)
 			var data any
 			var err error
 			if op.Key == "" {
-				data, err = c.UnsetFields(ctx, op.ID, []string{op.Field})
+				data, err = c.UnsetFields(itemCtx, op.ID, []string{op.Field})
 			} else {
-				data, err = c.SetFields(ctx, op.ID, map[string]any{op.Field: op.Key})
+				data, err = c.SetFields(itemCtx, op.ID, map[string]any{op.Field: op.Key})
 			}
+			itemCancel()
 			items = append(items, batchItem{ID: op.ID, Data: data, Err: err})
 		}
 		return mutateMsg{kind: kind, batch: items}
