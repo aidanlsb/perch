@@ -297,7 +297,7 @@ func TestConfigCheckActionWarningsAndErrors(t *testing.T) {
 query = "q"
 kind = "list"
 [[views.t.actions]]
-key = "s"
+key = "x"
 label = "done"
 invoke = "update"
 args = { value = "false" }

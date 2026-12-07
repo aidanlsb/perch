@@ -7,7 +7,9 @@
 # reserved. Perch does not assume a vault schema.
 #
 # after_create = "select"  # select | open | edit (per-view after_create overrides)
-# [create.keys] pins Space c shortcuts: t = "todo", p = "project"
+# [create.keys] pins Space n shortcuts: t = "todo", p = "project"
+# Space n n is the type picker. n is reserved for that picker. Space n
+# with no pins still opens the which-key group.
 #
 # A view is exactly one of type (a schema type name) or query (a Raven saved
 # query name), plus one list/board/date presentation. Inline RQL is not

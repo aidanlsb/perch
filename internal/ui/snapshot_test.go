@@ -153,7 +153,7 @@ func TestEmptyStateIsActionable(t *testing.T) {
 	if !strings.Contains(plain, "no objects") {
 		t.Fatalf("missing empty copy:\n%s", plain)
 	}
-	if !strings.Contains(plain, "Space c") && !strings.Contains(strings.ToLower(plain), "create") {
+	if !strings.Contains(plain, "Space n") && !strings.Contains(strings.ToLower(plain), "new") {
 		t.Fatalf("empty state should say what to do:\n%s", plain)
 	}
 }
@@ -239,6 +239,7 @@ func snapshotSurfaces(t *testing.T) []snapSurf {
 		{"backlinks", backlinkSurface(t)},
 		{"picker", pickerSurface(t)},
 		{"actions", actionsSurface(t)},
+		{"new", newSurface(t)},
 		{"schema", schemaSurface(t)},
 		{"createform", createFormSurface(t)},
 		{"help", helpSurface(t)},
@@ -380,12 +381,22 @@ func pickerSurface(t *testing.T) Model {
 	return m
 }
 
+func newSurface(t *testing.T) Model {
+	t.Helper()
+	m := listSurface(t)
+	m.cfg = pinCfg(t)
+	m = withTodoType(m)
+	m, _ = pressLeader(m, "n")
+	m.pollInterval = 0
+	return m
+}
+
 func schemaSurface(t *testing.T) Model {
 	t.Helper()
 	m := listSurface(t)
 	m.cfg = pinCfg(t)
 	m = withTodoType(m)
-	m, _ = pressLeader(m, "c")
+	m, _ = pressLeader(m, "S")
 	m.pollInterval = 0
 	return m
 }

@@ -1,0 +1,24 @@
+◈ perch  home › type:project › project                                          
+╭─ ▸ project · list · 1/2 ─────────────────────────────────────────────────────╮
+│   title                                 id          due         owner  status│
+│▸  Alpha                                 projects/a  2026-10-01         active│
+│   Beta                                  projects/b  2026-09-01         idea  │
+│                                                                              │
+│         ╭─ new ────────────────────────────────────────────────────╮         │
+│         │n    create object                           type picker  │         │
+│         │p    create project                               pinned  │         │
+│         │t    create todo                                  pinned  │         │
+│         ╰──────────────────────────────────────────────────────────╯         │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────╯
+n picker  pinned  esc                                                           

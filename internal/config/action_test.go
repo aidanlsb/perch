@@ -205,7 +205,7 @@ query = "q"
 kind = "list"
 
 [[views.t.actions]]
-key = "s"
+key = "x"
 label = "done"
 invoke = "not_a_real_command"
 
@@ -251,6 +251,30 @@ invoke = "update"
 	}
 	if !strings.Contains(issues[0].Message, "reserved") {
 		t.Fatalf("%+v", issues)
+	}
+}
+
+func TestCheckRejectsSpaceAReservedActionKeys(t *testing.T) {
+	for _, key := range []string{"a", "s"} {
+		path := writeTOML(t, `
+[views.t]
+query = "q"
+kind = "list"
+[[views.t.actions]]
+key = "`+key+`"
+label = "nope"
+invoke = "update"
+`)
+		issues := Check(path)
+		if len(issues) == 0 {
+			t.Fatalf("key %q: expected issue", key)
+		}
+		if issues[0].Level == IssueWarning {
+			t.Fatalf("key %q: reserved should be an error: %+v", key, issues)
+		}
+		if !strings.Contains(issues[0].Message, "reserved") {
+			t.Fatalf("key %q: %+v", key, issues)
+		}
 	}
 }
 

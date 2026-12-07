@@ -41,8 +41,9 @@ func (m Model) openNavPicker() (Model, tea.Cmd) {
 		pickItem{Kind: pickerNav, Label: "daily note", Sub: "today / pick a date", ID: "nav:daily"},
 		pickItem{Kind: pickerNav, Label: "find notes", Sub: "fuzzy notes picker", ID: "nav:notes"},
 		pickItem{Kind: pickerNav, Label: "content search", Sub: "full-text search", ID: "nav:search"},
-		pickItem{Kind: pickerNav, Label: "actions", Sub: "this view, capture, move, delete", ID: "nav:actions"},
-		pickItem{Kind: pickerNav, Label: "schema", Sub: "create, trait, set field, schema", ID: "nav:schema"},
+		pickItem{Kind: pickerNav, Label: "new", Sub: "create object, pinned types", ID: "nav:new"},
+		pickItem{Kind: pickerNav, Label: "schema", Sub: "add/rename type, field, trait", ID: "nav:schema"},
+		pickItem{Kind: pickerNav, Label: "actions", Sub: "this view, trait, set, capture, move, delete", ID: "nav:actions"},
 		pickItem{Kind: pickerNav, Label: "open config", Sub: "edit perch config", ID: "nav:config"},
 	)
 	m.pickerAll = items
@@ -334,10 +335,12 @@ func (m Model) confirmNav(it pickItem) (Model, tea.Cmd) {
 		return m.openNotesPicker()
 	case "nav:search":
 		return m.openSearchPicker()
-	case "nav:actions":
-		return m.openActionsPicker()
+	case "nav:new":
+		return m.openNewLeader()
 	case "nav:schema":
 		return m.openSchemaLeader()
+	case "nav:actions":
+		return m.openActionsPicker()
 	case "nav:config":
 		return m.openConfigAtView()
 	default:
@@ -501,6 +504,14 @@ func (m Model) keysPicker(msg tea.KeyMsg) (Model, tea.Cmd) {
 		return m.afterPickerQuery()
 	case "ctrl+c":
 		return m, tea.Quit
+	}
+	if m.pickerKind == pickerActions {
+		switch key {
+		case "a":
+			return m.runAction("trait_add")
+		case "s":
+			return m.runAction("set")
+		}
 	}
 	if text := typedText(msg); text != "" {
 		m.pickerQ += text

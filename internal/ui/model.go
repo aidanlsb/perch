@@ -44,7 +44,7 @@ const (
 	overlaySave
 	overlayPrompt
 	overlayConfirm
-	overlaySchema
+	overlayWhich
 	overlayForm
 )
 
@@ -139,6 +139,7 @@ type Model struct {
 
 	pane    pane
 	overlay overlay
+	which   whichGroup
 	screen  string // home | browse | note
 	pending string // g | ctrlw | [ | ] | space | (empty)
 

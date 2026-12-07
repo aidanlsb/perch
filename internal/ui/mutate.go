@@ -77,6 +77,7 @@ type mutState struct {
 	viewName      string
 	view          config.View
 	fromActions   bool
+	fromWhich     whichGroup
 	pickedType    bool
 	targets       []string
 	resultOnly    bool
@@ -88,7 +89,6 @@ type mutState struct {
 	inputVals     map[string]string
 	inputIdx      int
 	inputErr      string
-	fromSchema    bool
 }
 
 type mutateMsg struct {

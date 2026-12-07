@@ -581,8 +581,8 @@ func (m Model) onKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		return m.keysPrompt(msg)
 	case overlayConfirm:
 		return m.keysConfirm(msg)
-	case overlaySchema:
-		return m.keysSchema(msg)
+	case overlayWhich:
+		return m.keysWhich(msg)
 	case overlayForm:
 		return m.keysForm(msg)
 	}
@@ -685,7 +685,9 @@ func (m Model) keysLeader(msg tea.KeyMsg) (Model, tea.Cmd) {
 		return m.openSearchPicker()
 	case "a":
 		return m.openActionsPicker()
-	case "c":
+	case "n":
+		return m.openNewLeader()
+	case "S":
 		return m.openSchemaLeader()
 	case ",":
 		return m.openConfigAtView()

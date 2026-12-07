@@ -55,7 +55,7 @@ invoke = "set"
 args = { status = "active" }
 
 [[views.projects.actions]]
-key = "s"
+key = "i"
 label = "idea"
 invoke = "set"
 args = { status = "idea" }
@@ -219,7 +219,7 @@ func TestCustomOpenView(t *testing.T) {
 	}
 }
 
-func TestCustomKeyOverridesBuiltin(t *testing.T) {
+func TestCustomKeyRunsViewAction(t *testing.T) {
 	m, log := loadTodos(t)
 	m, _ = m.loadNamedView("projects")
 	m, _ = m.update(queryMsg{
@@ -232,9 +232,9 @@ func TestCustomKeyOverridesBuiltin(t *testing.T) {
 	if !m.p().selectID("projects/a") {
 		t.Fatal("select a")
 	}
-	m, cmd := m.update(key("s"))
+	m, cmd := m.update(key("i"))
 	if m.overlay == overlayPicker {
-		t.Fatal("s should not open the field picker in this view")
+		t.Fatal("i should not open the field picker in this view")
 	}
 	if cmd == nil {
 		t.Fatalf("expected set invoke, overlay=%v status=%q", m.overlay, m.status)

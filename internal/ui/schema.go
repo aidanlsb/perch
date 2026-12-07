@@ -8,6 +8,13 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 )
 
+type whichGroup string
+
+const (
+	whichNew    whichGroup = "new"
+	whichSchema whichGroup = "schema"
+)
+
 type whichItem struct {
 	Key   string
 	Label string
@@ -15,15 +22,35 @@ type whichItem struct {
 	ID    string
 }
 
-func (m Model) openSchemaLeader() (Model, tea.Cmd) {
+func (m Model) openNewLeader() (Model, tea.Cmd) {
+	m.markFromNav()
 	m.pending = ""
-	m.fromNav = false
-	m.overlay = overlaySchema
+	m.overlay = overlayWhich
+	m.which = whichNew
+	m.status = "new"
+	return m, nil
+}
+
+func (m Model) openSchemaLeader() (Model, tea.Cmd) {
+	m.markFromNav()
+	m.pending = ""
+	m.overlay = overlayWhich
+	m.which = whichSchema
 	m.status = "schema"
 	return m, nil
 }
 
-func (m Model) schemaItems() []whichItem {
+func (m Model) whichItems() []whichItem {
+	switch m.which {
+	case whichNew:
+		return m.newItems()
+	case whichSchema:
+		return m.schemaItems()
+	}
+	return nil
+}
+
+func (m Model) newItems() []whichItem {
 	items := []whichItem{
 		{Key: "n", Label: "create object", Sub: "type picker", ID: "create"},
 	}
@@ -37,44 +64,58 @@ func (m Model) schemaItems() []whichItem {
 			})
 		}
 	}
-	items = append(items,
-		whichItem{Key: "a", Label: "add trait", Sub: "cursor object", ID: "trait_add"},
-		whichItem{Key: "s", Label: "set field", Sub: "cursor object", ID: "set"},
-		whichItem{Key: "T", Label: "new type", Sub: "schema", ID: "schema_add_type"},
-		whichItem{Key: "f", Label: "add field", Sub: "schema", ID: "schema_add_field"},
-		whichItem{Key: "A", Label: "add trait type", Sub: "schema", ID: "schema_add_trait"},
-		whichItem{Key: "r", Label: "rename type", Sub: "schema", ID: "schema_rename_type"},
-		whichItem{Key: "F", Label: "rename field", Sub: "schema", ID: "schema_rename_field"},
-	)
 	return items
 }
 
-func (m Model) keysSchema(msg tea.KeyMsg) (Model, tea.Cmd) {
+func (m Model) schemaItems() []whichItem {
+	return []whichItem{
+		{Key: "T", Label: "new type", Sub: "schema", ID: "schema_add_type"},
+		{Key: "f", Label: "add field", Sub: "schema", ID: "schema_add_field"},
+		{Key: "A", Label: "add trait type", Sub: "schema", ID: "schema_add_trait"},
+		{Key: "r", Label: "rename type", Sub: "schema", ID: "schema_rename_type"},
+		{Key: "F", Label: "rename field", Sub: "schema", ID: "schema_rename_field"},
+	}
+}
+
+func (m Model) keysWhich(msg tea.KeyMsg) (Model, tea.Cmd) {
 	key := keyIdent(msg)
 	switch key {
 	case "esc", "q":
+		if m.fromNav {
+			m.fromNav = false
+			m.which = ""
+			return m.openNavPicker()
+		}
 		m.overlay = overlayNone
+		m.which = ""
 		return m, nil
 	case "ctrl+c":
 		return m, tea.Quit
 	}
-	return m.dispatchSchemaKey(key)
+	switch m.which {
+	case whichNew:
+		return m.dispatchNewKey(key)
+	case whichSchema:
+		return m.dispatchSchemaKey(key)
+	}
+	return m, nil
 }
 
-func (m Model) dispatchSchemaKey(key string) (Model, tea.Cmd) {
+func (m Model) dispatchNewKey(key string) (Model, tea.Cmd) {
 	if m.cfg != nil {
 		if typ, ok := m.cfg.CreateTypeForKey(key); ok {
 			return m.startCreate(typ, nil, true)
 		}
 	}
+	if key == "n" {
+		return m.startCreate("", nil, true)
+	}
+	return m, nil
+}
+
+func (m Model) dispatchSchemaKey(key string) (Model, tea.Cmd) {
 	var cmd tea.Cmd
 	switch key {
-	case "n":
-		m, cmd = m.startCreate("", nil, true)
-	case "a":
-		m, cmd = m.startAddTrait()
-	case "s":
-		m, cmd = m.startSet()
 	case "T":
 		m, cmd = m.startSchemaAddType()
 	case "f":
@@ -88,13 +129,17 @@ func (m Model) dispatchSchemaKey(key string) (Model, tea.Cmd) {
 	default:
 		return m, nil
 	}
-	m.mut.fromSchema = true
+	m.mut.fromWhich = whichSchema
 	return m, cmd
 }
 
-func (m Model) startCreate(typeName string, prefills map[string]string, fromSchema bool) (Model, tea.Cmd) {
+func (m Model) startCreate(typeName string, prefills map[string]string, fromNew bool) (Model, tea.Cmd) {
 	m.form = createForm{}
-	m.mut = mutState{kind: mutNew, fields: map[string]any{}, fromSchema: fromSchema, step: "type"}
+	from := whichGroup("")
+	if fromNew {
+		from = whichNew
+	}
+	m.mut = mutState{kind: mutNew, fields: map[string]any{}, fromWhich: from, step: "type"}
 	typeName = strings.TrimSpace(typeName)
 	if typeName == "" {
 		return m.openCreateTypePicker()

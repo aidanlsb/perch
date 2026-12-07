@@ -532,7 +532,7 @@ func TestReclassifyPreviewThenForce(t *testing.T) {
 
 func TestSchemaFlows(t *testing.T) {
 	m, log := loadMutBrowse(t)
-	m, _ = pressLeader(m, "c")
+	m, _ = pressLeader(m, "S")
 	m, _ = m.update(key("T"))
 	for _, r := range "task" {
 		m, _ = m.update(runeKey(r))
@@ -545,7 +545,7 @@ func TestSchemaFlows(t *testing.T) {
 		t.Fatalf("add type %+v", log.last("schema_add_type").Args)
 	}
 
-	m, _ = pressLeader(m, "c")
+	m, _ = pressLeader(m, "S")
 	m, _ = m.update(key("f"))
 	for _, r := range "state" {
 		m, _ = m.update(runeKey(r))
@@ -566,7 +566,7 @@ func TestSchemaFlows(t *testing.T) {
 		t.Fatalf("add field %+v", got.Args)
 	}
 
-	m, _ = pressLeader(m, "c")
+	m, _ = pressLeader(m, "S")
 	m, _ = m.update(key("A"))
 	for _, r := range "blocked" {
 		m, _ = m.update(runeKey(r))
@@ -580,7 +580,7 @@ func TestSchemaFlows(t *testing.T) {
 		t.Fatalf("add trait %+v", log.last("schema_add_trait").Args)
 	}
 
-	m, _ = pressLeader(m, "c")
+	m, _ = pressLeader(m, "S")
 	m, _ = m.update(key("r"))
 	pickByID(&m, "project")
 	m, _ = m.update(key("enter"))
@@ -598,7 +598,7 @@ func TestSchemaFlows(t *testing.T) {
 		t.Fatalf("rename apply %+v", log.last("schema_rename_type").Args)
 	}
 
-	m, _ = pressLeader(m, "c")
+	m, _ = pressLeader(m, "S")
 	m, _ = m.update(key("F"))
 	pickByID(&m, "status")
 	m, _ = m.update(key("enter"))

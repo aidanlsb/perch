@@ -40,8 +40,9 @@ func (m Model) openCreateForm(typeName string, prefills map[string]string) (Mode
 	if !ok {
 		m.status = "unknown type " + typeName
 		m.errMsg = "unknown type " + typeName
-		if m.mut.fromSchema {
-			m.overlay = overlaySchema
+		if m.mut.fromWhich == whichNew {
+			m.overlay = overlayWhich
+			m.which = whichNew
 			return m, nil
 		}
 		m.overlay = overlayNone
@@ -180,12 +181,12 @@ func (m Model) cancelCreateForm() (Model, tea.Cmd) {
 }
 
 func (m Model) abortCreateForm() (Model, tea.Cmd) {
-	fromSchema := m.mut.fromSchema
+	fromWhich := m.mut.fromWhich
 	m.form = createForm{}
 	m.clearMut()
 	m.overlay = overlayNone
-	if fromSchema {
-		return m.openSchemaLeader()
+	if fromWhich == whichNew {
+		return m.openNewLeader()
 	}
 	return m, nil
 }

@@ -178,7 +178,7 @@ invoke = "trait_add"
 args = { trait = "due", value = "{{input.date}}" }
 inputs = [ { name = "date", schema = "trait:due" } ]
 [[views.todos.actions]]
-key = "s"
+key = "u"
 label = "status"
 invoke = "set"
 args = { status = "{{input.status}}" }

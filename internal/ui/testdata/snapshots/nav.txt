@@ -1,7 +1,7 @@
 ◈ perch  home › open › home                                                     
 aidan  /vaults/aidan                                                            
 0 objects · 2 types · 0 traits · 2 saved queries                                
-daily ╭─ navigate  10/10 ────────────────────────────────────────────────╮      
+daily ╭─ navigate  11/11 ────────────────────────────────────────────────╮      
 ╭─ ▸ v│▸ █                                                               │───╮  
 │▸ ope│ ▸ home                                          vault dashboard  │ry]│  
 │  peo│   views & layouts                 saved views and panel layouts  │ry]│  
@@ -10,11 +10,11 @@ daily ╭─ navigate  10/10 ─────────────────
 │     │   daily note                                today / pick a date  │   │  
 │     │   find notes                                 fuzzy notes picker  │   │  
 │     │   content search                               full-text search  │   │  
-│     │   actions                      this view, capture, move, delete  │   │  
-│     │   schema                       create, trait, set field, schema  │   │  
+│     │   new                               create object, pinned types  │   │  
+│     │   schema                          add/rename type, field, trait  │   │  
+│     │   actions          this view, trait, set, capture, move, delete  │   │  
 │     │   open config                                 edit perch config  │   │  
 │     ╰──────────────────────────────────────────────────────────────────╯   │  
-│                        ││                        ││                        │  
 │                        ││                        ││                        │  
 │                        ││                        ││                        │  
 │                        ││                        ││                        │  

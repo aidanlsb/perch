@@ -360,10 +360,11 @@ var reservedActionKeys = map[string]struct{}{
 	"g": {}, "G": {},
 	"q": {}, "?": {}, "/": {}, ":": {},
 	"v": {}, "V": {},
+	"a": {}, "s": {}, // Space a add-trait / set-field
 }
 
 var overrideActionKeys = map[string]struct{}{
-	"s": {}, "x": {}, "H": {}, "L": {},
+	"x": {}, "H": {}, "L": {},
 	"n": {}, "N": {}, "p": {}, "r": {}, "e": {}, "S": {},
 	",": {}, ".": {},
 }
