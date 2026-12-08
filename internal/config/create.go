@@ -15,7 +15,7 @@ const (
 	AfterCreateEdit   = "edit"
 )
 
-// Create is the [create] table: pinned type shortcuts under Space c.
+// Create is the [create] table: pinned type shortcuts under Space n.
 type Create struct {
 	Keys map[string]string `toml:"keys" json:"keys,omitempty"`
 }
@@ -26,17 +26,10 @@ type ActionCreate struct {
 	Fields map[string]string `toml:"fields,omitempty" json:"fields,omitempty"`
 }
 
-// SchemaLeaderKeys are the built-in Space c bindings. [create.keys] may not
+// NewLeaderKeys are the built-in Space n bindings. [create.keys] may not
 // reuse them: pinned keys sit beside these, not on top of them.
-var SchemaLeaderKeys = map[string]struct{}{
+var NewLeaderKeys = map[string]struct{}{
 	"n": {},
-	"a": {},
-	"s": {},
-	"T": {},
-	"f": {},
-	"A": {},
-	"r": {},
-	"F": {},
 }
 
 func (a Action) IsCreate() bool {
@@ -179,8 +172,8 @@ func normalizeCreate(c Create) (Create, []Issue) {
 			issues = append(issues, Issue{Message: fmt.Sprintf("%s: key must be a single character", prefix)})
 			continue
 		}
-		if _, reserved := SchemaLeaderKeys[k]; reserved {
-			issues = append(issues, Issue{Message: fmt.Sprintf("%s: key %q is reserved for the schema leader", prefix, k)})
+		if _, reserved := NewLeaderKeys[k]; reserved {
+			issues = append(issues, Issue{Message: fmt.Sprintf("%s: key %q is reserved for the new leader", prefix, k)})
 			continue
 		}
 		if k == " " || strings.EqualFold(k, "space") {

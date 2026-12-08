@@ -21,4 +21,4 @@
 │                                              ││▸guaranteed in a narrow previ…█
 │                                              ││• another item                █
 ╰──────────────────────────────────────────────╯╰──────────────────────────────╯
-ctrl-hjkl panels  jk list  enter  v sel  s set  space c  ? help                 
+ctrl-hjkl panels  jk list  enter  v sel  s set  space n  ? help                 

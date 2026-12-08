@@ -1,13 +1,14 @@
 ◈ perch  home › dash › todos                                                    
 ╭─ ▸ todos · list · 1/1 ───────────────────────╮╭─ preview ────────────────────╮
 │   content                              source││⠋ loading                     │
-│▸  pay rent                             n.md:3││                              │
-│     ╭─ actions  8/8 ───────────────────────────────────────────────────╮     │
+│▸  pa╭─ actions  10/10 ─────────────────────────────────────────────────╮     │
 │     │▸ █                                                               │     │
 │     │ ▸ done                                               d · update  │     │
 │     │   done and quit                                      x · update  │     │
 │     │   done stay                                          n · update  │     │
 │     │   open project                                         t · view  │     │
+│     │   Add trait to object…                                        a  │     │
+│     │   Set / edit field…                                           s  │     │
 │     │   Quick capture (add)…                                           │     │
 │     │   Move / rename object…                                          │     │
 │     │   Reclassify object…                                             │     │
@@ -19,6 +20,5 @@
 │                                              ││                              │
 │                                              ││                              │
 │                                              ││                              │
-│                                              ││                              │
 ╰──────────────────────────────────────────────╯╰──────────────────────────────╯
-j/k  enter  esc                                                                 
+j/k  a trait  s set  enter  esc                                                 

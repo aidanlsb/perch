@@ -217,9 +217,14 @@ func TestHomeShortcuts(t *testing.T) {
 	if m.overlay != overlayNone {
 		t.Fatalf("bare c overlay=%v", m.overlay)
 	}
-	m, _ = pressLeader(m, "c")
-	if m.overlay != overlaySchema {
-		t.Fatalf("space c overlay=%v", m.overlay)
+	m, _ = pressLeader(m, "n")
+	if m.overlay != overlayWhich || m.which != whichNew {
+		t.Fatalf("space n overlay=%v which=%q", m.overlay, m.which)
+	}
+	m, _ = m.goHome()
+	m, _ = pressLeader(m, "S")
+	if m.overlay != overlayWhich || m.which != whichSchema {
+		t.Fatalf("space S overlay=%v which=%q", m.overlay, m.which)
 	}
 	m, _ = m.goHome()
 	m, _ = m.update(key("a"))

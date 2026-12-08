@@ -52,8 +52,8 @@ func (m Model) view() string {
 		return overlayOn(frame, m.width, m.height, m.viewPrompt())
 	case overlayConfirm:
 		return overlayOn(frame, m.width, m.height, m.viewConfirm())
-	case overlaySchema:
-		return overlayOn(frame, m.width, m.height, m.viewSchema())
+	case overlayWhich:
+		return overlayOn(frame, m.width, m.height, m.viewWhich())
 	case overlayForm:
 		return overlayOn(frame, m.width, m.height, m.viewCreateForm())
 	case overlaySearch:
@@ -435,7 +435,7 @@ func (m Model) viewList(v *viewState, width, height int, focused bool) string {
 }
 
 func (m Model) emptyListHint() string {
-	return "no objects — Space c create  Space a actions  : query"
+	return "no objects — Space n new  Space a actions  : query"
 }
 
 func (m Model) viewBoard(v *viewState, width, height int, focused bool) string {
@@ -850,7 +850,7 @@ func (m Model) viewHelp() string {
 		}
 		writeHelpSection("this view", sb.String())
 	}
-	for _, sec := range []string{"home", "browse", "note", "global", "focus"} {
+	for _, sec := range []string{"home", "browse", "note", "new", "schema", "global", "focus"} {
 		if !want[sec] {
 			continue
 		}
@@ -1573,11 +1573,15 @@ func windowLinesSpan(s string, offset, height, width, markStart, markEnd int) st
 	return strings.Join(slice, "\n")
 }
 
-func (m Model) viewSchema() string {
+func (m Model) viewWhich() string {
 	g := m.g()
+	title := string(m.which)
+	if title == "" {
+		title = "keys"
+	}
 	rowW := min(56, max(36, m.width-8))
 	var b strings.Builder
-	for _, it := range m.schemaItems() {
+	for _, it := range m.whichItems() {
 		key := padTrunc(it.Key, 3)
 		line := styleKey.Render(key) + "  " + it.Label
 		if it.Sub != "" {
@@ -1588,7 +1592,7 @@ func (m Model) viewSchema() string {
 		}
 		b.WriteString(truncateTo(line, rowW, g.Ellipsis) + "\n")
 	}
-	return m.modalFrame("schema", strings.TrimRight(b.String(), "\n"), min(60, m.width-4))
+	return m.modalFrame(title, strings.TrimRight(b.String(), "\n"), min(60, m.width-4))
 }
 
 func (m Model) viewCreateForm() string {

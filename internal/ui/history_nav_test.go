@@ -152,6 +152,8 @@ func TestEscFromNavChildReturnsToNav(t *testing.T) {
 		{id: "nav:queries", overlay: overlayPicker, picker: pickerQueries},
 		{id: "nav:notes", overlay: overlayPicker, picker: pickerNotes},
 		{id: "nav:search", overlay: overlayPicker, picker: pickerSearch},
+		{id: "nav:new", overlay: overlayWhich},
+		{id: "nav:schema", overlay: overlayWhich},
 		{id: "nav:actions", overlay: overlayPicker, picker: pickerActions},
 		{id: "nav:daily", overlay: overlayDate},
 	}
@@ -234,18 +236,18 @@ func TestSetEscStepsBackToFieldPicker(t *testing.T) {
 
 func TestNewObjectEscStepsBack(t *testing.T) {
 	m := loadBrowse(t)
-	m, _ = pressLeader(m, "c")
+	m, _ = pressLeader(m, "n")
 	m, _ = m.update(key("n"))
 	if m.overlay != overlayPicker || m.pickerKind != pickerTypes {
 		t.Fatalf("type picker, overlay=%v kind=%v", m.overlay, m.pickerKind)
 	}
 	m, _ = m.update(key("esc"))
-	if m.overlay != overlaySchema {
-		t.Fatalf("esc from type picker -> schema, overlay=%v", m.overlay)
+	if m.overlay != overlayWhich || m.which != whichNew {
+		t.Fatalf("esc from type picker -> new, overlay=%v which=%q", m.overlay, m.which)
 	}
 
 	m = loadBrowse(t)
-	m, _ = pressLeader(m, "c")
+	m, _ = pressLeader(m, "n")
 	m, _ = m.update(key("n"))
 	pickByID(&m, "project")
 	m, _ = m.update(key("enter"))
@@ -253,8 +255,8 @@ func TestNewObjectEscStepsBack(t *testing.T) {
 		t.Fatalf("form after type, overlay=%v", m.overlay)
 	}
 	m, _ = m.update(key("esc"))
-	if m.overlay != overlaySchema {
-		t.Fatalf("clean form esc -> schema, overlay=%v", m.overlay)
+	if m.overlay != overlayWhich || m.which != whichNew {
+		t.Fatalf("clean form esc -> new, overlay=%v which=%q", m.overlay, m.which)
 	}
 }
 

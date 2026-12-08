@@ -81,33 +81,67 @@ func withTodoType(m Model) Model {
 	return m
 }
 
-func TestSchemaLeaderFromBrowseHomeNote(t *testing.T) {
+func TestNewLeaderFromBrowseHomeNote(t *testing.T) {
 	m := loadBrowse(t)
 	m.width, m.height = 80, 24
-	m, _ = pressLeader(m, "c")
-	if m.overlay != overlaySchema {
-		t.Fatalf("browse space c overlay=%v", m.overlay)
+	m, _ = pressLeader(m, "n")
+	if m.overlay != overlayWhich || m.which != whichNew {
+		t.Fatalf("browse space n overlay=%v which=%q", m.overlay, m.which)
 	}
 	out := ansi.Strip(m.View())
-	for _, want := range []string{"create object", "add trait", "set field", "new type"} {
-		if !strings.Contains(out, want) {
-			t.Fatalf("hint missing %q\n%s", want, out)
-		}
+	if !strings.Contains(out, "create object") {
+		t.Fatalf("new hint missing create object\n%s", out)
+	}
+	if strings.Contains(out, "add trait") || strings.Contains(out, "new type") {
+		t.Fatalf("new leader leaked schema items\n%s", out)
 	}
 
 	m = loadBrowse(t)
 	m, _ = m.goHome()
-	m, _ = pressLeader(m, "c")
-	if m.overlay != overlaySchema {
-		t.Fatalf("home space c overlay=%v", m.overlay)
+	m, _ = pressLeader(m, "n")
+	if m.overlay != overlayWhich || m.which != whichNew {
+		t.Fatalf("home space n overlay=%v which=%q", m.overlay, m.which)
 	}
 
 	m = loadBrowse(t)
 	m.width, m.height = 80, 24
 	m = applyNote(t, m, sampleRead())
-	m, _ = pressLeader(m, "c")
-	if m.overlay != overlaySchema {
-		t.Fatalf("note space c overlay=%v", m.overlay)
+	m, _ = pressLeader(m, "n")
+	if m.overlay != overlayWhich || m.which != whichNew {
+		t.Fatalf("note space n overlay=%v which=%q", m.overlay, m.which)
+	}
+}
+
+func TestSchemaLeaderFromBrowseHomeNote(t *testing.T) {
+	m := loadBrowse(t)
+	m.width, m.height = 80, 24
+	m, _ = pressLeader(m, "S")
+	if m.overlay != overlayWhich || m.which != whichSchema {
+		t.Fatalf("browse space S overlay=%v which=%q", m.overlay, m.which)
+	}
+	out := ansi.Strip(m.View())
+	for _, want := range []string{"new type", "add field", "add trait type", "rename type", "rename field"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("schema hint missing %q\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "create object") {
+		t.Fatalf("schema leader leaked create items\n%s", out)
+	}
+
+	m = loadBrowse(t)
+	m, _ = m.goHome()
+	m, _ = pressLeader(m, "S")
+	if m.overlay != overlayWhich || m.which != whichSchema {
+		t.Fatalf("home space S overlay=%v which=%q", m.overlay, m.which)
+	}
+
+	m = loadBrowse(t)
+	m.width, m.height = 80, 24
+	m = applyNote(t, m, sampleRead())
+	m, _ = pressLeader(m, "S")
+	if m.overlay != overlayWhich || m.which != whichSchema {
+		t.Fatalf("note space S overlay=%v which=%q", m.overlay, m.which)
 	}
 }
 
@@ -116,19 +150,19 @@ func TestPinnedCreateKeys(t *testing.T) {
 	m = withTodoType(m)
 	m.width, m.height = 80, 24
 	focusMain(&m)
-	m, _ = pressLeader(m, "c")
+	m, _ = pressLeader(m, "n")
 	out := ansi.Strip(m.View())
 	if !strings.Contains(out, "create todo") || !strings.Contains(out, "create project") {
 		t.Fatalf("pinned labels missing\n%s", out)
 	}
 	m, _ = m.update(key("t"))
 	if m.overlay != overlayForm || m.form.typeName != "todo" {
-		t.Fatalf("space c t overlay=%v type=%s", m.overlay, m.form.typeName)
+		t.Fatalf("space n t overlay=%v type=%s", m.overlay, m.form.typeName)
 	}
 
 	m = loadNamedView(t, pinCfg(t), "kanban")
 	m = withTodoType(m)
-	m, _ = pressLeader(m, "c")
+	m, _ = pressLeader(m, "n")
 	m, _ = m.update(key("n"))
 	if m.overlay != overlayPicker || m.pickerKind != pickerTypes {
 		t.Fatalf("type picker overlay=%v kind=%v", m.overlay, m.pickerKind)
@@ -351,12 +385,70 @@ func TestCreatedToastOpenAndEditKeys(t *testing.T) {
 	}
 }
 
-func TestSchemaLeaderSetField(t *testing.T) {
+func TestSchemaLeaderDoesNotSetField(t *testing.T) {
 	m := loadBrowse(t)
-	m, _ = pressLeader(m, "c")
+	m, _ = pressLeader(m, "S")
+	m, _ = m.update(key("s"))
+	if m.overlay != overlayWhich || m.which != whichSchema {
+		t.Fatalf("space S s should stay on schema, overlay=%v which=%q", m.overlay, m.which)
+	}
+}
+
+func TestActionsAddTraitAndSetField(t *testing.T) {
+	m := loadBrowse(t)
+	m, _ = pressLeader(m, "a")
+	if m.overlay != overlayPicker || m.pickerKind != pickerActions {
+		t.Fatalf("overlay=%v kind=%v", m.overlay, m.pickerKind)
+	}
+	foundTrait, foundSet := false, false
+	for _, it := range m.pickerAll {
+		if it.ID == "trait_add" {
+			foundTrait = true
+			if it.Sub != "a" {
+				t.Fatalf("trait_add sub %q", it.Sub)
+			}
+		}
+		if it.ID == "set" {
+			foundSet = true
+			if it.Sub != "s" {
+				t.Fatalf("set sub %q", it.Sub)
+			}
+		}
+	}
+	if !foundTrait || !foundSet {
+		t.Fatalf("actions missing trait/set: %v", labelsOf(m.pickerAll))
+	}
 	m, _ = m.update(key("s"))
 	if m.overlay != overlayPicker || m.pickerKind != pickerFields {
-		t.Fatalf("overlay=%v kind=%v", m.overlay, m.pickerKind)
+		t.Fatalf("space a s overlay=%v kind=%v", m.overlay, m.pickerKind)
+	}
+
+	m = loadBrowse(t)
+	if m.schema.Traits == nil {
+		m.schema.Traits = map[string]api.TraitSchema{}
+	}
+	m.schema.Traits["todo"] = api.TraitSchema{Name: "todo", Type: "bool"}
+	m, _ = pressLeader(m, "a")
+	m, _ = m.update(key("a"))
+	if m.overlay != overlayPicker || m.pickerKind != pickerTraits {
+		t.Fatalf("space a a overlay=%v kind=%v", m.overlay, m.pickerKind)
+	}
+}
+
+func TestNewLeaderStaysOpenWithoutPins(t *testing.T) {
+	m := loadBrowse(t)
+	m.width, m.height = 80, 24
+	m, _ = pressLeader(m, "n")
+	if m.overlay != overlayWhich || m.which != whichNew {
+		t.Fatalf("overlay=%v which=%q", m.overlay, m.which)
+	}
+	out := ansi.Strip(m.View())
+	if !strings.Contains(out, "create object") {
+		t.Fatalf("empty pins should still show the new group\n%s", out)
+	}
+	m, _ = m.update(key("n"))
+	if m.overlay != overlayPicker || m.pickerKind != pickerTypes {
+		t.Fatalf("space n n overlay=%v kind=%v", m.overlay, m.pickerKind)
 	}
 }
 

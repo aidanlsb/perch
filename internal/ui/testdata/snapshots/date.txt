@@ -21,4 +21,4 @@
 │                                                                              │
 │                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-jk dates  . gran  enter  v sel  s set  space c  ? help                          
+jk dates  . gran  enter  v sel  s set  space n  ? help                          

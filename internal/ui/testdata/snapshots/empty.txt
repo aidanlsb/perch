@@ -1,6 +1,6 @@
 ◈ perch  home › type:project › project                                          
 ╭─ ▸ project · list · 0 ───────────────────────────────────────────────────────╮
-│no objects — Space c create  Space a actions  : query                         │
+│no objects — Space n new  Space a actions  : query                            │
 │                                                                              │
 │                                                                              │
 │                                                                              │
@@ -21,4 +21,4 @@
 │                                                                              │
 │                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-jk list  enter  v sel  s set  space c  ? help                                   
+jk list  enter  v sel  s set  space n  ? help                                   

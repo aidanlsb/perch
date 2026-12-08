@@ -2,12 +2,8 @@
 ╭─ ▸ project · list · 1/2 ─────────────────────────────────────────────────────╮
 │   title                                 id          due         owner  status│
 │▸  Alpha                                 projects/a  2026-10-01         active│
-│   Beta  ╭─ schema ─────────────────────────────────────────────────╮   idea  │
-│         │n    create object                           type picker  │         │
-│         │p    create project                               pinned  │         │
-│         │t    create todo                                  pinned  │         │
-│         │a    add trait                             cursor object  │         │
-│         │s    set field                             cursor object  │         │
+│   Beta                                  projects/b  2026-09-01         idea  │
+│         ╭─ schema ─────────────────────────────────────────────────╮         │
 │         │T    new type                                     schema  │         │
 │         │f    add field                                    schema  │         │
 │         │A    add trait type                               schema  │         │
@@ -20,5 +16,9 @@
 │                                                                              │
 │                                                                              │
 │                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-n create  a trait  s set  T/f schema  esc                                       
+T/f/A add  r/F rename  esc                                                      

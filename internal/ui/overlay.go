@@ -3,13 +3,13 @@ package ui
 import tea "github.com/charmbracelet/bubbletea"
 
 func (m Model) pickerEscape() (Model, tea.Cmd) {
+	if m.mut.kind != mutNone && m.pickerKind != pickerNav {
+		return m.mutStepBack()
+	}
 	if m.fromNav && (m.pickerKind == pickerViews || m.pickerKind == pickerTypes || m.pickerKind == pickerQueries || m.pickerKind == pickerNotes || m.pickerKind == pickerSearch || m.pickerKind == pickerActions) {
 		m.fromNav = false
 		m.clearMut()
 		return m.openNavPicker()
-	}
-	if m.mut.kind != mutNone && m.pickerKind != pickerNav {
-		return m.mutStepBack()
 	}
 	m.fromNav = false
 	m.overlay = overlayNone
@@ -151,13 +151,16 @@ func (m Model) mutStepBack() (Model, tea.Cmd) {
 
 func (m Model) abortMut() (Model, tea.Cmd) {
 	fromActions := m.mut.fromActions
-	fromSchema := m.mut.fromSchema
+	fromWhich := m.mut.fromWhich
 	m.form = createForm{}
 	m.clearMut()
 	m.overlay = overlayNone
 	m.datePurpose = ""
 	m.datePick = datePicker{}
-	if fromSchema {
+	switch fromWhich {
+	case whichNew:
+		return m.openNewLeader()
+	case whichSchema:
 		return m.openSchemaLeader()
 	}
 	if fromActions {
@@ -167,7 +170,7 @@ func (m Model) abortMut() (Model, tea.Cmd) {
 }
 
 func (m Model) stepBackNew() (Model, tea.Cmd) {
-	if m.mut.pickedType && m.mut.fromSchema {
+	if m.mut.pickedType && m.mut.fromWhich == whichNew {
 		m.form = createForm{}
 		m.mut.objType = ""
 		m.mut.pickedType = false

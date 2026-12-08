@@ -66,6 +66,29 @@ kind = "list"
 	}
 }
 
+func TestLoadAllowsFormerSchemaCreateKeys(t *testing.T) {
+	path := writeTOML(t, `
+[create.keys]
+a = "todo"
+s = "project"
+T = "item"
+
+[views.t]
+type = "item"
+kind = "list"
+`)
+	f, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, ok := f.CreateTypeForKey("a"); !ok || got != "todo" {
+		t.Fatalf("pin a: %q %v", got, ok)
+	}
+	if got, ok := f.CreateTypeForKey("T"); !ok || got != "item" {
+		t.Fatalf("pin T: %q %v", got, ok)
+	}
+}
+
 func TestLoadRejectsBadAfterCreate(t *testing.T) {
 	path := writeTOML(t, `
 after_create = "teleport"

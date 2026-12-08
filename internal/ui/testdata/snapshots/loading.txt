@@ -21,4 +21,4 @@
 │                                                                              │
 │                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-jk list  enter  v sel  s set  space c  ? help                                   
+jk list  enter  v sel  s set  space n  ? help                                   

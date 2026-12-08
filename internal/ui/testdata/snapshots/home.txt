@@ -21,4 +21,4 @@ daily 2026-10-28 will be created on open
 │                        ││                        ││                        │  
 │                        ││                        ││                        │  
 ╰────────────────────────╯╰────────────────────────╯╰────────────────────────╯  
-h/l  jk  enter  d today  f find  s search  : rql  space c  a actions  ? help    
+h/l  jk  enter  d today  f find  s search  : rql  space n  a actions  ? help    
