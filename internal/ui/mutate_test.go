@@ -156,9 +156,21 @@ func handleMutInvoke(w http.ResponseWriter, req invokeCall) {
 		writeOK(w, map[string]any{"file": "a.md", "object_id": "projects/a", "type": "project",
 			"removed_fields": map[string]any{}, "missing_fields": []any{}, "modified": true})
 	case "update":
-		writeOK(w, map[string]any{"action": "update_traits", "items": []any{map[string]any{
-			"id": req.Args["trait_id"], "new_value": req.Args["value"], "status": "modified",
-		}}, "total": 1, "modified": 1})
+		var items []any
+		if ids, ok := req.Args["trait_ids"].([]any); ok && len(ids) > 0 {
+			for _, v := range ids {
+				id, _ := v.(string)
+				items = append(items, map[string]any{
+					"id": id, "new_value": req.Args["value"], "status": "modified",
+				})
+			}
+		} else {
+			id, _ := req.Args["ref"].(string)
+			items = append(items, map[string]any{
+				"id": id, "new_value": req.Args["value"], "status": "modified",
+			})
+		}
+		writeOK(w, map[string]any{"action": "update-trait", "items": items, "total": len(items), "modified": len(items)})
 	case "new":
 		title, _ := req.Args["title"].(string)
 		writeOK(w, map[string]any{"id": "projects/new", "file": "projects/new.md", "title": title, "type": req.Args["type"]})
@@ -204,12 +216,6 @@ func handleMutInvoke(w http.ResponseWriter, req invokeCall) {
 	case "schema_rename_type", "schema_rename_field":
 		confirm, _ := req.Args["confirm"].(bool)
 		writeOK(w, map[string]any{"preview": !confirm, "total_changes": 2, "files_to_move": 1})
-	case "trait_add":
-		writeOK(w, map[string]any{
-			"reference": req.Args["reference"],
-			"trait":     req.Args["trait"],
-			"value":     req.Args["value"],
-		})
 	default:
 		writeErr(w, "NO", req.Command)
 	}
@@ -306,7 +312,7 @@ func TestTraitToggleX(t *testing.T) {
 	m, cmd := m.update(key("x"))
 	m = flushMut(t, m, cmd)
 	got := log.last("update")
-	if got.Args["trait_id"] != "notes/x.md:trait:0" || got.Args["value"] != "true" {
+	if got.Args["ref"] != "notes/x.md:trait:0" || got.Args["trait"] != "done" || got.Args["value"] != "true" {
 		t.Fatalf("update %+v", got.Args)
 	}
 }
@@ -884,13 +890,27 @@ func TestMultiTraitXUsesFirstToggle(t *testing.T) {
 	}
 	m, cmd := m.update(key("enter"))
 	m = flushMut(t, m, cmd)
-	if log.count("update") != 2 {
-		t.Fatalf("updates %d %+v", log.count("update"), log.calls)
+	if log.count("update") != 1 {
+		t.Fatalf("bulk updates %d %+v", log.count("update"), log.calls)
 	}
-	for _, c := range log.calls {
-		if c.Command == "update" && c.Args["value"] != "true" {
-			t.Fatalf("all should be true: %+v", c.Args)
+	got := log.last("update")
+	if got.Args["trait"] != "done" || got.Args["value"] != "true" || got.Args["confirm"] != true {
+		t.Fatalf("bulk %+v", got.Args)
+	}
+	ids := map[string]bool{}
+	switch raw := got.Args["trait_ids"].(type) {
+	case []any:
+		for _, v := range raw {
+			s, _ := v.(string)
+			ids[s] = true
 		}
+	case []string:
+		for _, s := range raw {
+			ids[s] = true
+		}
+	}
+	if !ids["n.md:trait:0"] || !ids["n.md:trait:1"] {
+		t.Fatalf("ids %v args %+v", ids, got.Args)
 	}
 }
 
@@ -1038,5 +1058,56 @@ func TestMultiSetOverlaysEachRow(t *testing.T) {
 	}
 	if m.p().selectedRowID() != "projects/a" {
 		t.Fatalf("cursor %s", m.p().selectedRowID())
+	}
+}
+
+func TestAddTraitInvokesUpdate(t *testing.T) {
+	m, log := loadMutBrowse(t)
+	focusMain(&m)
+	m, _ = pressLeader(m, "a")
+	m, _ = m.update(key("a"))
+	if m.overlay != overlayPicker || m.pickerKind != pickerTraits {
+		t.Fatalf("overlay=%v kind=%v", m.overlay, m.pickerKind)
+	}
+	pickByID(&m, "done")
+	m, _ = m.update(key("enter"))
+	if m.overlay != overlayPicker || m.pickerKind != pickerValues {
+		t.Fatalf("bool picker overlay=%v kind=%v", m.overlay, m.pickerKind)
+	}
+	pickByID(&m, "true")
+	m, cmd := m.update(key("enter"))
+	m = flushMut(t, m, cmd)
+	got := log.last("update")
+	if got.Args["ref"] != "projects/a" || got.Args["trait"] != "done" || got.Args["value"] != "true" {
+		t.Fatalf("update %+v", got.Args)
+	}
+	if log.count("update") != 1 {
+		t.Fatalf("calls %d", log.count("update"))
+	}
+}
+
+func TestTraitExistsAndInvalidLineStatus(t *testing.T) {
+	m, _ := loadMutBrowse(t)
+	focusMain(&m)
+	exists := &api.ErrorInfo{
+		Code:       "TRAIT_EXISTS",
+		Message:    "trait '@due' already exists at notes/a.md:trait:2",
+		Suggestion: "Update the existing trait with: rvn update notes/a.md:trait:2 due <value>",
+		Details:    json.RawMessage(`{"existing_trait_ids":["notes/a.md:trait:2"]}`),
+	}
+	m, _ = m.update(mutateMsg{kind: mutTraitAdd, err: exists})
+	if !strings.Contains(m.errMsg, "TRAIT_EXISTS") || !strings.Contains(m.errMsg, "notes/a.md:trait:2") {
+		t.Fatalf("TRAIT_EXISTS errMsg %q", m.errMsg)
+	}
+
+	line := &api.ErrorInfo{
+		Code:       "INVALID_LINE",
+		Message:    "line 12 is inside a fenced code block",
+		Suggestion: "Set traits on body lines outside fenced code blocks",
+		Details:    json.RawMessage(`{"reason":"fenced_code","line":12}`),
+	}
+	m, _ = m.update(mutateMsg{kind: mutTraitAdd, err: line})
+	if !strings.Contains(m.errMsg, "INVALID_LINE") || !strings.Contains(m.errMsg, "fenced") {
+		t.Fatalf("INVALID_LINE errMsg %q", m.errMsg)
 	}
 }

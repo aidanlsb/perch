@@ -50,7 +50,7 @@ var Keymap = []Binding{
 	{"browse", "ctrl-p / space f", "fuzzy notes picker"},
 	{"browse", "space s", "full-text content search"},
 	{"browse", "space a", "actions (this view, then add trait / set field / capture / move / delete)"},
-	{"browse", "space a a", "add a trait to the cursor object"},
+	{"browse", "space a a", "add a trait to the selected row"},
 	{"browse", "space a s", "set a field on the cursor object"},
 	{"browse", "space n", "new object (pinned types, n type picker)"},
 	{"browse", "space S", "schema (add/rename type, field, trait)"},

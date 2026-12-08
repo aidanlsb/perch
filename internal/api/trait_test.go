@@ -45,3 +45,18 @@ func TestTraitSourceFallbacks(t *testing.T) {
 		t.Fatalf("path source %q", s)
 	}
 }
+
+func TestIsTraitID(t *testing.T) {
+	if !IsTraitID("daily/2026-12-06.md:trait:0") {
+		t.Fatal("trait id")
+	}
+	if IsTraitID("daily/2026-12-06.md:42") || IsTraitID("project/raven") || IsTraitID("file.md:trait:") || IsTraitID(":trait:0") {
+		t.Fatal("not a trait id")
+	}
+	if !AllTraitIDs([]string{"a.md:trait:0", "b.md:trait:1"}) {
+		t.Fatal("all trait ids")
+	}
+	if AllTraitIDs(nil) || AllTraitIDs([]string{"a.md:trait:0", "projects/a"}) {
+		t.Fatal("mixed should fail")
+	}
+}

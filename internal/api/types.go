@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"errors"
 	"strings"
 )
 
@@ -34,6 +35,120 @@ func (e *ErrorInfo) Error() string {
 		return e.Code + ": " + e.Message
 	}
 	return e.Message
+}
+
+// FormatError is a status-line message for a Raven invoke failure.
+// TRAIT_EXISTS includes details.existing_trait_ids; INVALID_LINE includes
+// details.reason (out_of_range, frontmatter, fenced_code, heading, blank).
+func FormatError(err error) string {
+	if err == nil {
+		return ""
+	}
+	var ei *ErrorInfo
+	if errors.As(err, &ei) && ei != nil {
+		switch ei.Code {
+		case "TRAIT_EXISTS":
+			return formatTraitExists(ei)
+		case "INVALID_LINE":
+			return formatInvalidLine(ei)
+		}
+		return ei.Error()
+	}
+	return err.Error()
+}
+
+func formatTraitExists(ei *ErrorInfo) string {
+	ids := detailStringSlice(ei.Details, "existing_trait_ids")
+	msg := strings.TrimSpace(ei.Message)
+	if msg == "" {
+		msg = "trait already exists"
+	}
+	if len(ids) > 0 && !containsAll(msg, ids) {
+		msg = msg + ": " + strings.Join(ids, ", ")
+	}
+	return withSuggestion("TRAIT_EXISTS", msg, ei.Suggestion)
+}
+
+func formatInvalidLine(ei *ErrorInfo) string {
+	msg := strings.TrimSpace(ei.Message)
+	reason := detailString(ei.Details, "reason")
+	if msg == "" {
+		msg = invalidLineReasonText(reason)
+	} else if reason != "" && !strings.Contains(strings.ToLower(msg), strings.ReplaceAll(reason, "_", " ")) {
+		if extra := invalidLineReasonText(reason); extra != "" && !strings.Contains(strings.ToLower(msg), strings.ToLower(extra)) {
+			msg = msg + " (" + extra + ")"
+		}
+	}
+	if msg == "" {
+		msg = "cannot set a trait on this line"
+	}
+	return withSuggestion("INVALID_LINE", msg, ei.Suggestion)
+}
+
+func invalidLineReasonText(reason string) string {
+	switch strings.TrimSpace(reason) {
+	case "out_of_range":
+		return "line is out of range"
+	case "frontmatter":
+		return "line is inside frontmatter"
+	case "fenced_code":
+		return "line is inside a fenced code block"
+	case "heading":
+		return "line is a heading"
+	case "blank":
+		return "line is blank"
+	}
+	return ""
+}
+
+func withSuggestion(code, msg, suggestion string) string {
+	if suggestion != "" {
+		return code + ": " + msg + " (" + suggestion + ")"
+	}
+	return code + ": " + msg
+}
+
+func detailString(raw json.RawMessage, key string) string {
+	if len(raw) == 0 {
+		return ""
+	}
+	var m map[string]any
+	if json.Unmarshal(raw, &m) != nil {
+		return ""
+	}
+	return ScalarString(m[key])
+}
+
+func detailStringSlice(raw json.RawMessage, key string) []string {
+	if len(raw) == 0 {
+		return nil
+	}
+	var m map[string]any
+	if json.Unmarshal(raw, &m) != nil {
+		return nil
+	}
+	switch v := m[key].(type) {
+	case []string:
+		return v
+	case []any:
+		out := make([]string, 0, len(v))
+		for _, item := range v {
+			if s := ScalarString(item); s != "" {
+				out = append(out, s)
+			}
+		}
+		return out
+	}
+	return nil
+}
+
+func containsAll(s string, parts []string) bool {
+	for _, p := range parts {
+		if p != "" && !strings.Contains(s, p) {
+			return false
+		}
+	}
+	return true
 }
 
 // Warning is a non-fatal Raven warning.

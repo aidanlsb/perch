@@ -266,6 +266,8 @@ func (m Model) applyConfirmed() (Model, tea.Cmd) {
 		return m.invokeSetBatch()
 	case mutTrait:
 		return m.invokeTraitBatch()
+	case mutTraitAdd:
+		return m.invokeTraitAddBatch()
 	case mutSchemaRenameType:
 		return m.invokeSchemaRenameType(true)
 	case mutSchemaRenameField:
@@ -294,9 +296,9 @@ func (m Model) applyUnset() (Model, tea.Cmd) {
 func (m Model) onMutate(msg mutateMsg) (Model, tea.Cmd) {
 	m.loading = false
 	if msg.err != nil {
-		m.errMsg = msg.err.Error()
+		m.errMsg = api.FormatError(msg.err)
 		if msg.kind == mutNew && m.form.active() {
-			m.form.err = msg.err.Error()
+			m.form.err = m.errMsg
 			m.overlay = overlayForm
 			m.status = m.form.err
 		}
@@ -382,6 +384,7 @@ func (m Model) onMutate(msg mutateMsg) (Model, tea.Cmd) {
 	case mutCapture:
 		return m.afterApplied("captured")
 	case mutTraitAdd:
+		m.rememberTraitOverlay(msg.data)
 		return m.afterApplied("added trait " + m.mut.traitName)
 	}
 	return m.afterApplied("ok")
@@ -519,6 +522,20 @@ func (m *Model) rememberSetOverlayFor(id string, fields map[string]any, data any
 }
 
 func (m *Model) rememberTraitOverlay(data any) {
+	if res, ok := data.(*api.UpdateTraitResult); ok && res != nil && len(res.Items) > 1 {
+		for _, it := range res.Items {
+			id := it.ID
+			if id == "" {
+				continue
+			}
+			val := it.NewValue
+			if val == "" {
+				val = m.mut.current
+			}
+			m.addOverlay(objectOverlay{id: id, fields: map[string]any{"value": val}})
+		}
+		return
+	}
 	m.rememberTraitOverlayFor(m.mut.traitID, data)
 }
 
@@ -535,6 +552,9 @@ func (m *Model) rememberTraitOverlayFor(id string, data any) {
 		if it.NewValue != "" {
 			val = it.NewValue
 		}
+	}
+	if id == "" {
+		return
 	}
 	m.addOverlay(objectOverlay{id: id, fields: map[string]any{"value": val}})
 }
@@ -635,15 +655,25 @@ func (m Model) invokeUnset(ref string, fields []string) (Model, tea.Cmd) {
 	})
 }
 
-func (m Model) invokeUpdateTrait(id, value string) (Model, tea.Cmd) {
+func (m Model) invokeUpdateTrait(ref, trait, value string) (Model, tea.Cmd) {
+	if trait == "" {
+		trait = m.mut.traitType
+	}
+	if trait == "" {
+		trait = m.mut.traitName
+	}
+	kind := m.mut.kind
+	if kind != mutTrait && kind != mutTraitAdd {
+		kind = mutTrait
+	}
 	m.overlay = overlayNone
 	m.loading = true
-	m.mut.kind = mutTrait
-	m.mut.restoreID = id
+	m.mut.kind = kind
+	m.mut.restoreID = ref
 	m.mut.promptBuf = value
 	c := m.client
-	return m, runMut(c, mutTrait, func(ctx context.Context) (any, error) {
-		return c.UpdateTrait(ctx, id, value)
+	return m, runMut(c, kind, func(ctx context.Context) (any, error) {
+		return c.UpdateTrait(ctx, ref, trait, value)
 	})
 }
 

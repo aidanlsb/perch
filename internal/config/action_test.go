@@ -15,7 +15,7 @@ kind = "list"
 key = "d"
 label = "done"
 invoke = "update"
-args = { value = "false" }
+args = { trait = "todo", value = "done" }
 after = "exit"
 
 [[views.todos.actions]]
@@ -50,7 +50,7 @@ open = { query = "trait:todo refs:{{id}}" }
 	if todos[0].Key != "d" || todos[0].Invoke != "update" || todos[0].After != AfterExit {
 		t.Fatalf("%+v", todos[0])
 	}
-	if todos[0].ArgStrings()["value"] != "false" {
+	if todos[0].ArgStrings()["trait"] != "todo" || todos[0].ArgStrings()["value"] != "done" {
 		t.Fatalf("args %+v", todos[0].Args)
 	}
 	if !todos[1].IsOpen() || todos[1].OpenView() != "projects" {
@@ -299,11 +299,11 @@ invoke = "not_a_real_command"
 
 func TestPrepareInvokeArgsInjectsIdentityAndSetFields(t *testing.T) {
 	row := Row{ID: "notes/a.md:trait:0", Fields: map[string]any{"status": "idea"}}
-	got, err := PrepareInvokeArgs("update", map[string]string{"value": "false"}, row)
+	got, err := PrepareInvokeArgs("update", map[string]string{"trait": "todo", "value": "done"}, row)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got["trait_id"] != "notes/a.md:trait:0" || got["value"] != "false" {
+	if got["ref"] != "notes/a.md:trait:0" || got["trait"] != "todo" || got["value"] != "done" {
 		t.Fatalf("%v", got)
 	}
 
@@ -333,7 +333,7 @@ func TestEncodeViewWritesActions(t *testing.T) {
 		Query:   "open-todos",
 		Present: Present{Kind: KindList},
 		Actions: []Action{
-			{Key: "d", Label: "done", Invoke: "update", Args: map[string]any{"value": "false"}, After: AfterExit},
+			{Key: "d", Label: "done", Invoke: "update", Args: map[string]any{"trait": "todo", "value": "done"}, After: AfterExit},
 			{Key: "t", Label: "todos", Open: &ActionOpen{Query: "trait:todo refs:{{id}}"}},
 		},
 	})
@@ -344,7 +344,7 @@ func TestEncodeViewWritesActions(t *testing.T) {
 		`[[views.todos.actions]]`,
 		`key = "d"`,
 		`invoke = "update"`,
-		`args = { value = "false" }`,
+		`args = { trait = "todo", value = "done" }`,
 		`after = "exit"`,
 		`open = { query = "trait:todo refs:{{id}}" }`,
 	} {

@@ -127,7 +127,7 @@ func (m Model) applyTraitValue(value string) (Model, tea.Cmd) {
 	if id == "" && len(ids) == 1 {
 		id = ids[0]
 	}
-	return m.invokeUpdateTrait(id, value)
+	return m.invokeUpdateTrait(id, m.mut.traitType, value)
 }
 
 func (m Model) invokeSetBatch() (Model, tea.Cmd) {
@@ -169,18 +169,43 @@ func (m Model) invokeUnsetBatch() (Model, tea.Cmd) {
 }
 
 func (m Model) invokeTraitBatch() (Model, tea.Cmd) {
+	return m.invokeUpdateWrites(mutTrait)
+}
+
+func (m Model) invokeTraitAddBatch() (Model, tea.Cmd) {
+	return m.invokeUpdateWrites(mutTraitAdd)
+}
+
+func (m Model) invokeUpdateWrites(kind mutKind) (Model, tea.Cmd) {
 	ids := m.mutIDs()
+	trait := strings.TrimSpace(m.mut.traitType)
+	if trait == "" {
+		trait = strings.TrimSpace(m.mut.traitName)
+	}
 	val := m.mut.current
 	if len(ids) <= 1 {
 		id := m.mut.traitID
+		if id == "" {
+			id = m.mut.ref
+		}
 		if id == "" && len(ids) == 1 {
 			id = ids[0]
 		}
-		return m.invokeUpdateTrait(id, val)
+		m.mut.kind = kind
+		return m.invokeUpdateTrait(id, trait, val)
+	}
+	if api.AllTraitIDs(ids) {
+		m.overlay = overlayNone
+		m.loading = true
+		m.mut.kind = kind
+		c := m.client
+		return m, runMut(c, kind, func(ctx context.Context) (any, error) {
+			return c.UpdateTraitBulk(ctx, ids, trait, val, true)
+		})
 	}
 	c := m.client
-	return m.invokeBatch(mutTrait, ids, func(ctx context.Context, id string) (any, error) {
-		return c.UpdateTrait(ctx, id, val)
+	return m.invokeBatch(kind, ids, func(ctx context.Context, id string) (any, error) {
+		return c.UpdateTrait(ctx, id, trait, val)
 	})
 }
 
@@ -300,6 +325,12 @@ func (m Model) onMutateBatch(msg mutateMsg) (Model, tea.Cmd) {
 		return m.finishBatch(msg, "reclassified")
 	case mutTrait:
 		return m.finishBatch(msg, "updated trait")
+	case mutTraitAdd:
+		label := "added trait"
+		if m.mut.traitName != "" {
+			label = "added trait " + m.mut.traitName
+		}
+		return m.finishBatch(msg, label)
 	case mutSet:
 		label := m.mut.field
 		if label == "" {
@@ -419,7 +450,7 @@ func reclassifyBatchText(items []batchItem) string {
 
 func (m *Model) rememberBatchItem(kind mutKind, it batchItem) {
 	switch kind {
-	case mutTrait:
+	case mutTrait, mutTraitAdd:
 		m.rememberTraitOverlayFor(it.ID, it.Data)
 	case mutSet:
 		if op, ok := m.boardOpFor(it.ID); ok {
@@ -489,7 +520,7 @@ func batchFailText(status string, failed []batchItem) string {
 		b.WriteString(it.ID)
 		b.WriteString(": ")
 		if it.Err != nil {
-			b.WriteString(it.Err.Error())
+			b.WriteString(api.FormatError(it.Err))
 		}
 		b.WriteByte('\n')
 	}

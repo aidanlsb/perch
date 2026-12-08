@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"fmt"
 	"strings"
 
 	"github.com/aidanlsb/perch/internal/config"
@@ -171,8 +172,8 @@ func (m Model) openCreateTypePicker() (Model, tea.Cmd) {
 }
 
 func (m Model) startAddTrait() (Model, tea.Cmd) {
-	obj := m.targetFileObject()
-	if obj == nil {
+	objs := m.actionObjects()
+	if len(objs) == 0 {
 		m.status = "no object"
 		return m, nil
 	}
@@ -181,13 +182,17 @@ func (m Model) startAddTrait() (Model, tea.Cmd) {
 		m.status = "no traits in schema"
 		return m, nil
 	}
-	restore := obj.ID
+	ids := make([]string, 0, len(objs))
+	for _, o := range objs {
+		ids = append(ids, o.ID)
+	}
+	restore := ids[0]
 	if p := m.focusedView(); p != nil {
 		if cur := p.selectedRowID(); cur != "" {
 			restore = cur
 		}
 	}
-	m.mut = mutState{kind: mutTraitAdd, ref: obj.ID, restoreID: restore, step: "trait"}
+	m.mut = mutState{kind: mutTraitAdd, ref: ids[0], targets: ids, restoreID: restore, step: "trait"}
 	return m.openTraitPicker(names)
 }
 
@@ -229,10 +234,27 @@ func (m Model) afterTraitPicked(name string) (Model, tea.Cmd) {
 	m.mut.current = strings.TrimSpace(ts.Default)
 	m.mut.optional = config.WidgetForType(ts.Type) == config.WidgetNone
 	if m.mut.optional || config.WidgetForType(ts.Type) == config.WidgetNone {
-		return m.invokeTraitAdd(m.mut.ref, name, "")
+		return m.applyTraitAdd("")
 	}
 	m.mut.step = "value"
 	return m.openValueWidget()
+}
+
+func (m Model) applyTraitAdd(value string) (Model, tea.Cmd) {
+	m.mut.current = value
+	ids := m.mutIDs()
+	if len(ids) > 1 {
+		name := m.mut.traitName
+		if name == "" {
+			name = m.mut.traitType
+		}
+		return m.openConfirm(fmt.Sprintf("set @%s on %d rows [enter/esc]", name, len(ids)))
+	}
+	ref := m.mut.ref
+	if ref == "" && len(ids) == 1 {
+		ref = ids[0]
+	}
+	return m.invokeTraitAdd(ref, m.mut.traitName, value)
 }
 
 func (m Model) invokeTraitAdd(ref, trait, value string) (Model, tea.Cmd) {
@@ -241,6 +263,6 @@ func (m Model) invokeTraitAdd(ref, trait, value string) (Model, tea.Cmd) {
 	m.mut.kind = mutTraitAdd
 	c := m.client
 	return m, runMut(c, mutTraitAdd, func(ctx context.Context) (any, error) {
-		return c.TraitAdd(ctx, ref, trait, value)
+		return c.UpdateTrait(ctx, ref, trait, value)
 	})
 }

@@ -393,7 +393,6 @@ var KnownInvokeCommands = map[string]struct{}{
 	"search": {}, "section_create": {}, "section_delete": {},
 	"section_move": {}, "section_rename": {},
 	"set": {}, "trash_empty": {}, "unset": {}, "update": {}, "write": {},
-	"trait_add": {},
 	"check_fix": {}, "reindex": {}, "skill_install": {}, "skill_remove": {},
 }
 
@@ -548,8 +547,11 @@ func injectIdentity(command string, args map[string]any, id string) {
 	}
 	switch command {
 	case "update":
-		setIfMissing(args, "trait_id", id)
-	case "set", "unset", "delete", "reclassify", "read", "backlinks", "trait_add":
+		if _, ok := args["trait_ids"]; ok {
+			return
+		}
+		setIfMissing(args, "ref", id)
+	case "set", "unset", "delete", "reclassify", "read", "backlinks":
 		setIfMissing(args, "reference", id)
 	case "move":
 		setIfMissing(args, "source", id)
