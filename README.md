@@ -47,7 +47,10 @@ the current screen, not the whole keymap. The footer packs the most
 relevant keys into the terminal width.
 
 Perch requires an `rvn api` that reports an index revision (`GET /v1/revision`,
-Raven PR 312). Older servers are a startup error. The TUI polls that endpoint
+Raven PR 312). Trait writes use Raven's create-or-replace `update` (PR 344),
+which needs Raven newer than the 0.2.0 release (not yet tagged). Older servers
+are a startup error when revision is missing; `update` against 0.2.0 fails
+because the old two-arg form is gone. The TUI polls that endpoint
 about once a second (`--poll-interval`, or `PERCH_POLL_INTERVAL`) and refreshes
 visible panels when the vault changes. Set `PERCH_DEBUG_LOG` to a file path
 to append a line for any command that takes longer than a second.
@@ -158,13 +161,13 @@ kind = "list"
 key = "d"
 label = "done"
 invoke = "update"
-args = { value = "false" }
+args = { trait = "todo", value = "done" }
 after = "exit"
 
 [[views.todos.actions]]
 key = "D"
 label = "due"
-invoke = "trait_add"
+invoke = "update"
 args = { trait = "due", value = "{{input.date}}" }
 inputs = [ { name = "date", schema = "trait:due", prompt = "Due date" } ]
 
@@ -265,9 +268,12 @@ view. `Space a` lists this view's actions first, then add trait / set
 field / capture / move / reclassify / delete. `Space n` is create.
 `Space S` is schema add/rename. `?` help and the footer list them too.
 
-Identity args are filled in when missing: `update` gets `trait_id`,
-`set`/`unset`/`delete`/`reclassify`/`trait_add` get `reference`, `move` gets
-`source`. Extra `set` keys become `fields-json`.
+Identity args are filled in when missing: `update` gets `ref` (the selected
+row identity: trait id, `file.md:N`, section, or object id),
+`set`/`unset`/`delete`/`reclassify` get `reference`, `move` gets
+`source`. Extra `set` keys become `fields-json`. Multi-select `update` on
+trait ids uses one bulk call (`trait_ids`, `trait`, `value`, `confirm`);
+other refs get one `update` per row.
 
 Exactly one of `type` or `query` is required on a view. Renderer keys
 (`kind`, `group_by`, `fields`, `sort`, `filter`, `granularity`) sit
@@ -492,7 +498,7 @@ into a fuzzy picker; it does not close it). Bare `q` quits from browse, Home, an
 | `ctrl-p` / `Space f` | Notes picker |
 | `Space s` | Full-text content search |
 | `Space a` | Actions menu (this view first, then add trait / set field / capture / move / delete) |
-| `Space a a` | Add a trait to the cursor object |
+| `Space a a` | Add a trait to the selected row (`update`) |
 | `Space a s` | Set a field on the cursor object |
 | `Space n` | New object: pinned `[create.keys]`, `n` type picker |
 | `Space S` | Schema: add/rename type, field, trait |
@@ -626,20 +632,13 @@ referencing line.
    session `editor` / `editor_mode` and `vault_path` + `data.path`.
 2. **Query sort.** There is no `sort:` in RQL yet. Perch sorts
    client-side from the view `sort` field.
-3. **`trait_add` is not a Raven command yet.** There is no invoke that
-   adds a trait to an object (existing `update` only changes the value of
-   an existing trait id). Perch's todos `@due` example and
-   `KnownInvokeCommands` use `trait_add` as the intended command:
 
-   - **command:** `trait_add`
-   - **args:** `reference` (object id, path, or `file.md:trait:N`),
-     `trait` (name), `value` (omit for valueless traits)
-   - **behavior:** if `reference` is a trait id, add or replace on that
-     line; if it is an object id, add on the object's primary/content
-     line. An existing same-name trait on that line is replaced.
-   - **identity:** Perch injects `reference` from the row id when missing.
-
-   Do not work around this with `write` or raw file edits.
+Closed by Raven PR 344 (consumed here): `update` is create-or-replace
+(`ref`, `trait`, optional `value`; bulk `trait_ids` + `confirm`). Perch's
+Space a add-trait, `x`/`s` on trait rows, and the todos done/due examples
+all use `update`. `TRAIT_EXISTS` (`details.existing_trait_ids`) and
+`INVALID_LINE` (`details.reason`) surface as status messages. Needs Raven
+newer than 0.2.0.
 
 Closed by Raven PR 308 (consumed here): `GET /v1/session` `daily`, `query`
 `inputs` for saved-query args, and the paginated `objects` corpus.

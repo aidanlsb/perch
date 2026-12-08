@@ -143,12 +143,21 @@ func TestMutationClientCommands(t *testing.T) {
 		t.Fatalf("unset args %+v", last.Args)
 	}
 
-	up, err := c.UpdateTrait(ctx, "p.md:trait:1", "true")
+	up, err := c.UpdateTrait(ctx, "p.md:trait:1", "todo", "true")
 	if err != nil || up.Modified != 1 || len(up.Items) != 1 || up.Items[0].NewValue != "true" {
 		t.Fatalf("update %v %+v", err, up)
 	}
-	if last.Command != "update" || last.Args["trait_id"] != "p.md:trait:1" || last.Args["value"] != "true" {
+	if last.Command != "update" || last.Args["ref"] != "p.md:trait:1" || last.Args["trait"] != "todo" || last.Args["value"] != "true" {
 		t.Fatalf("update args %+v", last.Args)
+	}
+
+	bulk, err := c.UpdateTraitBulk(ctx, []string{"p.md:trait:1", "q.md:trait:0"}, "todo", "done", true)
+	if err != nil || bulk.Modified != 1 {
+		t.Fatalf("bulk %v %+v", err, bulk)
+	}
+	ids, _ := last.Args["trait_ids"].([]any)
+	if last.Command != "update" || last.Args["trait"] != "todo" || last.Args["value"] != "done" || last.Args["confirm"] != true || len(ids) != 2 {
+		t.Fatalf("bulk args %+v", last.Args)
 	}
 
 	nw, err := c.NewObject(ctx, "project", "N", map[string]any{"status": "idea"})

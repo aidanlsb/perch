@@ -99,13 +99,13 @@ kind = "list"
 key = "d"
 label = "done"
 invoke = "update"
-args = { value = "false" }
+args = { trait = "todo", value = "done" }
 after = "exit"
 
 [[views.todos.actions]]
 key = "D"
 label = "due"
-invoke = "trait_add"
+invoke = "update"
 args = { trait = "due", value = "{{input.date}}" }
 inputs = [ { name = "date", schema = "trait:due", prompt = "Due date" } ]
 

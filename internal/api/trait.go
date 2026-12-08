@@ -16,9 +16,42 @@ const (
 // Content is the primary readable text; the rest is source context.
 var TraitListColumns = []string{colContent, colTraitType, colValue, colSource}
 
+const traitIDMarker = ":trait:"
+
 // IsTrait reports whether this row came from a trait query.
 func (o Object) IsTrait() bool {
 	return strings.EqualFold(strings.TrimSpace(o.Kind), "trait")
+}
+
+// IsTraitID reports whether ref is a Raven trait id (`file.md:trait:N`).
+func IsTraitID(ref string) bool {
+	i := strings.LastIndex(ref, traitIDMarker)
+	if i <= 0 || i+len(traitIDMarker) >= len(ref) {
+		return false
+	}
+	n := ref[i+len(traitIDMarker):]
+	if n == "" {
+		return false
+	}
+	for _, r := range n {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+// AllTraitIDs reports whether every id is a trait id. Empty is false.
+func AllTraitIDs(ids []string) bool {
+	if len(ids) == 0 {
+		return false
+	}
+	for _, id := range ids {
+		if !IsTraitID(id) {
+			return false
+		}
+	}
+	return true
 }
 
 // TraitTitle is the primary label for a trait row: cleaned content when

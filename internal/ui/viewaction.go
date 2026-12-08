@@ -236,6 +236,9 @@ func (m Model) invokeCustom(byID map[string]api.Object) (Model, tea.Cmd) {
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), batchBudget(n))
 		defer cancel()
+		if strings.TrimSpace(act.Invoke) == "update" && api.AllTraitIDs(ids) && len(ids) > 1 {
+			return invokeCustomUpdateBulk(ctx, c, kind, act, ids, byID, m.mut.inputVals, dry)
+		}
 		items := make([]batchItem, 0, n)
 		for _, id := range ids {
 			if err := ctx.Err(); err != nil {
@@ -263,6 +266,56 @@ func (m Model) invokeCustom(byID map[string]api.Object) (Model, tea.Cmd) {
 		}
 		return mutateMsg{kind: kind, batch: items}
 	}
+}
+
+func invokeCustomUpdateBulk(ctx context.Context, c *api.Client, kind mutKind, act config.Action, ids []string, byID map[string]api.Object, inputs map[string]string, dry bool) mutateMsg {
+	obj, ok := byID[ids[0]]
+	if !ok {
+		obj = api.Object{ID: ids[0]}
+	}
+	row := actionRow(obj)
+	row.Inputs = actInputs(act, inputs)
+	args, err := config.PrepareInvokeArgs(act.Invoke, act.ArgStrings(), row)
+	if err != nil {
+		return mutateMsg{kind: kind, err: err}
+	}
+	delete(args, "ref")
+	delete(args, "trait_id")
+	args["trait_ids"] = ids
+	args["confirm"] = !dry
+	itemCtx, itemCancel := context.WithTimeout(ctx, perInvokeTimeout)
+	data, err := invokeCustomCommand(itemCtx, c, act.Invoke, args)
+	itemCancel()
+	if err != nil {
+		return mutateMsg{kind: kind, err: err}
+	}
+	items := expandCustomUpdateItems(ids[0], args, data)
+	return mutateMsg{kind: kind, batch: items}
+}
+
+func expandCustomUpdateItems(fallbackID string, args map[string]any, data any) []batchItem {
+	res, ok := data.(customResult)
+	if !ok {
+		return []batchItem{{ID: fallbackID, Data: data}}
+	}
+	ur, ok := res.Raw.(*api.UpdateTraitResult)
+	if !ok || ur == nil || len(ur.Items) == 0 {
+		return []batchItem{{ID: fallbackID, Data: data}}
+	}
+	items := make([]batchItem, 0, len(ur.Items))
+	for _, it := range ur.Items {
+		id := it.ID
+		if id == "" {
+			continue
+		}
+		one := *ur
+		one.Items = []api.UpdateTraitItem{it}
+		items = append(items, batchItem{ID: id, Data: customResult{Args: args, Raw: &one}})
+	}
+	if len(items) == 0 {
+		return []batchItem{{ID: fallbackID, Data: data}}
+	}
+	return items
 }
 
 type customResult struct {

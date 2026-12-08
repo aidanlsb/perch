@@ -160,13 +160,13 @@ kind = "list"
 key = "d"
 label = "done"
 invoke = "update"
-args = { value = "false" }
+args = { trait = "todo", value = "done" }
 after = "exit"
 
 [[views.todos.actions]]
 key = "D"
 label = "due"
-invoke = "trait_add"
+invoke = "update"
 args = { trait = "due", value = "{{input.date}}" }
 inputs = [ { name = "date", schema = "trait:due", prompt = "Due date" } ]
 
@@ -193,10 +193,14 @@ open = { query = "trait:todo refs:{{id}}" }
 ```
 
 - `invoke` is a `POST /v1/invoke` command (`update`, `set`, `unset`,
-  `delete`, `trait_add`, …). Missing identity args are filled from the
-  row: `update` gets `trait_id`, `set`/`unset`/`delete`/`reclassify` /
-  `trait_add` get `reference`, `move` gets `source`. Extra `set` keys
-  become `fields-json`.
+  `delete`, …). Missing identity args are filled from the
+  row: `update` gets `ref`, `set`/`unset`/`delete`/`reclassify`
+  get `reference`, `move` gets `source`. Extra `set` keys
+  become `fields-json`. Trait writes are create-or-replace `update`
+  (`ref`, `trait`, optional `value`); several trait ids use one bulk
+  call (`trait_ids`, `trait`, `value`, `confirm`). Needs Raven newer
+  than 0.2.0 (PR 344). `TRAIT_EXISTS` and `INVALID_LINE` are status
+  errors.
 - `create = { type, fields }` opens the create form with templated
   prefills. It binds only the declared key. `Space n` is still available.
 - `open.query` is inline RQL (the one exception to "no RQL in config").

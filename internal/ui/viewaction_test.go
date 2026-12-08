@@ -22,20 +22,20 @@ kind = "list"
 key = "d"
 label = "done"
 invoke = "update"
-args = { value = "false" }
+args = { trait = "todo", value = "done" }
 
 [[views.todos.actions]]
 key = "x"
 label = "done and quit"
 invoke = "update"
-args = { value = "false" }
+args = { trait = "todo", value = "done" }
 after = "exit"
 
 [[views.todos.actions]]
 key = "n"
 label = "done stay"
 invoke = "update"
-args = { value = "false" }
+args = { trait = "todo", value = "done" }
 after = "none"
 
 [[views.todos.actions]]
@@ -120,7 +120,7 @@ func TestCustomInvokeSingle(t *testing.T) {
 		t.Fatalf("overlay %v", m.overlay)
 	}
 	got := log.last("update")
-	if got.Args["trait_id"] != "notes/a.md:trait:0" || got.Args["value"] != "false" {
+	if got.Args["ref"] != "notes/a.md:trait:0" || got.Args["trait"] != "todo" || got.Args["value"] != "done" {
 		t.Fatalf("update %+v", got.Args)
 	}
 	if log.count("update") != 1 {
@@ -146,20 +146,27 @@ func TestCustomInvokeMultiConfirmsOnce(t *testing.T) {
 	}
 	m, cmd = m.update(key("enter"))
 	m = flushMut(t, m, cmd)
-	if log.count("update") != 2 {
-		t.Fatalf("sequential updates %d", log.count("update"))
+	if log.count("update") != 1 {
+		t.Fatalf("bulk updates %d", log.count("update"))
+	}
+	got := log.last("update")
+	if got.Args["trait"] != "todo" || got.Args["value"] != "done" || got.Args["confirm"] != true {
+		t.Fatalf("bulk args %+v", got.Args)
 	}
 	ids := map[string]bool{}
-	log.mu.Lock()
-	for _, c := range log.calls {
-		if c.Command == "update" {
-			id, _ := c.Args["trait_id"].(string)
-			ids[id] = true
+	switch raw := got.Args["trait_ids"].(type) {
+	case []any:
+		for _, v := range raw {
+			s, _ := v.(string)
+			ids[s] = true
+		}
+	case []string:
+		for _, s := range raw {
+			ids[s] = true
 		}
 	}
-	log.mu.Unlock()
 	if !ids["notes/a.md:trait:0"] || !ids["notes/b.md:trait:1"] {
-		t.Fatalf("ids %v", ids)
+		t.Fatalf("ids %v args %+v", ids, got.Args)
 	}
 }
 
@@ -293,7 +300,7 @@ func TestLayoutPanelInheritsViewActions(t *testing.T) {
 	}
 	m, cmd := m.update(key("d"))
 	m = flushMut(t, m, cmd)
-	if log.last("update").Args["trait_id"] != "notes/a.md:trait:0" {
+	if log.last("update").Args["ref"] != "notes/a.md:trait:0" {
 		t.Fatalf("%+v", log.last("update"))
 	}
 }
@@ -308,12 +315,12 @@ func TestCustomPartialFailureReports(t *testing.T) {
 			_ = json.Unmarshal(body, &req)
 			if req.Command == "update" {
 				log.add(req)
-				id, _ := req.Args["trait_id"].(string)
+				id, _ := req.Args["ref"].(string)
 				if strings.Contains(id, "/b") {
 					writeErr(w, "NO", "blocked")
 					return
 				}
-				writeOK(w, map[string]any{"action": "update_traits", "items": []any{map[string]any{
+				writeOK(w, map[string]any{"action": "update-trait", "items": []any{map[string]any{
 					"id": id, "new_value": req.Args["value"], "status": "modified",
 				}}, "total": 1, "modified": 1})
 				return
@@ -334,8 +341,8 @@ func TestCustomPartialFailureReports(t *testing.T) {
 	m, _ = m.update(queryMsg{
 		gen: m.p().gen, pane: m.p().id,
 		objects: []api.Object{
-			{ID: "notes/a.md:trait:0", Kind: "trait", Fields: map[string]any{"value": "true"}},
-			{ID: "notes/b.md:trait:1", Kind: "trait", Fields: map[string]any{"value": "true"}},
+			{ID: "notes/a", Fields: map[string]any{"value": "true"}},
+			{ID: "notes/b", Fields: map[string]any{"value": "true"}},
 		},
 	})
 	focusMain(&m)
@@ -355,7 +362,7 @@ const dueActionCfg = actionCfg + `
 [[views.todos.actions]]
 key = "D"
 label = "due"
-invoke = "trait_add"
+invoke = "update"
 args = { trait = "due", value = "{{input.date}}" }
 inputs = [ { name = "date", schema = "trait:due", prompt = "Due date" } ]
 `
@@ -414,12 +421,12 @@ func TestActionInputDatePickerThenInvoke(t *testing.T) {
 	}
 	m, cmd = m.update(key("enter"))
 	m = flushMut(t, m, cmd)
-	got := log.last("trait_add")
-	if got.Args["reference"] != "notes/a.md:trait:0" || got.Args["trait"] != "due" || got.Args["value"] != "2026-12-06" {
-		t.Fatalf("trait_add %+v", got.Args)
+	got := log.last("update")
+	if got.Args["ref"] != "notes/a.md:trait:0" || got.Args["trait"] != "due" || got.Args["value"] != "2026-12-06" {
+		t.Fatalf("update %+v", got.Args)
 	}
-	if log.count("trait_add") != 1 {
-		t.Fatalf("calls %d", log.count("trait_add"))
+	if log.count("update") != 1 {
+		t.Fatalf("calls %d", log.count("update"))
 	}
 }
 
@@ -446,27 +453,32 @@ func TestActionInputOnceThenMultiInvoke(t *testing.T) {
 	if m.overlay != overlayConfirm {
 		t.Fatalf("multi should confirm, overlay=%v", m.overlay)
 	}
-	if log.count("trait_add") != 0 {
+	if log.count("update") != 0 {
 		t.Fatal("should not invoke before confirm")
 	}
 	m, cmd = m.update(key("enter"))
 	m = flushMut(t, m, cmd)
-	if log.count("trait_add") != 2 {
-		t.Fatalf("sequential trait_add %d", log.count("trait_add"))
+	if log.count("update") != 1 {
+		t.Fatalf("bulk update %d", log.count("update"))
 	}
-	log.mu.Lock()
-	defer log.mu.Unlock()
-	seen := map[string]string{}
-	for _, c := range log.calls {
-		if c.Command != "trait_add" {
-			continue
+	got := log.last("update")
+	if got.Args["trait"] != "due" || got.Args["value"] != "2026-12-09" || got.Args["confirm"] != true {
+		t.Fatalf("bulk %+v", got.Args)
+	}
+	seen := map[string]bool{}
+	switch raw := got.Args["trait_ids"].(type) {
+	case []any:
+		for _, v := range raw {
+			s, _ := v.(string)
+			seen[s] = true
 		}
-		id, _ := c.Args["reference"].(string)
-		val, _ := c.Args["value"].(string)
-		seen[id] = val
+	case []string:
+		for _, s := range raw {
+			seen[s] = true
+		}
 	}
-	if seen["notes/a.md:trait:0"] != "2026-12-09" || seen["notes/b.md:trait:1"] != "2026-12-09" {
-		t.Fatalf("values %v", seen)
+	if !seen["notes/a.md:trait:0"] || !seen["notes/b.md:trait:1"] {
+		t.Fatalf("ids %v args %+v", seen, got.Args)
 	}
 }
 
@@ -483,7 +495,7 @@ func TestActionInputEscCancels(t *testing.T) {
 	if m.overlay != overlayNone || m.mut.kind != mutNone {
 		t.Fatalf("overlay=%v mut=%s", m.overlay, m.mut.kind)
 	}
-	if log.count("trait_add") != 0 {
-		t.Fatalf("writes %d", log.count("trait_add"))
+	if log.count("update") != 0 {
+		t.Fatalf("writes %d", log.count("update"))
 	}
 }

@@ -508,7 +508,7 @@ func (m Model) keysPicker(msg tea.KeyMsg) (Model, tea.Cmd) {
 	if m.pickerKind == pickerActions {
 		switch key {
 		case "a":
-			return m.runAction("trait_add")
+			return m.runAction("add_trait")
 		case "s":
 			return m.runAction("set")
 		}

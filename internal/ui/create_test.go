@@ -402,10 +402,10 @@ func TestActionsAddTraitAndSetField(t *testing.T) {
 	}
 	foundTrait, foundSet := false, false
 	for _, it := range m.pickerAll {
-		if it.ID == "trait_add" {
+		if it.ID == "add_trait" {
 			foundTrait = true
 			if it.Sub != "a" {
-				t.Fatalf("trait_add sub %q", it.Sub)
+				t.Fatalf("add_trait sub %q", it.Sub)
 			}
 		}
 		if it.ID == "set" {

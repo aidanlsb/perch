@@ -17,7 +17,7 @@ kind = "list"
 [[views.todos.actions]]
 key = "D"
 label = "due"
-invoke = "trait_add"
+invoke = "update"
 args = { trait = "due", value = "{{input.date}}" }
 inputs = [ { name = "date", schema = "trait:due", prompt = "Due date" } ]
 
@@ -36,7 +36,7 @@ inputs = [ { name = "note", kind = "text", prompt = "Note", default = "{{value}}
 	if len(acts) != 2 {
 		t.Fatalf("actions %d", len(acts))
 	}
-	if acts[0].Invoke != "trait_add" || len(acts[0].Inputs) != 1 {
+	if acts[0].Invoke != "update" || len(acts[0].Inputs) != 1 {
 		t.Fatalf("%+v", acts[0])
 	}
 	in := acts[0].Inputs[0]
@@ -174,7 +174,7 @@ kind = "list"
 [[views.todos.actions]]
 key = "D"
 label = "due"
-invoke = "trait_add"
+invoke = "update"
 args = { trait = "due", value = "{{input.date}}" }
 inputs = [ { name = "date", schema = "trait:due" } ]
 [[views.todos.actions]]
@@ -186,7 +186,7 @@ inputs = [ { name = "status", schema = "field:project.status" } ]
 [[views.todos.actions]]
 key = "x"
 label = "ghost"
-invoke = "trait_add"
+invoke = "update"
 args = { trait = "ghost", value = "{{input.g}}" }
 inputs = [ { name = "g", schema = "trait:ghost" } ]
 `)
@@ -346,11 +346,11 @@ func TestResolveDefaultSchemaThenOverride(t *testing.T) {
 
 func TestPrepareInvokeArgsWithInputs(t *testing.T) {
 	row := Row{ID: "notes/a.md:trait:0", Inputs: map[string]string{"date": "2026-12-10"}}
-	got, err := PrepareInvokeArgs("trait_add", map[string]string{"trait": "due", "value": "{{input.date}}"}, row)
+	got, err := PrepareInvokeArgs("update", map[string]string{"trait": "due", "value": "{{input.date}}"}, row)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got["reference"] != "notes/a.md:trait:0" || got["trait"] != "due" || got["value"] != "2026-12-10" {
+	if got["ref"] != "notes/a.md:trait:0" || got["trait"] != "due" || got["value"] != "2026-12-10" {
 		t.Fatalf("%v", got)
 	}
 }
@@ -360,7 +360,7 @@ func TestEncodeViewWritesInputs(t *testing.T) {
 		Query:   "open-todos",
 		Present: Present{Kind: KindList},
 		Actions: []Action{{
-			Key: "D", Label: "due", Invoke: "trait_add",
+			Key: "D", Label: "due", Invoke: "update",
 			Args:   map[string]any{"trait": "due", "value": "{{input.date}}"},
 			Inputs: []ActionInput{{Name: "date", Schema: "trait:due", Prompt: "Due date"}},
 		}},
@@ -369,7 +369,7 @@ func TestEncodeViewWritesInputs(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
-		`invoke = "trait_add"`,
+		`invoke = "update"`,
 		`{{input.date}}`,
 		`schema = "trait:due"`,
 		`name = "date"`,

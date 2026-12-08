@@ -153,7 +153,7 @@ func (m Model) startTraitFast(obj api.Object) (Model, tea.Cmd) {
 		m.mut.current = val
 		return m.openConfirm(fmt.Sprintf("set trait → %s on %d rows [enter/esc]", val, len(ids)))
 	}
-	return m.invokeUpdateTrait(objs[0].ID, val)
+	return m.invokeUpdateTrait(objs[0].ID, tt, val)
 }
 
 func traitToggleValue(ts api.TraitSchema, current string) (string, bool) {
@@ -602,7 +602,7 @@ func (m Model) commitValue(raw string) (Model, tea.Cmd) {
 	case mutTrait:
 		return m.applyTraitValue(raw)
 	case mutTraitAdd:
-		return m.invokeTraitAdd(m.mut.ref, m.mut.traitName, raw)
+		return m.applyTraitAdd(raw)
 	case mutSet:
 		val, err := api.CoerceFieldValue(m.mut.schema.Type, raw)
 		if err != nil {

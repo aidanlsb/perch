@@ -27,21 +27,27 @@ type UnsetResult struct {
 	Modified      bool           `json:"modified"`
 }
 
-// UpdateTraitResult is the `update` success payload.
+// UpdateTraitResult is the `update` success (or dry-run preview) payload.
 type UpdateTraitResult struct {
+	Preview  bool              `json:"preview"`
 	Action   string            `json:"action"`
 	Items    []UpdateTraitItem `json:"items"`
 	Total    int               `json:"total"`
 	Modified int               `json:"modified"`
+	Skipped  int               `json:"skipped"`
+	Errors   int               `json:"errors"`
 }
 
 // UpdateTraitItem is one trait row in an `update` payload.
 type UpdateTraitItem struct {
 	ID        string `json:"id"`
+	FilePath  string `json:"file_path"`
+	Line      int    `json:"line"`
 	TraitType string `json:"trait_type"`
 	OldValue  string `json:"old_value"`
 	NewValue  string `json:"new_value"`
 	Status    string `json:"status"`
+	Added     bool   `json:"added"`
 }
 
 // NewObjectResult is the `new` success payload.
@@ -183,29 +189,40 @@ func (c *Client) UnsetFields(ctx context.Context, ref string, fields []string) (
 	return &out, nil
 }
 
-// UpdateTrait invokes `update` for a trait row id (`file.md:trait:N`).
-func (c *Client) UpdateTrait(ctx context.Context, traitID, value string) (*UpdateTraitResult, error) {
+// UpdateTrait invokes `update` for one ref: create-or-replace the named
+// trait. ref is a trait id, `file.md:N`, section `file#slug`, or object id.
+// Empty value is omitted (valueless traits). Applies immediately.
+func (c *Client) UpdateTrait(ctx context.Context, ref, trait, value string) (*UpdateTraitResult, error) {
+	args := map[string]any{
+		"ref":   ref,
+		"trait": trait,
+	}
+	if strings.TrimSpace(value) != "" {
+		args["value"] = strings.TrimSpace(value)
+	}
 	var out UpdateTraitResult
-	err := c.invokeDecode(ctx, "update", map[string]any{
-		"trait_id": traitID,
-		"value":    value,
-	}, &out)
-	if err != nil {
+	if err := c.invokeDecode(ctx, "update", args, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
 }
 
-// TraitAdd invokes `trait_add`. Empty value is omitted (valueless traits).
-func (c *Client) TraitAdd(ctx context.Context, ref, trait, value string) (map[string]any, error) {
+// UpdateTraitBulk invokes `update` with trait_ids. confirm=false is a preview;
+// confirm=true applies. Empty value is omitted (valueless traits).
+func (c *Client) UpdateTraitBulk(ctx context.Context, traitIDs []string, trait, value string, confirm bool) (*UpdateTraitResult, error) {
 	args := map[string]any{
-		"reference": ref,
+		"trait_ids": traitIDs,
 		"trait":     trait,
+		"confirm":   confirm,
 	}
 	if strings.TrimSpace(value) != "" {
 		args["value"] = strings.TrimSpace(value)
 	}
-	return c.invokeMap(ctx, "trait_add", args)
+	var out UpdateTraitResult
+	if err := c.invokeDecode(ctx, "update", args, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
 }
 
 // NewObject invokes `new`.

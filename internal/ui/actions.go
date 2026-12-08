@@ -43,7 +43,7 @@ func (m Model) openActionsPicker() (Model, tea.Cmd) {
 		})
 	}
 	items = append(items,
-		pickItem{Kind: pickerActions, Label: "Add trait to object…", ID: "trait_add", Sub: "a"},
+		pickItem{Kind: pickerActions, Label: "Add trait to object…", ID: "add_trait", Sub: "a"},
 		pickItem{Kind: pickerActions, Label: "Set / edit field…", ID: "set", Sub: "s"},
 		pickItem{Kind: pickerActions, Label: "Quick capture (add)…", ID: "capture"},
 		pickItem{Kind: pickerActions, Label: "Move / rename object…", ID: "move"},
@@ -59,7 +59,7 @@ func (m Model) openActionsPicker() (Model, tea.Cmd) {
 func (m Model) runAction(id string) (Model, tea.Cmd) {
 	var cmd tea.Cmd
 	switch id {
-	case "trait_add":
+	case "add_trait":
 		m, cmd = m.startAddTrait()
 	case "set":
 		m, cmd = m.startSet()
