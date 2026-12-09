@@ -59,6 +59,7 @@ const (
 	pickerSearch
 	pickerNav
 	pickerActions
+	pickerTrash
 	pickerFields
 	pickerValues
 	pickerRefs
@@ -252,6 +253,8 @@ type Model struct {
 
 	form    createForm
 	created createdToast
+
+	lastTrash []string
 }
 
 type objectOverlay struct {

@@ -66,6 +66,8 @@ func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
 		return m.onMutate(msg)
 	case dailyNoteMsg:
 		return m.onDailyNote(msg)
+	case trashListMsg:
+		return m.onTrashList(msg)
 	case tea.KeyMsg:
 		return m.onKey(msg)
 	}

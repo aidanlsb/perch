@@ -1,8 +1,7 @@
 ◈ perch  home › dash › todos                                                    
 ╭─ ▸ todos · list · 1/1 ───────────────────────────────────────────────────────╮
 │   content                                                trait  value  source│
-│▸  pay rent                                               todo   true   n.md:3│
-│     ╭─ actions  9/9 ───────────────────────────────────────────────────╮     │
+│▸  pa╭─ actions  10/10 ─────────────────────────────────────────────────╮.md:3│
 │     │▸ █                                                               │     │
 │     │ ▸ done                                               d · update  │     │
 │     │   done and quit                                      x · update  │     │
@@ -13,6 +12,7 @@
 │     │   Move / rename object…                                          │     │
 │     │   Reclassify object…                                             │     │
 │     │   Delete object to trash…                                        │     │
+│     │   Trash…                                                      t  │     │
 │     ╰──────────────────────────────────────────────────────────────────╯     │
 │                                                                              │
 │                                                                              │
@@ -21,4 +21,4 @@
 │                                                                              │
 │                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-j/k  a trait  s set  enter  esc                                                 
+j/k  a trait  s set  t trash  enter  esc                                        

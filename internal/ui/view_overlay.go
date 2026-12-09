@@ -23,6 +23,8 @@ func (m Model) pickerTitle() string {
 		title = "search"
 	case pickerActions:
 		title = "actions"
+	case pickerTrash:
+		title = "trash"
 	case pickerFields:
 		title = "fields"
 	case pickerValues:

@@ -18,6 +18,7 @@ const (
 	mutMove              mutKind = "move"
 	mutReclassify        mutKind = "reclassify"
 	mutDelete            mutKind = "delete"
+	mutRestore           mutKind = "restore"
 	mutSchemaAddType     mutKind = "schema_add_type"
 	mutSchemaAddField    mutKind = "schema_add_field"
 	mutSchemaAddTrait    mutKind = "schema_add_trait"
@@ -263,6 +264,12 @@ func (m Model) applyConfirmed() (Model, tea.Cmd) {
 			return m.invokeDeleteBatch()
 		}
 		return m.invokeDelete()
+	case mutRestore:
+		m.mut.dryRun = false
+		if m.isMulti() {
+			return m.invokeRestoreBatch()
+		}
+		return m.invokeRestore()
 	case mutMove:
 		m.mut.dryRun = false
 		if m.isMulti() {

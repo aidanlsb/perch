@@ -50,6 +50,7 @@ const (
 	cmdSelectAll
 	cmdSet
 	cmdTraitFast
+	cmdRestoreLast
 	cmdBoardLeft
 	cmdBoardRight
 	cmdUnwind
@@ -183,6 +184,8 @@ func (m Model) execCmd(cmd keyCmd, msg tea.KeyMsg) (Model, tea.Cmd) {
 		return m.startSet()
 	case cmdTraitFast:
 		return m.keysTraitFast()
+	case cmdRestoreLast:
+		return m.restoreLastTrash()
 	case cmdBoardLeft:
 		return m.moveBoardCard(-1)
 	case cmdBoardRight:

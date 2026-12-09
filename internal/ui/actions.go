@@ -48,6 +48,7 @@ func (m Model) openActionsPicker() (Model, tea.Cmd) {
 		pickItem{Kind: pickerActions, Label: "Move / rename object…", ID: "move"},
 		pickItem{Kind: pickerActions, Label: "Reclassify object…", ID: "reclassify"},
 		pickItem{Kind: pickerActions, Label: "Delete object to trash…", ID: "delete"},
+		pickItem{Kind: pickerActions, Label: "Trash…", ID: "trash", Sub: "t"},
 	)
 	m.pickerAll = items
 	m.refilterPicker()
@@ -68,6 +69,8 @@ func (m Model) runAction(id string) (Model, tea.Cmd) {
 		m, cmd = m.startReclassify()
 	case "delete":
 		m, cmd = m.startDelete()
+	case "trash":
+		m, cmd = m.startTrashView()
 	default:
 		if strings.HasPrefix(id, customActionPrefix) {
 			key := strings.TrimPrefix(id, customActionPrefix)

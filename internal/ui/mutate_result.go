@@ -35,7 +35,27 @@ func (m Model) onMutate(msg mutateMsg) (Model, tea.Cmd) {
 			m.mut.dryRun = false
 			return m.openConfirm(fmt.Sprintf("Move %s to trash? (%d backlinks) [enter/esc]", id, n))
 		}
-		return m.afterApplied("trashed " + m.mut.ref)
+		ids := m.mut.targets
+		if len(ids) == 0 && m.mut.ref != "" {
+			ids = []string{m.mut.ref}
+		}
+		m.rememberLastTrash(ids)
+		return m.afterApplied(trashAppliedStatus(m.lastTrash))
+	case mutRestore:
+		res, _ := msg.data.(*api.RestoreResult)
+		if res != nil && (res.Preview || m.mut.dryRun) {
+			m.mut.dryRun = false
+			path := res.RestorePath
+			if path == "" {
+				path = res.Reference
+			}
+			if path == "" {
+				path = m.mut.ref
+			}
+			return m.openConfirm(fmt.Sprintf("Restore %s → %s? [enter/esc]", m.mut.ref, path))
+		}
+		m.lastTrash = nil
+		return m.afterApplied("restored " + m.mut.ref)
 	case mutMove:
 		res, _ := msg.data.(*api.MoveResult)
 		if m.mut.dryRun && res != nil {
