@@ -163,7 +163,7 @@ func (m Model) openActionRef(res config.ResolvedInput) (Model, tea.Cmd) {
 		m.pickerHit = nil
 		m.status = res.Input.PromptLabel()
 		gen := m.nextGen()
-		return m, fetchQuery(m.client, inputRefPane, gen, q.Query, "", m.queryLimit, api.TypeSchema{}, nil)
+		return m, fetchQuery(m.client, inputRefPane, gen, q.Query, "", m.queryLimit, 0, api.TypeSchema{}, nil)
 	}
 	return m.openRefPicker()
 }

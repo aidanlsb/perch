@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -278,7 +279,7 @@ func TestClientHealthSchemaInvoke(t *testing.T) {
 		t.Fatalf("saved %v %+v", err, qs)
 	}
 
-	_, _, err = c.QueryInputs(ctx, "project-todos", 20, map[string]string{"project": "projects/raven"})
+	_, _, err = c.QueryInputs(ctx, "project-todos", 20, 0, map[string]string{"project": "projects/raven"})
 	if err != nil {
 		t.Fatalf("query inputs: %v", err)
 	}
@@ -288,6 +289,20 @@ func TestClientHealthSchemaInvoke(t *testing.T) {
 	inputs, _ := lastInvoke.Args["inputs"].(map[string]any)
 	if inputs["project"] != "projects/raven" {
 		t.Fatalf("inputs %+v", lastInvoke.Args)
+	}
+	if _, ok := lastInvoke.Args["offset"]; ok {
+		t.Fatalf("offset on first page %+v", lastInvoke.Args)
+	}
+
+	_, _, err = c.QueryInputs(ctx, "project-todos", 20, 20, map[string]string{"project": "projects/raven"})
+	if err != nil {
+		t.Fatalf("query page: %v", err)
+	}
+	if fmt.Sprint(lastInvoke.Args["limit"]) != "20" {
+		t.Fatalf("limit %+v", lastInvoke.Args)
+	}
+	if fmt.Sprint(lastInvoke.Args["offset"]) != "20" {
+		t.Fatalf("offset %+v", lastInvoke.Args)
 	}
 
 	or, err := c.Objects(ctx, 200, 0)

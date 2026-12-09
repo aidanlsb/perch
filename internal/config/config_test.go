@@ -982,6 +982,36 @@ kind = "list"
 	}
 }
 
+func TestLoadUILimit(t *testing.T) {
+	path := writeTOML(t, `
+[ui]
+limit = 50
+omit_types = ["section"]
+
+[views.x]
+type = "item"
+kind = "list"
+`)
+	f, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f.UI.Limit != 50 {
+		t.Fatalf("limit %d", f.UI.Limit)
+	}
+	path = writeTOML(t, `
+[ui]
+limit = -1
+
+[views.x]
+type = "item"
+kind = "list"
+`)
+	if _, err := Load(path); err == nil || !strings.Contains(err.Error(), "limit must be >= 0") {
+		t.Fatalf("got %v", err)
+	}
+}
+
 func TestCheckReportsNestedLayout(t *testing.T) {
 	path := writeTOML(t, `
 [views.a]

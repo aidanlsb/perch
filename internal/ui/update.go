@@ -246,8 +246,10 @@ func (m Model) onQuery(msg queryMsg) (Model, tea.Cmd) {
 			return m, nil
 		}
 		m.errMsg = msg.err.Error()
-		p.objects = nil
-		m.applyPaneFilter(p)
+		if msg.offset == 0 {
+			p.objects = nil
+			m.applyPaneFilter(p)
+		}
 		return m, nil
 	}
 	m.errMsg = ""
@@ -260,9 +262,17 @@ func (m Model) onQuery(msg queryMsg) (Model, tea.Cmd) {
 	if msg.typeName != "" {
 		p.typeName = msg.typeName
 	}
-	p.objects = m.applyCreatedOverlays(p, msg.objects)
+	page := m.applyCreatedOverlays(p, msg.objects)
+	if msg.offset > 0 {
+		p.objects = append(p.objects, page...)
+		keep = true
+	} else {
+		p.objects = page
+	}
 	p.hasMore = msg.hasMore
 	p.total = msg.total
+	p.offset = msg.offset
+	p.nextOffset = msg.nextOffset
 	if msg.queryKind != "" {
 		p.queryKind = msg.queryKind
 	}
@@ -281,10 +291,11 @@ func (m Model) onQuery(msg queryMsg) (Model, tea.Cmd) {
 	m.mergeNotes(p.objects)
 	if m.queryCache != nil {
 		m.queryCache[cacheKey(p.sourceQuery, p.sourceInputs)] = queryCacheEntry{
-			objects:  p.objects,
-			typeName: p.typeName,
-			hasMore:  p.hasMore,
-			total:    p.total,
+			objects:    p.objects,
+			typeName:   p.typeName,
+			hasMore:    p.hasMore,
+			total:      p.total,
+			nextOffset: p.nextOffset,
 		}
 	}
 	m.recomputeSearchHits()
@@ -294,7 +305,7 @@ func (m Model) onQuery(msg queryMsg) (Model, tea.Cmd) {
 	} else {
 		m.status = fmt.Sprintf("%d objects", n)
 		if p.hasMore {
-			m.status = fmt.Sprintf("%d of %d (truncated)", n, p.total)
+			m.status = fmt.Sprintf("%d of %d (truncated)  ctrl-f more", n, p.total)
 		}
 		m.pendingStatus = ""
 	}

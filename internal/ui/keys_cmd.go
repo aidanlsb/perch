@@ -58,6 +58,7 @@ const (
 	cmdSearchNext
 	cmdSearchPrev
 	cmdCycleGran
+	cmdLoadMore
 	cmdTogglePreview
 	cmdRQL
 	cmdRefresh
@@ -200,6 +201,8 @@ func (m Model) execCmd(cmd keyCmd, msg tea.KeyMsg) (Model, tea.Cmd) {
 		return m.afterMove()
 	case cmdCycleGran:
 		return m.cycleGroup()
+	case cmdLoadMore:
+		return m.loadMore()
 	case cmdTogglePreview:
 		return m.togglePreview()
 	case cmdRQL:

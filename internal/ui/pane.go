@@ -33,6 +33,8 @@ type viewState struct {
 	filtered      []api.Object
 	hasMore       bool
 	total         int
+	offset        int
+	nextOffset    int
 	listCur       int
 	listOff       int
 	board         []group.Column
@@ -453,6 +455,7 @@ func (m Model) queryPane(p *viewState, selected string, keep, live bool) (Model,
 			}
 			p.hasMore = ent.hasMore
 			p.total = ent.total
+			p.nextOffset = ent.nextOffset
 			m.applyPaneFilter(p)
 			if keep && p.restoreID != "" {
 				p.selectID(p.restoreID)
@@ -461,7 +464,30 @@ func (m Model) queryPane(p *viewState, selected string, keep, live bool) (Model,
 	}
 	p.gen = m.nextGen()
 	p.loading = true
-	return m, fetchQuery(m.client, p.id, p.gen, query, p.typeName, m.queryLimit, ts, inputs)
+	if !keep {
+		p.offset = 0
+		p.nextOffset = 0
+	}
+	return m, fetchQuery(m.client, p.id, p.gen, query, p.typeName, m.queryLimit, 0, ts, inputs)
+}
+
+func (m Model) loadMore() (Model, tea.Cmd) {
+	p := m.p()
+	if p == nil || !p.hasMore || p.loading || p.sourceQuery == "" {
+		return m, nil
+	}
+	off := p.nextOffset
+	if off == 0 {
+		off = len(p.objects)
+	}
+	p.keepCursor = true
+	p.restoreID = p.selectedRowID()
+	p.restoreOff = p.listOff
+	p.gen = m.nextGen()
+	p.loading = true
+	m.status = "loading more…"
+	ts := m.typeSchemaFor(p)
+	return m, fetchQuery(m.client, p.id, p.gen, p.sourceQuery, p.typeName, m.queryLimit, off, ts, p.sourceInputs)
 }
 
 func (m Model) refreshBound(driver string) (Model, tea.Cmd) {
