@@ -63,7 +63,7 @@ func TestViewsAddAndRMJSON(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "config.toml")
 	env := runJSON(t, "views", "add", "projects", "--type", "item",
-		"--layout", "kind=board,group_by=state,fields=state,when",
+		"--present", "kind=board,group_by=state,fields=state,when",
 		"--inputs", "q=1", "--config", path)
 	if !env.OK {
 		t.Fatalf("%+v", env)
@@ -100,7 +100,7 @@ func TestViewsAddAndRMJSON(t *testing.T) {
 func TestViewsAddHideJSON(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.toml")
 	env := runJSON(t, "views", "add", "todos", "--query", "open-todos",
-		"--layout", "kind=list,hide=trait,value", "--config", path)
+		"--present", "kind=list,hide=trait,value", "--config", path)
 	if !env.OK {
 		t.Fatalf("%+v", env)
 	}
@@ -147,6 +147,39 @@ func TestViewsAddTypeAndQuery(t *testing.T) {
 	body, _ := os.ReadFile(path)
 	if !strings.Contains(string(body), `type = "item"`) || !strings.Contains(string(body), `query = "inbox"`) {
 		t.Fatalf("%s", body)
+	}
+}
+
+func TestViewsAddPresentSortLimit(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "c.toml")
+	env := runJSON(t, "views", "add", "recent", "--type", "item",
+		"--present", "kind=list,sort=when desc,limit=10", "--config", path)
+	if !env.OK {
+		t.Fatalf("%+v", env)
+	}
+	data := asMap(t, env.Data)
+	if data["sort"] != "when desc" {
+		t.Fatalf("%v", data)
+	}
+	if n, ok := data["limit"].(float64); !ok || n != 10 {
+		t.Fatalf("limit %v", data["limit"])
+	}
+	body, _ := os.ReadFile(path)
+	s := string(body)
+	if !strings.Contains(s, `sort = "when desc"`) || !strings.Contains(s, "limit = 10") {
+		t.Fatalf("%s", body)
+	}
+}
+
+func TestViewsAddRejectsLayoutFlag(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "c.toml")
+	fail := runJSONErr(t, "views", "add", "x", "--type", "item",
+		"--layout", "kind=list", "--config", path)
+	if fail.Error == nil || fail.Error.Code != CodeInvalidArgs {
+		t.Fatalf("%+v", fail)
+	}
+	if !strings.Contains(fail.Error.Message, "--present") {
+		t.Fatalf("%+v", fail)
 	}
 }
 
@@ -247,6 +280,34 @@ func TestLayoutsAddInlineTypeQueryPanel(t *testing.T) {
 	}
 	if leaves[1].Query != "inbox" || leaves[1].Bind != "projects" {
 		t.Fatalf("query panel %+v", leaves[1])
+	}
+}
+
+func TestLayoutsAddPanelWeight(t *testing.T) {
+	path := writeCfg(t, `
+[views.a]
+type = "item"
+kind = "list"
+[views.b]
+type = "item"
+kind = "list"
+`)
+	add := runJSON(t, "layouts", "add", "ws", "--split", "row",
+		"--panel", "view=a,weight=2", "--panel", "view=b", "--config", path)
+	if !add.OK {
+		t.Fatalf("%+v", add)
+	}
+	f, err := config.Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	leaves := f.Layouts["ws"].Leaves()
+	if len(leaves) != 2 || config.PanelWeight(leaves[0]) != 2 || config.PanelWeight(leaves[1]) != 1 {
+		t.Fatalf("%+v", leaves)
+	}
+	body, _ := os.ReadFile(path)
+	if !strings.Contains(string(body), "weight = 2") {
+		t.Fatalf("%s", body)
 	}
 }
 

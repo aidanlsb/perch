@@ -957,6 +957,104 @@ type = "item"
 	}
 }
 
+func TestLoadSortWeightLimitOverlay(t *testing.T) {
+	path := writeTOML(t, `
+[ui]
+limit = 80
+
+[views.by-when]
+type = "item"
+kind = "list"
+sort = "when desc"
+limit = 20
+
+[views.inbox]
+query = "inbox"
+kind = "list"
+
+[layouts.ws]
+split = "row"
+panels = [
+  { view = "by-when", weight = 2, sort = "label" },
+  { view = "inbox", limit = 5 },
+]
+`)
+	f, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f.UI.Limit != 80 {
+		t.Fatalf("ui limit %d", f.UI.Limit)
+	}
+	v := f.Views["by-when"]
+	if v.Sort != "when desc" || v.Limit != 20 {
+		t.Fatalf("view %+v", v)
+	}
+	if f.QueryLimit(v.Present) != 20 {
+		t.Fatalf("view query limit %d", f.QueryLimit(v.Present))
+	}
+	if f.QueryLimit(Present{}) != 80 {
+		t.Fatalf("ui query limit %d", f.QueryLimit(Present{}))
+	}
+	leaves := f.Layouts["ws"].Leaves()
+	if len(leaves) != 2 {
+		t.Fatalf("%+v", leaves)
+	}
+	if PanelWeight(leaves[0]) != 2 || leaves[0].Sort != "label" {
+		t.Fatalf("overlay %+v", leaves[0])
+	}
+	over := leaves[0].AsView(f.Views)
+	if over.Sort != "label" || over.Kind != "list" || over.Limit != 20 {
+		t.Fatalf("asview %+v", over)
+	}
+	side := leaves[1].AsView(f.Views)
+	if side.Limit != 5 || side.Query != "inbox" {
+		t.Fatalf("limit overlay %+v", side)
+	}
+}
+
+func TestLoadRejectsBadSortAndWeight(t *testing.T) {
+	_, err := Load(writeTOML(t, `
+[views.x]
+type = "item"
+kind = "list"
+sort = "when sideways"
+`))
+	if err == nil || !strings.Contains(err.Error(), "sort direction") {
+		t.Fatalf("%v", err)
+	}
+	_, err = Load(writeTOML(t, `
+[views.x]
+type = "item"
+kind = "list"
+[layouts.ws]
+split = "row"
+panels = [ { view = "x", weight = -1 } ]
+`))
+	if err == nil || !strings.Contains(err.Error(), "weight") {
+		t.Fatalf("%v", err)
+	}
+}
+
+func TestEncodeLayoutWritesWeightAndOverlay(t *testing.T) {
+	block, err := EncodeLayout("ws", Layout{
+		Split: SplitRow,
+		Panels: []Panel{
+			{View: "x", Weight: 2, Present: Present{Sort: "when desc", Limit: 10}},
+			{View: "y"},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(block, "weight = 2") || !strings.Contains(block, `sort = "when desc"`) || !strings.Contains(block, "limit = 10") {
+		t.Fatalf("%s", block)
+	}
+	if strings.Contains(block, `kind = "list"`) {
+		t.Fatalf("overlay should not force kind:\n%s", block)
+	}
+}
+
 func TestLoadOmitTypes(t *testing.T) {
 	path := writeTOML(t, `
 [ui]

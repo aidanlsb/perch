@@ -22,8 +22,14 @@
 # A layout is a nested split of panels. A leaf is a named view, or a type
 # or saved query inline (optional inputs, kind/group_by/fields/hide, and
 # id/name for bind). split is row (side by side) or col (stacked).
+# weight is relative split size (default 1). A { view = ... } panel may
+# override present keys (kind, sort, fields, hide, limit, …).
 # A view opens on its own as a one-panel layout; you do not need a
 # [layouts.*] table just to look at a [views.*].
+#
+# sort is "field" or "field desc". [ui] limit is the query page size
+# (0 or omitted = 500); a view or panel may set limit to override.
+# ctrl-f loads the next page.
 #
 # Space t lists every schema type as a plain list unless omit_types names
 # some to hide. Board and date presentations are only those you declare
@@ -37,7 +43,7 @@ after_create = "select"
 
 # Types listed here are hidden from Home, pickers, prefetch, and perch <type>.
 # Empty (the default) lists every schema type. Raven cannot query type:section.
-# limit is the query page size (0 or omitted = 500). ctrl-f loads the next page.
+# [ui] limit is the global query page size (see above).
 [ui]
 omit_types = ["section"]
 # limit = 500
@@ -81,7 +87,8 @@ open = { query = "trait:todo refs:{{id}}" }
 type = "item"
 kind = "list"
 fields = ["title", "state", "when"]
-sort = "when"
+sort = "when desc"
+limit = 100
 
 [views.open]
 type = "item"
@@ -131,7 +138,7 @@ fields = ["title", "state"]
 [layouts.workspace]
 split = "row"
 panels = [
-  { view = "projects" },
+  { view = "projects", weight = 2 },
   { split = "col", panels = [
       { view = "tasks", bind = "projects" },
       { view = "inbox" },

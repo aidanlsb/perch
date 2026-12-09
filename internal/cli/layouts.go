@@ -20,7 +20,9 @@ add flags:
   --split row|col      Default row
   --panel spec         Repeatable. view=name[,bind=other]
                        or type=name / query=name with optional
-                       id, bind, kind, group_by, fields, hide, inputs
+                       id, bind, kind, group_by, fields, hide, inputs,
+                       sort, limit, weight. A view= panel may override
+                       those present keys.
   --from snippet       TOML or JSON body, or a file path, or -
 
 Nested splits belong in --from. Example:

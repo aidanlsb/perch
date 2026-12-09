@@ -8,8 +8,9 @@ import (
 // UI is the [ui] table. Empty omit_types lists every schema type, including
 // builtins. Names listed here are hidden from Home, type pickers, prefetch,
 // and perch <type> resolution. Perch does not omit any type on its own.
-// Limit is the query page size (coordinate name `limit`). 0 means Perch's
-// built-in 500. Negative is an error. Corpus prefetch keeps its own page size.
+// Limit is the query page size ([ui] limit). 0 means Perch's built-in 500.
+// A view or panel may set limit to override. Negative is an error.
+// Corpus prefetch keeps its own page size.
 type UI struct {
 	OmitTypes []string `toml:"omit_types" json:"omit_types,omitempty"`
 	Limit     int      `toml:"limit" json:"limit,omitempty"`

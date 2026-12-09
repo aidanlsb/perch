@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/aidanlsb/perch/internal/api"
+	"github.com/aidanlsb/perch/internal/config"
 )
 
 func workspaceFocusModel(t *testing.T) Model {
@@ -77,6 +78,43 @@ func TestTabIncludesPreview(t *testing.T) {
 	}
 	if !seen[focusPreview] {
 		t.Fatal("tab should reach preview")
+	}
+}
+
+func TestWeightedSplitGivesLargerPanelMoreWidth(t *testing.T) {
+	cfg := &config.File{
+		Views: map[string]config.View{
+			"projects": {Type: "project", Present: config.Present{Kind: kindList}},
+			"notes":    {Type: "person", Present: config.Present{Kind: kindList}},
+		},
+		Layouts: map[string]config.Layout{
+			"ws": {
+				Split: "row",
+				Panels: []config.Panel{
+					{View: "projects", Weight: 3},
+					{View: "notes", Weight: 1},
+				},
+			},
+		},
+	}
+	m := NewModel(Options{Config: cfg})
+	m.width, m.height = 80, 24
+	m, _ = m.update(schemaMsg{schema: ptrSchema(sampleSchema())})
+	m, _ = m.loadNamedLayout("ws")
+	m.recomputeRegions()
+	proj, ok := m.regionByID("projects")
+	if !ok {
+		t.Fatal("projects region")
+	}
+	notes, ok := m.regionByID("notes")
+	if !ok {
+		t.Fatal("notes region")
+	}
+	if proj.w <= notes.w {
+		t.Fatalf("weight 3 should be wider: projects=%+v notes=%+v", proj, notes)
+	}
+	if proj.w+notes.w != 80 {
+		t.Fatalf("widths should fill %d+%d", proj.w, notes.w)
 	}
 }
 

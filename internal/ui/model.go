@@ -12,7 +12,6 @@ import (
 )
 
 const (
-	queryLimit  = 500
 	previewMinW = 28
 
 	kindList   = config.KindList
@@ -273,12 +272,8 @@ func NewModel(opts Options) Model {
 		poll = defaultPollInterval
 	}
 	cfgASCII := false
-	limit := queryLimit
 	if cfg != nil {
 		cfgASCII = cfg.ASCII
-		if cfg.UI.Limit > 0 {
-			limit = cfg.UI.Limit
-		}
 	}
 	return Model{
 		client:       opts.Client,
@@ -287,7 +282,7 @@ func NewModel(opts Options) Model {
 		vaultPath:    opts.VaultPath,
 		editor:       opts.Editor,
 		editorMode:   opts.EditorMode,
-		queryLimit:   limit,
+		queryLimit:   cfg.QueryLimit(config.Present{}),
 		screen:       kindBrowse,
 		pane:         paneMain,
 		histPtr:      -1,

@@ -95,3 +95,21 @@ func TestNormalizeDoesNotInferKind(t *testing.T) {
 		t.Fatalf("unknown kind must stay as written, got %q", s.Kind)
 	}
 }
+
+func TestSplitSizesEqualAndWeighted(t *testing.T) {
+	eq := SplitSizes(10, []int{1, 1})
+	if len(eq) != 2 || eq[0]+eq[1] != 10 || eq[0] != 5 {
+		t.Fatalf("equal %v", eq)
+	}
+	w := SplitSizes(10, []int{2, 1})
+	if len(w) != 2 || w[0]+w[1] != 10 || w[0] <= w[1] {
+		t.Fatalf("weighted %v", w)
+	}
+	if got := SplitSizes(9, nil); got != nil {
+		t.Fatalf("empty %v", got)
+	}
+	zero := SplitSizes(8, []int{0, 0})
+	if len(zero) != 2 || zero[0]+zero[1] != 8 {
+		t.Fatalf("zero weights default to 1: %v", zero)
+	}
+}

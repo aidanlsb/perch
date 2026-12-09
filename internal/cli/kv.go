@@ -4,13 +4,14 @@ import (
 	"encoding/json"
 	"os"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/BurntSushi/toml"
 	"github.com/aidanlsb/perch/internal/config"
 )
 
-var layoutKey = regexp.MustCompile(`(?:^|,)(kind|group_by|group-by|granularity|sort|filter|fields|hide|view|name|source|type|query|id|bind|inputs|split|schema|prompt|default|required|options|format|label|invoke|after|create|key)=`)
+var layoutKey = regexp.MustCompile(`(?:^|,)(kind|group_by|group-by|granularity|sort|filter|fields|hide|view|name|source|type|query|id|bind|inputs|split|schema|prompt|default|required|options|format|label|invoke|after|create|key|limit|weight)=`)
 
 func parseKVList(vals []string) (map[string]string, error) {
 	out := map[string]string{}
@@ -122,10 +123,25 @@ func parsePresent(s string) (config.Present, string, error) {
 	if h := kv["hide"]; h != "" {
 		p.Hide = splitFields(h)
 	}
+	if lim := kv["limit"]; lim != "" {
+		n, err := parseNonNegInt(lim, "limit")
+		if err != nil {
+			return config.Present{}, "", err
+		}
+		p.Limit = n
+	}
 	if strings.TrimSpace(p.Kind) == "" {
 		return config.Present{}, "", fail(CodeInvalidInput, "kind is required (list, board, date)")
 	}
 	return p, "", nil
+}
+
+func parseNonNegInt(s, name string) (int, error) {
+	n, err := strconv.Atoi(strings.TrimSpace(s))
+	if err != nil || n < 0 {
+		return 0, fail(CodeInvalidInput, name+" must be a non-negative integer")
+	}
+	return n, nil
 }
 
 func firstKV(kv map[string]string, keys ...string) string {
@@ -171,6 +187,13 @@ func parsePanelFlag(s string) (config.Panel, error) {
 		ID:    kv["id"],
 		Name:  kv["name"],
 	}
+	if w := kv["weight"]; w != "" {
+		n, err := parseNonNegInt(w, "weight")
+		if err != nil {
+			return config.Panel{}, err
+		}
+		p.Weight = n
+	}
 	if raw := kv["inputs"]; raw != "" {
 		ins, err := splitSimpleKV(raw)
 		if err != nil {
@@ -178,7 +201,7 @@ func parsePanelFlag(s string) (config.Panel, error) {
 		}
 		p.Inputs = ins
 	}
-	if kind := kv["kind"]; kind != "" || kv["group_by"] != "" || kv["fields"] != "" || kv["hide"] != "" || kv["sort"] != "" || kv["filter"] != "" || kv["granularity"] != "" {
+	if kind := kv["kind"]; kind != "" || kv["group_by"] != "" || kv["fields"] != "" || kv["hide"] != "" || kv["sort"] != "" || kv["filter"] != "" || kv["granularity"] != "" || kv["limit"] != "" {
 		p.Present = config.Present{
 			Kind:        kind,
 			GroupBy:     firstKV(kv, "group_by", "group-by"),
@@ -191,6 +214,13 @@ func parsePanelFlag(s string) (config.Panel, error) {
 		}
 		if h := kv["hide"]; h != "" {
 			p.Hide = splitFields(h)
+		}
+		if lim := kv["limit"]; lim != "" {
+			n, err := parseNonNegInt(lim, "limit")
+			if err != nil {
+				return config.Panel{}, err
+			}
+			p.Limit = n
 		}
 	}
 	if p.View == "" && p.Type == "" && p.Query == "" && p.Split == "" && len(p.Panels) == 0 {

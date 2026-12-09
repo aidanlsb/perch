@@ -13,6 +13,7 @@ import (
 
 	"github.com/BurntSushi/toml"
 	"github.com/aidanlsb/perch/internal/api"
+	"github.com/aidanlsb/perch/internal/group"
 	"github.com/aidanlsb/perch/internal/layout"
 )
 
@@ -73,8 +74,12 @@ type File struct {
 	UI          UI                `toml:"ui"`
 }
 
+// DefaultLimit is the query page size when neither [ui] limit nor a view
+// limit is set.
+const DefaultLimit = 500
+
 // View is [views.<name>]: type and/or query, plus a list/board/date presentation.
-// Renderer keys (kind, group_by, fields, hide, sort, filter, granularity) sit on the view.
+// Renderer keys (kind, group_by, fields, hide, sort, filter, granularity, limit) sit on the view.
 // Optional [[views.<name>.actions]] declare per-view hotkeys.
 type View struct {
 	Type        string            `toml:"type" json:"type,omitempty"`
@@ -95,6 +100,7 @@ type Present struct {
 	Sort        string   `toml:"sort" json:"sort,omitempty"`
 	Filter      string   `toml:"filter" json:"filter,omitempty"`
 	Granularity string   `toml:"granularity" json:"granularity,omitempty"`
+	Limit       int      `toml:"limit" json:"limit,omitempty"`
 }
 
 // Layout is [layouts.<name>]: a nested split of panels. Each leaf is a named
@@ -115,6 +121,7 @@ type Panel struct {
 	ID           string  `toml:"id" json:"id,omitempty"`
 	Name         string  `toml:"name" json:"name,omitempty"`
 	Bind         string  `toml:"bind" json:"bind,omitempty"`
+	Weight       int     `toml:"weight" json:"weight,omitempty"`
 	Split        string  `toml:"split" json:"split,omitempty"`
 	Panels       []Panel `toml:"panels" json:"panels,omitempty"`
 	NestedLayout any     `toml:"layout,omitempty" json:"-"`
@@ -333,6 +340,14 @@ func (p Present) normalize() (Present, error) {
 	p.Filter = strings.TrimSpace(p.Filter)
 	p.Fields = trimColumnNames(p.Fields)
 	p.Hide = trimColumnNames(p.Hide)
+	if p.Limit < 0 {
+		return p, fmt.Errorf("limit must be a non-negative integer")
+	}
+	canon, err := group.CanonicalSort(p.Sort)
+	if err != nil {
+		return p, err
+	}
+	p.Sort = canon
 	if p.Kind == "" {
 		return p, fmt.Errorf("kind is required (list, board, date)")
 	}
@@ -405,6 +420,9 @@ func (p Panel) normalize() (Panel, error) {
 	p.Name = strings.TrimSpace(p.Name)
 	p.Bind = strings.TrimSpace(p.Bind)
 	p.Split = strings.ToLower(strings.TrimSpace(p.Split))
+	if p.Weight < 0 {
+		return p, fmt.Errorf("weight must be a non-negative integer")
+	}
 	if p.ID != "" && p.Name != "" && p.ID != p.Name {
 		return p, fmt.Errorf("id and name must match (got %q and %q)", p.ID, p.Name)
 	}
@@ -441,7 +459,7 @@ func (p Panel) normalize() (Panel, error) {
 			return p, fmt.Errorf("id/name is only valid on a leaf panel")
 		}
 		if len(p.Inputs) > 0 || !p.isZero() {
-			return p, fmt.Errorf("split panel cannot set inputs, kind, group_by, fields, hide, sort, filter, or granularity")
+			return p, fmt.Errorf("split panel cannot set inputs, kind, group_by, fields, hide, sort, filter, granularity, or limit")
 		}
 		if p.Split == "" {
 			p.Split = SplitRow
@@ -460,11 +478,15 @@ func (p Panel) normalize() (Panel, error) {
 		return p, fmt.Errorf("leaf panel cannot nest panels")
 	}
 	if hasView {
-		if !p.isZero() {
-			return p, fmt.Errorf("view panel cannot set kind, group_by, fields, hide, sort, filter, or granularity (set them on the view)")
-		}
 		if len(p.Inputs) > 0 {
 			return p, fmt.Errorf("view panel cannot set inputs (set them on the view)")
+		}
+		if !p.isZero() {
+			ov, err := p.Present.normalizeOverlay()
+			if err != nil {
+				return p, err
+			}
+			p.Present = ov
 		}
 		p.NestedLayout = nil
 		return p, nil
@@ -479,7 +501,79 @@ func (p Panel) normalize() (Panel, error) {
 }
 
 func (p Present) isZero() bool {
-	return p.Kind == "" && p.GroupBy == "" && len(p.Fields) == 0 && len(p.Hide) == 0 && p.Sort == "" && p.Filter == "" && p.Granularity == ""
+	return p.Kind == "" && p.GroupBy == "" && len(p.Fields) == 0 && len(p.Hide) == 0 && p.Sort == "" && p.Filter == "" && p.Granularity == "" && p.Limit == 0
+}
+
+// normalizeOverlay validates present keys used as a panel override. Kind is
+// optional; missing keys inherit from the named view.
+func (p Present) normalizeOverlay() (Present, error) {
+	p.Kind = strings.ToLower(strings.TrimSpace(p.Kind))
+	p.GroupBy = strings.TrimSpace(p.GroupBy)
+	p.Granularity = strings.ToLower(strings.TrimSpace(p.Granularity))
+	p.Sort = strings.TrimSpace(p.Sort)
+	p.Filter = strings.TrimSpace(p.Filter)
+	p.Fields = trimColumnNames(p.Fields)
+	p.Hide = trimColumnNames(p.Hide)
+	if p.Limit < 0 {
+		return p, fmt.Errorf("limit must be a non-negative integer")
+	}
+	if p.Kind != "" {
+		switch p.Kind {
+		case KindList, KindBoard, KindDate:
+		default:
+			return p, fmt.Errorf("unknown kind %q (list, board, date)", p.Kind)
+		}
+	}
+	if p.Granularity != "" {
+		switch p.Granularity {
+		case GranDay, GranWeek, GranMonth:
+		default:
+			return p, fmt.Errorf("unknown granularity %q (day, week, month)", p.Granularity)
+		}
+	}
+	canon, err := group.CanonicalSort(p.Sort)
+	if err != nil {
+		return p, err
+	}
+	p.Sort = canon
+	return p, nil
+}
+
+// OverlayPresent copies set keys from over onto base. Empty over leaves base.
+func OverlayPresent(base, over Present) Present {
+	if over.Kind != "" {
+		base.Kind = over.Kind
+	}
+	if over.GroupBy != "" {
+		base.GroupBy = over.GroupBy
+	}
+	if over.Granularity != "" {
+		base.Granularity = over.Granularity
+	}
+	if over.Sort != "" {
+		base.Sort = over.Sort
+	}
+	if over.Filter != "" {
+		base.Filter = over.Filter
+	}
+	if len(over.Fields) > 0 {
+		base.Fields = append([]string(nil), over.Fields...)
+	}
+	if len(over.Hide) > 0 {
+		base.Hide = append([]string(nil), over.Hide...)
+	}
+	if over.Limit > 0 {
+		base.Limit = over.Limit
+	}
+	return base
+}
+
+// PanelWeight is the split weight, default 1.
+func PanelWeight(p Panel) int {
+	if p.Weight > 0 {
+		return p.Weight
+	}
+	return 1
 }
 
 // IsLeaf reports whether the panel is a view, type, or query (not a split).
@@ -514,7 +608,9 @@ func (p Panel) AsView(views map[string]View) View {
 		if views == nil {
 			return View{}
 		}
-		return views[p.View]
+		v := views[p.View]
+		v.Present = OverlayPresent(v.Present, p.Present)
+		return v
 	}
 	return View{Type: p.Type, Query: p.Query, Inputs: p.Inputs, Present: p.Present}
 }
@@ -641,6 +737,7 @@ func (p Present) Spec(name string) layout.Spec {
 		Hide:        p.Hide,
 		Sort:        p.Sort,
 		Filter:      p.Filter,
+		Limit:       p.Limit,
 	}.Normalize()
 }
 
@@ -654,7 +751,19 @@ func (p Present) FromSpec(s layout.Spec) Present {
 		Hide:        s.Hide,
 		Sort:        s.Sort,
 		Filter:      s.Filter,
+		Limit:       s.Limit,
 	}
+}
+
+// QueryLimit is the view's limit, else [ui] limit, else DefaultLimit.
+func (f *File) QueryLimit(p Present) int {
+	if p.Limit > 0 {
+		return p.Limit
+	}
+	if f != nil && f.UI.Limit > 0 {
+		return f.UI.Limit
+	}
+	return DefaultLimit
 }
 
 func trimColumnNames(in []string) []string {
@@ -924,7 +1033,8 @@ func validateView(prefix string, v View, schema api.Schema) []string {
 		}
 	}
 	check("group_by", spec.GroupBy)
-	check("sort", spec.Sort)
+	sortField, _, _ := group.ParseSort(spec.Sort)
+	check("sort", sortField)
 	for _, field := range spec.Fields {
 		field = strings.TrimSpace(field)
 		if field == "" {

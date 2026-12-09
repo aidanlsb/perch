@@ -88,7 +88,7 @@ func (m Model) treeRegions(n layoutTree, x, y, w, h int) []region {
 		}
 		return []region{{id: id, x: x, y: y, w: w, h: h}}
 	}
-	sizes := splitSizes(splitAxis(n.split, w, h), len(n.kids))
+	sizes := splitSizes(splitAxis(n.split, w, h), n.kids)
 	var out []region
 	off := 0
 	for i, kid := range n.kids {
@@ -107,25 +107,6 @@ func splitAxis(split string, w, h int) int {
 		return h
 	}
 	return w
-}
-
-func splitSizes(total, n int) []int {
-	if n <= 0 {
-		return nil
-	}
-	base := total / n
-	rem := total % n
-	out := make([]int, n)
-	for i := range out {
-		out[i] = base
-		if i < rem {
-			out[i]++
-		}
-		if out[i] < 1 {
-			out[i] = 1
-		}
-	}
-	return out
 }
 
 func (m Model) zoomTarget() string {
