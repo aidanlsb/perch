@@ -59,7 +59,8 @@ current view. Bare `t` `d` `f` `c` do nothing in normal mode (on Home,
 range-select, `ctrl-a` select all visible); `Space v` is still the views
 picker. Bare
 `s` sets a field or trait, `x` toggles a trait,
-`H`/`L` move a board card. Config `[[views.*.actions]]` keys override
+`H`/`L` move a board card. `?` help, the footer, and key dispatch share
+one binding table; help wraps and uses the full terminal width. Config `[[views.*.actions]]` keys override
 those builtins in that view only (`a` and `s` are reserved). A `create` action binds that view's
 create key; with none, there is no create key (`Space n` still works).
 Pinned types are `[create.keys]` (e.g. `t = "todo"` → `Space n t`).

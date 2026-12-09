@@ -17,8 +17,8 @@
 │space v / space l           views and layouts picker                          │
 │ctrl-p / space f            fuzzy notes picker                                │
 │space s                     full-text content search                          │
-│space a                     actions (this view, then add trait / set field / …│
+│space a                     actions (this view, then add trait / set field /  │
+│                            capture / move / delete)                          │
 │space a a                   add a trait to the selected row                   │
-│space a s                   set a field on the cursor object                  │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 j/k scroll  q / esc close                                                       

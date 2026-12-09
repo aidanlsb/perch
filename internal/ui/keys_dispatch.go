@@ -12,8 +12,6 @@ func (m Model) onKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		return m, tea.Quit
 	}
 	switch m.overlay {
-	case overlayHelp:
-		return m.keysHelp(msg)
 	case overlaySearch:
 		return m.keysSearch(msg)
 	case overlayPicker:
@@ -50,99 +48,22 @@ func (m Model) onKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 			m.created = createdToast{}
 		}
 	}
-	if m.pending == "space" {
-		return m.keysLeader(msg)
-	}
-	if key == "q" {
-		return m, tea.Quit
-	}
-	if key == "e" {
-		return m.openEditor()
-	}
-	if key == "?" {
-		m.overlay = overlayHelp
-		m.helpOff = 0
-		return m, nil
-	}
-	if isSlash(msg) {
-		if m.screen == kindHome {
-			return m.openSearchPicker()
+	if m.overlay == overlayNone && m.pending == "" && m.screen == kindBrowse {
+		if m2, cmd, ok := m.keysSelect(key); ok {
+			return m2, cmd
 		}
-		return m.startSearch()
-	}
-	if m.screen == kindHome {
-		return m.keysHome(msg)
-	}
-	if m.screen == kindNote {
-		return m.keysNote(msg)
-	}
-	return m.keysBrowse(msg)
-}
-
-func (m Model) keysHelp(msg tea.KeyMsg) (Model, tea.Cmd) {
-	key := keyIdent(msg)
-	switch key {
-	case "?", "esc", "q":
-		m.overlay = overlayNone
-		return m, nil
-	case "j", "down":
-		m.helpOff++
-	case "k", "up":
-		if m.helpOff > 0 {
-			m.helpOff--
+		if act, ok := m.actionByKey(key); ok {
+			return m.runViewAction(act)
 		}
-	case "ctrl+d":
-		m.helpOff += m.pageSize()
-	case "ctrl+u":
-		m.helpOff = max(0, m.helpOff-m.pageSize())
-	case "g":
-		m.helpOff = 0
-	case "G":
-		m.helpOff = 1 << 20
+	}
+	if m2, cmd, ok := m.dispatchKey(msg); ok {
+		return m2, cmd
 	}
 	return m, nil
 }
 
 func (m Model) startLeader() (Model, tea.Cmd) {
 	m.pending = "space"
-	return m, nil
-}
-
-func (m Model) keysLeader(msg tea.KeyMsg) (Model, tea.Cmd) {
-	m.pending = ""
-	if isSlash(msg) {
-		return m.startSearch()
-	}
-	if isSpace(msg) {
-		return m.openNavPicker()
-	}
-	key := keyIdent(msg)
-	switch key {
-	case "h":
-		return m.goHome()
-	case "t":
-		return m.openTypePicker()
-	case "d":
-		return m.openDatePicker()
-	case "q":
-		return m.openQueryPicker()
-	case "v", "l":
-		return m.openViewsPicker()
-	case "f":
-		return m.openNotesPicker()
-	case "s":
-		return m.openSearchPicker()
-	case "a":
-		return m.openActionsPicker()
-	case "n":
-		return m.openNewLeader()
-	case "S":
-		return m.openSchemaLeader()
-	case ",":
-		return m.openConfigAtView()
-	case "esc":
-		return m, nil
-	}
 	return m, nil
 }
 

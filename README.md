@@ -43,8 +43,10 @@ token off-box.
 borders, brand, and cursor glyphs for ASCII so a limited terminal still
 lines up. Success toasts auto-dismiss in the top bar; errors stay there
 until the next action. `?` help lists this view’s actions plus keys for
-the current screen, not the whole keymap. The footer packs the most
-relevant keys into the terminal width.
+the current screen, not the whole keymap. Help, the footer, and key
+dispatch share one binding table. Help wraps long lines, uses extra
+columns when the terminal is wide, and scrolls; it is not capped at 80
+columns. The footer packs the most relevant keys into the terminal width.
 
 Perch requires an `rvn api` that reports an index revision (`GET /v1/revision`,
 Raven PR 312). Trait writes use Raven's create-or-replace `update` (PR 344),
