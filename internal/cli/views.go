@@ -8,12 +8,15 @@ import (
 	"github.com/aidanlsb/perch/internal/config"
 )
 
-const viewsUsage = `perch views list|show <name>|add <name>|rm <name>
+const viewsUsage = `perch views list|show <name>|add <name>|rm <name>|action add|rm|after-create
 
-  list                 List named views
-  show <name>          Print one view
-  add <name>           Create a view
-  rm <name>            Delete a view
+  list                      List named views
+  show <name>               Print one view
+  add <name>                Create a view
+  rm <name>                 Delete a view
+  action add <view>         Add a [[views.<view>.actions]] hotkey
+  action rm <view> --key k  Remove that hotkey
+  after-create <name> mode  Per-view after_create (select, open, edit)
 
 add flags:
   --type string        Schema type name (mutually exclusive with --query)
@@ -21,17 +24,31 @@ add flags:
   --inputs k=v         Repeatable. Also accepts comma-separated pairs
   --layout spec        kind=board,group_by=state,fields=title,state,hide=id
                        or a kind word (list, board, date)
+  --after-create mode  select (default), open, or edit
 
-Exactly one of --type or --query is required. --source is rejected.
+action add flags:
+  --key string         Hotkey (required)
+  --label string       Label (required)
+  --invoke command     POST /v1/invoke command id
+  --open query=...|view=...
+  --create type=...    Opens the create form
+  --args k=v           Invoke args (repeatable)
+  --fields k=v         create.fields templates (repeatable)
+  --input spec         Repeatable. name=date,schema=trait:due,prompt=Due
+  --after refresh|exit|none
+  --confirm            Require confirmation
+
+Exactly one of --type or --query is required on add. --source is rejected.
+Exactly one of --invoke, --open, or --create is required on action add.
 
 rm of a view referenced by a layout fails unless --force (drops those panels).
 `
 
 func runViews(args []string, stdout, stderr io.Writer) error {
 	p, err := parseArgs(args, argSpec{
-		bools:   []string{"json", "force", "help", "h"},
-		vals:    []string{"config", "type", "query", "source", "layout"},
-		repeats: []string{"inputs"},
+		bools:   []string{"json", "force", "help", "h", "confirm"},
+		vals:    []string{"config", "type", "query", "source", "layout", "key", "label", "invoke", "open", "create", "after", "after-create"},
+		repeats: []string{"inputs", "input", "args", "fields"},
 	})
 	jsonOut := p.Bool["json"]
 	if err != nil {
@@ -39,7 +56,7 @@ func runViews(args []string, stdout, stderr io.Writer) error {
 	}
 	if p.Bool["help"] || len(p.Pos) == 0 {
 		if jsonOut && len(p.Pos) == 0 && !p.Bool["help"] {
-			return writeErr(stdout, stderr, true, fail(CodeInvalidArgs, "usage: perch views list|show|add|rm"))
+			return writeErr(stdout, stderr, true, fail(CodeInvalidArgs, "usage: perch views list|show|add|rm|action|after-create"))
 		}
 		fmt.Fprint(stderr, viewsUsage)
 		return nil
@@ -74,6 +91,10 @@ func runViews(args []string, stdout, stderr io.Writer) error {
 		if runErr == nil {
 			data, human, runErr = viewsRM(path, name, p.Bool["force"])
 		}
+	case "action":
+		data, human, runErr = viewsAction(path, rest, p)
+	case "after-create", "after_create":
+		data, human, runErr = viewsAfterCreate(path, rest)
 	default:
 		runErr = fail(CodeCommandNotFound, "unknown views command "+sub)
 	}
@@ -135,6 +156,13 @@ func viewsAdd(path, name string, p parsedArgs) (any, string, error) {
 		return nil, "", fail(CodeInvalidInput, "view --layout is an inline spec (kind=board,group_by=...), not a layout name")
 	}
 	v := config.View{Type: typeName, Query: queryName, Inputs: inputs, Present: present}
+	if after := strings.TrimSpace(p.Val["after-create"]); after != "" {
+		n, err := config.NormalizeAfterCreate(after)
+		if err != nil {
+			return nil, "", fail(CodeInvalidInput, err.Error())
+		}
+		v.AfterCreate = n
+	}
 	if err := config.AddView(path, name, v); err != nil {
 		return nil, "", err
 	}
@@ -185,6 +213,9 @@ func viewData(name string, v config.View, line int) map[string]any {
 	if len(v.Inputs) > 0 {
 		out["inputs"] = v.Inputs
 	}
+	if v.AfterCreate != "" {
+		out["after_create"] = v.AfterCreate
+	}
 	if len(v.Actions) > 0 {
 		out["actions"] = v.Actions
 	}
@@ -192,6 +223,96 @@ func viewData(name string, v config.View, line int) map[string]any {
 		out["line"] = line
 	}
 	return out
+}
+
+func viewsAction(path string, rest []string, p parsedArgs) (any, string, error) {
+	if len(rest) == 0 {
+		return nil, "", fail(CodeInvalidArgs, "usage: perch views action add|rm")
+	}
+	sub, rest := rest[0], rest[1:]
+	switch sub {
+	case "add":
+		name, err := requireName(rest, "view")
+		if err != nil {
+			return nil, "", err
+		}
+		return viewsActionAdd(path, name, p)
+	case "rm", "remove", "delete":
+		return viewsActionRM(path, rest, p)
+	default:
+		return nil, "", fail(CodeCommandNotFound, "unknown views action command "+sub)
+	}
+}
+
+func viewsActionAdd(path, name string, p parsedArgs) (any, string, error) {
+	a, err := parseAction(p)
+	if err != nil {
+		return nil, "", err
+	}
+	if err := config.AddViewAction(path, name, a); err != nil {
+		return nil, "", err
+	}
+	f, err := config.Load(path)
+	if err != nil {
+		return nil, "", err
+	}
+	saved := f.Views[name]
+	return viewData(name, saved, f.ViewLine(name)), "added action " + a.Key + " on " + name, nil
+}
+
+func viewsActionRM(path string, rest []string, p parsedArgs) (any, string, error) {
+	name, key, err := viewActionTarget(rest, p.Val["key"])
+	if err != nil {
+		return nil, "", err
+	}
+	if err := config.RemoveViewAction(path, name, key); err != nil {
+		return nil, "", err
+	}
+	return map[string]any{"name": name, "key": key, "removed": true}, "removed action " + key + " on " + name, nil
+}
+
+func viewActionTarget(rest []string, keyFlag string) (name, key string, err error) {
+	if len(rest) == 0 || strings.TrimSpace(rest[0]) == "" {
+		return "", "", fail(CodeMissingArgument, "view name is required")
+	}
+	name = strings.TrimSpace(rest[0])
+	key = strings.TrimSpace(keyFlag)
+	switch len(rest) {
+	case 1:
+		if key == "" {
+			return "", "", fail(CodeMissingArgument, "action --key is required")
+		}
+	case 2:
+		if key != "" && strings.TrimSpace(rest[1]) != key {
+			return "", "", fail(CodeInvalidArgs, "pass the key once (--key or a positional)")
+		}
+		if key == "" {
+			key = strings.TrimSpace(rest[1])
+		}
+	default:
+		return "", "", fail(CodeInvalidArgs, "unexpected argument "+rest[2])
+	}
+	return name, key, nil
+}
+
+func viewsAfterCreate(path string, rest []string) (any, string, error) {
+	if len(rest) < 2 {
+		return nil, "", fail(CodeMissingArgument, "usage: perch views after-create <name> <select|open|edit>")
+	}
+	if len(rest) > 2 {
+		return nil, "", fail(CodeInvalidArgs, "unexpected argument "+rest[2])
+	}
+	name := strings.TrimSpace(rest[0])
+	mode := strings.TrimSpace(rest[1])
+	if err := config.SetViewAfterCreate(path, name, mode); err != nil {
+		return nil, "", err
+	}
+	f, err := config.Load(path)
+	if err != nil {
+		return nil, "", err
+	}
+	saved := f.Views[name]
+	return viewData(name, saved, f.ViewLine(name)), "after_create " + saved.AfterCreateMode("") + " on " + name, nil
 }
 
 func viewOrigin(v config.View) string {
@@ -225,6 +346,9 @@ func formatView(name string, v config.View) string {
 	}
 	if v.Granularity != "" {
 		fmt.Fprintf(&b, "\ngranularity: %s", v.Granularity)
+	}
+	if v.AfterCreate != "" {
+		fmt.Fprintf(&b, "\nafter_create: %s", v.AfterCreate)
 	}
 	if len(v.Inputs) > 0 {
 		fmt.Fprintf(&b, "\ninputs: %v", v.Inputs)

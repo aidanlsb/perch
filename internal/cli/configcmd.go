@@ -9,10 +9,13 @@ import (
 	"github.com/aidanlsb/perch/internal/config"
 )
 
-const configUsage = `perch config path|check
+const configUsage = `perch config path|check|pin|unpin|after-create
 
-  path    Print the resolved config file path
-  check   Validate the file. Errors include line numbers.
+  path                 Print the resolved config file path
+  check                Validate the file. Errors include line numbers.
+  pin <key>=<type>     Write a [create.keys] Space n shortcut
+  unpin <key>          Remove a [create.keys] pin
+  after-create mode    Global after_create (select, open, edit)
 
 check does not talk to a vault. It reuses the same structural validator
 as load (kinds, group_by, layout trees, unknown view references, view
@@ -27,7 +30,7 @@ for that view.
 func runConfig(args []string, stdout, stderr io.Writer) error {
 	p, err := parseArgs(args, argSpec{
 		bools: []string{"json", "help", "h"},
-		vals:  []string{"config"},
+		vals:  []string{"config", "type", "key"},
 	})
 	jsonOut := p.Bool["json"]
 	if err != nil {
@@ -35,18 +38,18 @@ func runConfig(args []string, stdout, stderr io.Writer) error {
 	}
 	if p.Bool["help"] || len(p.Pos) == 0 {
 		if jsonOut && len(p.Pos) == 0 && !p.Bool["help"] {
-			return writeErr(stdout, stderr, true, fail(CodeInvalidArgs, "usage: perch config path|check"))
+			return writeErr(stdout, stderr, true, fail(CodeInvalidArgs, "usage: perch config path|check|pin|unpin|after-create"))
 		}
 		fmt.Fprint(stderr, configUsage)
 		return nil
 	}
 	path := resolveConfig(p)
 	sub, rest := p.Pos[0], p.Pos[1:]
-	if len(rest) > 0 {
-		return writeErr(stdout, stderr, jsonOut, fail(CodeInvalidArgs, "unexpected argument "+rest[0]))
-	}
 	switch sub {
 	case "path":
+		if len(rest) > 0 {
+			return writeErr(stdout, stderr, jsonOut, fail(CodeInvalidArgs, "unexpected argument "+rest[0]))
+		}
 		_, err := os.Stat(path)
 		exists := err == nil
 		human := path
@@ -55,10 +58,132 @@ func runConfig(args []string, stdout, stderr io.Writer) error {
 		}
 		return writeOK(stdout, jsonOut, map[string]any{"path": path, "exists": exists}, human)
 	case "check":
+		if len(rest) > 0 {
+			return writeErr(stdout, stderr, jsonOut, fail(CodeInvalidArgs, "unexpected argument "+rest[0]))
+		}
 		return configCheck(path, stdout, stderr, jsonOut)
+	case "pin":
+		data, human, runErr := configPin(path, rest, p)
+		if runErr != nil {
+			return writeErr(stdout, stderr, jsonOut, runErr)
+		}
+		return writeOK(stdout, jsonOut, data, human)
+	case "unpin":
+		data, human, runErr := configUnpin(path, rest, p)
+		if runErr != nil {
+			return writeErr(stdout, stderr, jsonOut, runErr)
+		}
+		return writeOK(stdout, jsonOut, data, human)
+	case "after-create", "after_create":
+		data, human, runErr := configAfterCreate(path, rest)
+		if runErr != nil {
+			return writeErr(stdout, stderr, jsonOut, runErr)
+		}
+		return writeOK(stdout, jsonOut, data, human)
 	default:
 		return writeErr(stdout, stderr, jsonOut, fail(CodeCommandNotFound, "unknown config command "+sub))
 	}
+}
+
+func configPin(path string, rest []string, p parsedArgs) (any, string, error) {
+	key, typ, err := parsePinArgs(rest, p)
+	if err != nil {
+		return nil, "", err
+	}
+	if err := config.SetCreateKey(path, key, typ); err != nil {
+		return nil, "", err
+	}
+	f, err := config.Load(path)
+	if err != nil {
+		return nil, "", err
+	}
+	return map[string]any{"key": key, "type": typ, "keys": f.CreateKeys()}, "pinned " + key + " = " + typ, nil
+}
+
+func configUnpin(path string, rest []string, p parsedArgs) (any, string, error) {
+	key := strings.TrimSpace(p.Val["key"])
+	switch len(rest) {
+	case 0:
+		if key == "" {
+			return nil, "", fail(CodeMissingArgument, "unpin needs a key")
+		}
+	case 1:
+		if key != "" && strings.TrimSpace(rest[0]) != key {
+			return nil, "", fail(CodeInvalidArgs, "pass the key once (--key or a positional)")
+		}
+		if key == "" {
+			key = strings.TrimSpace(rest[0])
+		}
+	default:
+		return nil, "", fail(CodeInvalidArgs, "unexpected argument "+rest[1])
+	}
+	if err := config.RemoveCreateKey(path, key); err != nil {
+		return nil, "", err
+	}
+	return map[string]any{"key": key, "removed": true}, "unpinned " + key, nil
+}
+
+func configAfterCreate(path string, rest []string) (any, string, error) {
+	if len(rest) == 0 || strings.TrimSpace(rest[0]) == "" {
+		return nil, "", fail(CodeMissingArgument, "usage: perch config after-create <select|open|edit>")
+	}
+	if len(rest) > 1 {
+		return nil, "", fail(CodeInvalidArgs, "unexpected argument "+rest[1])
+	}
+	mode := strings.TrimSpace(rest[0])
+	if err := config.SetAfterCreate(path, mode); err != nil {
+		return nil, "", err
+	}
+	f, err := config.Load(path)
+	if err != nil {
+		return nil, "", err
+	}
+	got := f.AfterCreateMode()
+	return map[string]any{"after_create": got}, "after_create " + got, nil
+}
+
+func parsePinArgs(rest []string, p parsedArgs) (key, typ string, err error) {
+	key = strings.TrimSpace(p.Val["key"])
+	typ = strings.TrimSpace(p.Val["type"])
+	switch len(rest) {
+	case 0:
+	case 1:
+		raw := strings.TrimSpace(rest[0])
+		if k, v, ok := strings.Cut(raw, "="); ok {
+			if key != "" && strings.TrimSpace(k) != key {
+				return "", "", fail(CodeInvalidArgs, "pass the key once")
+			}
+			if typ != "" && strings.TrimSpace(v) != typ {
+				return "", "", fail(CodeInvalidArgs, "pass the type once")
+			}
+			key = strings.TrimSpace(k)
+			typ = strings.TrimSpace(v)
+			break
+		}
+		if key == "" {
+			key = raw
+		} else if raw != key {
+			return "", "", fail(CodeInvalidArgs, "pass the key once")
+		}
+	case 2:
+		if key != "" && strings.TrimSpace(rest[0]) != key {
+			return "", "", fail(CodeInvalidArgs, "pass the key once")
+		}
+		if typ != "" && strings.TrimSpace(rest[1]) != typ {
+			return "", "", fail(CodeInvalidArgs, "pass the type once")
+		}
+		key = strings.TrimSpace(rest[0])
+		typ = strings.TrimSpace(rest[1])
+	default:
+		return "", "", fail(CodeInvalidArgs, "unexpected argument "+rest[2])
+	}
+	if key == "" {
+		return "", "", fail(CodeMissingArgument, "pin needs a key")
+	}
+	if typ == "" {
+		return "", "", fail(CodeMissingArgument, "pin needs a type")
+	}
+	return key, typ, nil
 }
 
 func configCheck(path string, stdout, stderr io.Writer, jsonOut bool) error {

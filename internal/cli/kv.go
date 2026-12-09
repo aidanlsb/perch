@@ -10,7 +10,7 @@ import (
 	"github.com/aidanlsb/perch/internal/config"
 )
 
-var layoutKey = regexp.MustCompile(`(?:^|,)(kind|group_by|group-by|granularity|sort|filter|fields|hide|view|name|source|type|query|id|bind|inputs|split)=`)
+var layoutKey = regexp.MustCompile(`(?:^|,)(kind|group_by|group-by|granularity|sort|filter|fields|hide|view|name|source|type|query|id|bind|inputs|split|schema|prompt|default|required|options|format|label|invoke|after|create|key)=`)
 
 func parseKVList(vals []string) (map[string]string, error) {
 	out := map[string]string{}
@@ -237,4 +237,152 @@ func looksLikePath(s string) bool {
 		return true
 	}
 	return false
+}
+
+func parseAction(p parsedArgs) (config.Action, error) {
+	a := config.Action{
+		Key:     strings.TrimSpace(p.Val["key"]),
+		Label:   strings.TrimSpace(p.Val["label"]),
+		Invoke:  strings.TrimSpace(p.Val["invoke"]),
+		Confirm: p.Bool["confirm"],
+		After:   strings.TrimSpace(p.Val["after"]),
+	}
+	if a.Key == "" {
+		return a, fail(CodeMissingArgument, "action --key is required")
+	}
+	if a.Label == "" {
+		return a, fail(CodeMissingArgument, "action --label is required")
+	}
+	args, err := parseKVList(p.All["args"])
+	if err != nil {
+		return a, err
+	}
+	if len(args) > 0 {
+		a.Args = map[string]any{}
+		for k, v := range args {
+			a.Args[k] = v
+		}
+	}
+	for _, raw := range p.All["input"] {
+		in, err := parseActionInput(raw)
+		if err != nil {
+			return a, err
+		}
+		a.Inputs = append(a.Inputs, in)
+	}
+	openSpec := strings.TrimSpace(p.Val["open"])
+	createSpec := strings.TrimSpace(p.Val["create"])
+	nKind := 0
+	if a.Invoke != "" {
+		nKind++
+	}
+	if openSpec != "" {
+		nKind++
+	}
+	if createSpec != "" {
+		nKind++
+	}
+	if nKind != 1 {
+		return a, fail(CodeInvalidArgs, "action needs exactly one of --invoke, --open, or --create")
+	}
+	if openSpec != "" {
+		open, err := parseActionOpen(openSpec)
+		if err != nil {
+			return a, err
+		}
+		a.Open = open
+	}
+	if createSpec != "" {
+		create, err := parseActionCreate(createSpec, p.All["fields"])
+		if err != nil {
+			return a, err
+		}
+		a.Create = create
+	}
+	return a, nil
+}
+
+func parseActionOpen(s string) (*config.ActionOpen, error) {
+	kv, err := splitLayoutKV(s)
+	if err != nil {
+		return nil, err
+	}
+	q := strings.TrimSpace(kv["query"])
+	v := strings.TrimSpace(kv["view"])
+	if q == "" && v == "" {
+		return nil, fail(CodeInvalidInput, "--open needs query= or view=")
+	}
+	if q != "" && v != "" {
+		return nil, fail(CodeInvalidInput, "--open must set exactly one of query or view")
+	}
+	return &config.ActionOpen{Query: q, View: v}, nil
+}
+
+func parseActionCreate(s string, fieldVals []string) (*config.ActionCreate, error) {
+	kv, err := splitLayoutKV(s)
+	if err != nil {
+		return nil, err
+	}
+	typ := strings.TrimSpace(firstKV(kv, "type"))
+	if typ == "" {
+		return nil, fail(CodeInvalidInput, "--create needs type=")
+	}
+	fields, err := parseKVList(fieldVals)
+	if err != nil {
+		return nil, err
+	}
+	if extra := strings.TrimSpace(kv["fields"]); extra != "" {
+		more, err := splitSimpleKV(extra)
+		if err != nil {
+			return nil, err
+		}
+		if fields == nil {
+			fields = map[string]string{}
+		}
+		for k, v := range more {
+			fields[k] = v
+		}
+	}
+	return &config.ActionCreate{Type: typ, Fields: fields}, nil
+}
+
+func parseActionInput(s string) (config.ActionInput, error) {
+	kv, err := splitLayoutKV(s)
+	if err != nil {
+		return config.ActionInput{}, err
+	}
+	in := config.ActionInput{
+		Name:    strings.TrimSpace(kv["name"]),
+		Kind:    strings.TrimSpace(kv["kind"]),
+		Schema:  strings.TrimSpace(kv["schema"]),
+		Prompt:  strings.TrimSpace(kv["prompt"]),
+		Default: strings.TrimSpace(kv["default"]),
+		Format:  strings.TrimSpace(kv["format"]),
+		Query:   strings.TrimSpace(kv["query"]),
+	}
+	if in.Name == "" {
+		return in, fail(CodeInvalidInput, "input needs name=")
+	}
+	if raw, ok := kv["required"]; ok {
+		b, err := parseTrueFalse(raw)
+		if err != nil {
+			return in, err
+		}
+		in.Required = &b
+	}
+	if opts := kv["options"]; opts != "" {
+		in.Options = splitFields(opts)
+	}
+	return in, nil
+}
+
+func parseTrueFalse(s string) (bool, error) {
+	switch strings.ToLower(strings.TrimSpace(s)) {
+	case "true", "yes", "1":
+		return true, nil
+	case "false", "no", "0":
+		return false, nil
+	default:
+		return false, fail(CodeInvalidInput, "expected true or false, got "+s)
+	}
 }

@@ -333,7 +333,8 @@ writes go only to Perch's config, never the vault.
 ## CLI (for agents)
 
 Do not edit `config.toml` by hand and do not drive the TUI. The CLI is the
-stable way to list, add, and remove views and layouts. Bare `perch` still
+stable way to list, add, and remove views, layouts, per-view actions,
+`[create.keys]` pins, and `after_create`. Bare `perch` still
 opens the TUI. `perch <target>` and `perch open <target>` open the TUI on
 that target: `home`, a named view, a named layout, a saved query from
 `/v1/schema`, or a schema type, in that order. Views win if a layout
@@ -350,6 +351,11 @@ perch views add tasks --type task --inputs item='{{selected}}' --layout kind=lis
 perch views add inbox --query inbox --layout kind=list
 perch views rm projects            # errors if a layout references it
 perch views rm projects --force    # drops those panels (and empty layouts)
+perch views action add todos --key d --label done --invoke update --args trait=todo,value=done --after exit
+perch views action add todos --key D --label due --invoke update --args trait=due,value='{{input.date}}' --input name=date,schema=trait:due,prompt=Due
+perch views action add projects --key n --label 'new todo' --create type=todo --fields project='{{id}}'
+perch views action rm todos --key d
+perch views after-create todos select
 
 perch layouts list
 perch layouts show workspace
@@ -361,6 +367,9 @@ perch layouts rm workspace
 
 perch config path
 perch config check
+perch config pin t=todo
+perch config unpin t
+perch config after-create select
 perch home
 perch todos
 perch open projects
@@ -390,7 +399,7 @@ process exits nonzero. `error.details` may add line numbers or names.
 | `FILE_WRITE_ERROR` | Atomic write failed |
 | `CONFIRMATION_REQUIRED` | `views rm` while a layout still references the view; pass `--force` |
 | `COMMAND_NOT_FOUND` | Unknown subcommand |
-| `INVALID_INPUT` | Bad `--layout`, `--inputs`, `--panel`, or `--from` TOML |
+| `INVALID_INPUT` | Bad `--layout`, `--inputs`, `--panel`, `--open`, `--create`, `--input`, or `--from` TOML |
 | `INVALID_JSON` | `--from` JSON did not parse |
 | `MULTIPLE_MATCHES` | (reserved) |
 | `SKILL_NOT_FOUND` | Unknown shipped skill name |
