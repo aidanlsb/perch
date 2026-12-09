@@ -168,7 +168,7 @@ var Keymap = []Binding{
 	kp("note", "[d", "previous daily", []string{"d"}, "[", cmdDailyPrev).hide(),
 	kp("note", "]d", "next daily", []string{"d"}, "]", cmdDailyNext).hide(),
 
-	kf("search", "enter", "keep search; n/N still jump", []string{"enter"}, cmdNone, "enter keep"),
+	kf("search", "enter", "keep filter; n/N still jump remaining hits", []string{"enter"}, cmdNone, "enter keep"),
 	kf("search", "esc", "clear search", []string{"esc"}, cmdNone, "esc clear"),
 	k("search", "backspace", "delete", []string{"backspace"}, cmdNone),
 

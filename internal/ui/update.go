@@ -247,7 +247,7 @@ func (m Model) onQuery(msg queryMsg) (Model, tea.Cmd) {
 		}
 		m.errMsg = msg.err.Error()
 		p.objects = nil
-		p.applyFilterAndGroup(m.typeSchemaFor(p))
+		m.applyPaneFilter(p)
 		return m, nil
 	}
 	m.errMsg = ""
@@ -275,7 +275,7 @@ func (m Model) onQuery(msg queryMsg) (Model, tea.Cmd) {
 	ts := m.typeSchemaFor(p)
 	m.refreshObjectTitles(p.objects, ts)
 	m.resolveTraitTitles(p.objects)
-	p.applyFilterAndGroup(ts)
+	m.applyPaneFilter(p)
 	m.restorePaneCursor(p)
 	p.live = false
 	m.mergeNotes(p.objects)

@@ -102,6 +102,7 @@ func (m Model) cycleGroup() (Model, tea.Cmd) {
 	}
 	next := layout.NextGranularity(p.spec)
 	p.applySpec(next, m.typeSchemaFor(p))
+	m.applyFilterAndGroup()
 	m.status = next.DisplayName() + " / " + next.Granularity
 	return m.previewCmd()
 }

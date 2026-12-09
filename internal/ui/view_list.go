@@ -63,6 +63,9 @@ func (m Model) viewList(v *viewState, width, height int, focused bool) string {
 }
 
 func (m Model) emptyListHint() string {
+	if strings.TrimSpace(m.searchQ) != "" {
+		return "no matches — esc clear search"
+	}
 	return "no objects — Space n new  Space a actions  : query"
 }
 

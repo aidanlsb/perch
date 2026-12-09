@@ -207,7 +207,7 @@ func (m *Model) applyOverlaysToPanes(restore string) {
 		p.objects = m.applyCreatedOverlays(p, p.objects)
 		ts := m.typeSchemaFor(p)
 		m.refreshObjectTitles(p.objects, ts)
-		p.applyFilterAndGroup(ts)
+		m.applyPaneFilter(p)
 		if restore != "" && appendCreated {
 			p.restoreID = restore
 			p.keepCursor = true

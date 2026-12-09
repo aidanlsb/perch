@@ -1,11 +1,5 @@
 package ui
 
-import "github.com/aidanlsb/perch/internal/fuzzy"
-
-func bestScore(q string, parts ...string) int {
-	return fuzzy.BestScore(q, parts...)
-}
-
 func (m *Model) jumpSearch(delta int) {
 	if m.searchQ == "" {
 		return
