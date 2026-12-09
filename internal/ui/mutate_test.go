@@ -537,6 +537,54 @@ func TestCreateObjectShortcut(t *testing.T) {
 	if got.Args["type"] != "project" || got.Args["title"] != "Nova" {
 		t.Fatalf("new %+v", got.Args)
 	}
+	if _, ok := got.Args["template"]; ok {
+		t.Fatalf("unbound type must omit template: %+v", got.Args)
+	}
+}
+
+func TestCreatePassesBoundTemplate(t *testing.T) {
+	m, log := loadMutBrowse(t)
+	m.width, m.height = 80, 24
+	focusMain(&m)
+	ts := m.schema.Types["project"]
+	ts.Templates = []string{"plain", "meeting"}
+	ts.DefaultTemplate = "meeting"
+	m.schema.Types["project"] = ts
+	m, _ = m.openCreateForm("project", nil)
+	if m.form.templateID != "meeting" {
+		t.Fatalf("form template %q", m.form.templateID)
+	}
+	out := m.View()
+	if !strings.Contains(out, "template meeting") {
+		t.Fatalf("form should show bound template:\n%s", out)
+	}
+	m = fillCreateTitle(t, m, "Nova")
+	m, cmd := m.update(key("ctrl+s"))
+	m = flushMut(t, m, cmd)
+	got := log.last("new")
+	if got.Args["template"] != "meeting" {
+		t.Fatalf("new %+v", got.Args)
+	}
+}
+
+func TestCreateOmitsTemplateWhenUnbound(t *testing.T) {
+	m, log := loadMutBrowse(t)
+	focusMain(&m)
+	ts := m.schema.Types["project"]
+	ts.Templates = []string{"plain", "meeting"}
+	ts.DefaultTemplate = ""
+	m.schema.Types["project"] = ts
+	m, _ = m.openCreateForm("project", nil)
+	if m.form.templateID != "" {
+		t.Fatalf("must not pick among templates: %q", m.form.templateID)
+	}
+	m = fillCreateTitle(t, m, "Nova")
+	m, cmd := m.update(key("ctrl+s"))
+	_ = flushMut(t, m, cmd)
+	got := log.last("new")
+	if _, ok := got.Args["template"]; ok {
+		t.Fatalf("unbound type must omit template: %+v", got.Args)
+	}
 }
 
 func TestDailyEnsureCreatesAndOpens(t *testing.T) {

@@ -90,9 +90,18 @@ func (m Model) invokeNew(typeName, title string, fields map[string]any) (Model, 
 	if m.form.active() {
 		m.overlay = overlayForm
 	}
+	template := ""
+	if ts, ok := m.schema.Types[typeName]; ok {
+		template = ts.BoundTemplateID()
+	}
 	c := m.client
 	return m, runMut(c, mutNew, func(ctx context.Context) (any, error) {
-		return c.NewObject(ctx, typeName, title, fields)
+		return c.CreateObject(ctx, api.NewObjectArgs{
+			Type:     typeName,
+			Title:    title,
+			Template: template,
+			Fields:   fields,
+		})
 	})
 }
 

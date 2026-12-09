@@ -10,12 +10,13 @@ import (
 )
 
 type createForm struct {
-	typeName string
-	rows     []createRow
-	cursor   int
-	off      int
-	dirty    bool
-	err      string
+	typeName   string
+	templateID string
+	rows       []createRow
+	cursor     int
+	off        int
+	dirty      bool
+	err        string
 }
 
 type createRow struct {
@@ -104,7 +105,7 @@ func buildCreateForm(ts api.TypeSchema, prefills map[string]string) createForm {
 			break
 		}
 	}
-	return createForm{typeName: ts.Name, rows: rows, dirty: dirty}
+	return createForm{typeName: ts.Name, templateID: ts.BoundTemplateID(), rows: rows, dirty: dirty}
 }
 
 func makeCreateRow(name string, fs api.FieldSchema, required, isTitle, synthetic bool, prefills map[string]string) createRow {

@@ -66,6 +66,8 @@ those builtins in that view only (`a` and `s` are reserved). A `create` action b
 create key; with none, there is no create key (`Space n` still works).
 Pinned types are `[create.keys]` (e.g. `t = "todo"` → `Space n t`).
 `Space n` always opens the which-key group, even with no pins (`Space n n` is the picker).
+`new` uses the type's declared `default_template` when the schema binds one
+(no picking among `templates`).
 `after_create` is `select` (default), `open`, or `edit`. With a non-empty selection those
 mutations (and `Space a` add trait / set field / move / reclassify / delete, and
 invoke actions) apply to every selected row after one confirmation;
