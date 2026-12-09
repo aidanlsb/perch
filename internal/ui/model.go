@@ -15,9 +15,11 @@ const (
 	queryLimit  = 500
 	previewMinW = 28
 
-	kindList   = config.KindList
-	kindBoard  = config.KindBoard
-	kindDate   = config.KindDate
+	kindList     = config.KindList
+	kindBoard    = config.KindBoard
+	kindDate     = config.KindDate
+	kindCalendar = config.KindCalendar
+	kindLinks    = config.KindLinks
 	kindNote   = "note"
 	kindBrowse = "browse"
 	kindHome   = "home"

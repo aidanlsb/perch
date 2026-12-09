@@ -51,8 +51,7 @@ func (m Model) keyH() (Model, tea.Cmd) {
 		return m, nil
 	}
 	p := m.p()
-	if p.spec.Kind == kindBoard {
-		p.moveBoardCol(-1)
+	if r := rendererFor(p.spec.Kind); r != nil && r.MoveH(p, -1) {
 		return m.afterMove()
 	}
 	return m, nil
@@ -60,9 +59,10 @@ func (m Model) keyH() (Model, tea.Cmd) {
 
 func (m Model) keyL() (Model, tea.Cmd) {
 	p := m.focusedView()
-	if p != nil && p.spec.Kind == kindBoard && m.focus == p.id {
-		p.moveBoardCol(1)
-		return m.afterMove()
+	if p != nil && m.focus == p.id {
+		if r := rendererFor(p.spec.Kind); r != nil && r.MoveH(p, 1) {
+			return m.afterMove()
+		}
 	}
 	if m.previewOn {
 		m.setFocus(focusPreview)

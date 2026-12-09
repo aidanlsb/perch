@@ -109,11 +109,10 @@ func (m Model) homeViewItems() []homeItem {
 
 func viewKindBadge(v config.View) string {
 	k := strings.ToLower(strings.TrimSpace(v.Kind))
-	switch k {
-	case kindBoard, kindDate, kindList:
-		return k
+	if k == "" {
+		return ""
 	}
-	return kindList
+	return k
 }
 
 func viewSourceSummary(v config.View) string {

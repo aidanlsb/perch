@@ -2,6 +2,7 @@ package ui
 
 import (
 	"strings"
+	"time"
 
 	"github.com/aidanlsb/perch/internal/api"
 	"github.com/aidanlsb/perch/internal/config"
@@ -43,6 +44,8 @@ type viewState struct {
 	dateCols      []group.Column
 	dateSec       int
 	dateRow       int
+	calDate       time.Time
+	linkRows      []linkRow
 	rawInputs     map[string]string
 	sourceInputs  map[string]string
 	savedQuery    *api.SavedQuery
@@ -116,20 +119,19 @@ func (v *viewState) applyFilterAndGroupQ(ts api.TypeSchema, q string) {
 	v.filtered = r.Objects
 	v.board = r.Board
 	v.dateCols = r.Date
-	if v.boardCol >= len(v.board) {
-		v.boardCol = max(0, len(v.board)-1)
+	v.linkRows = nil
+	if v.spec.Kind == layout.KindLinks {
+		v.linkRows = buildLinkTree(v.filtered)
 	}
-	if len(v.board) > 0 && v.boardRow >= len(v.board[v.boardCol].Items) {
-		v.boardRow = max(0, len(v.board[v.boardCol].Items)-1)
+	if v.spec.Kind == layout.KindCalendar && v.calDate.IsZero() {
+		v.ensureCalDate()
 	}
-	if v.dateSec >= len(v.dateCols) {
-		v.dateSec = max(0, len(v.dateCols)-1)
-	}
-	if len(v.dateCols) > 0 && v.dateRow >= len(v.dateCols[v.dateSec].Items) {
-		v.dateRow = max(0, len(v.dateCols[v.dateSec].Items)-1)
-	}
-	if v.listCur >= len(v.filtered) {
-		v.listCur = max(0, len(v.filtered)-1)
+	if rdr := rendererFor(v.spec.Kind); rdr != nil {
+		rdr.Clamp(v)
+	} else {
+		if v.listCur >= len(v.filtered) {
+			v.listCur = max(0, len(v.filtered)-1)
+		}
 	}
 }
 
@@ -146,25 +148,8 @@ func (v *viewState) clampCursor() {
 	if v == nil {
 		return
 	}
-	switch v.spec.Kind {
-	case kindBoard:
-		if len(v.board) == 0 {
-			v.boardCol = 0
-			v.boardRow = 0
-			return
-		}
-		v.boardCol = clamp(v.boardCol, 0, len(v.board)-1)
-		v.boardRow = clamp(v.boardRow, 0, max(0, len(v.board[v.boardCol].Items)-1))
-	case kindDate:
-		if len(v.dateCols) == 0 {
-			v.dateSec = 0
-			v.dateRow = 0
-			return
-		}
-		v.dateSec = clamp(v.dateSec, 0, len(v.dateCols)-1)
-		v.dateRow = clamp(v.dateRow, 0, max(0, len(v.dateCols[v.dateSec].Items)-1))
-	default:
-		v.listCur = clamp(v.listCur, 0, max(0, len(v.filtered)-1))
+	if r := rendererFor(v.spec.Kind); r != nil {
+		r.Clamp(v)
 	}
 }
 
@@ -172,84 +157,25 @@ func (v *viewState) selectedObject() *api.Object {
 	if v == nil {
 		return nil
 	}
-	switch v.spec.Kind {
-	case kindBoard:
-		if v.boardCol < 0 || v.boardCol >= len(v.board) {
-			return nil
-		}
-		items := v.board[v.boardCol].Items
-		if v.boardRow < 0 || v.boardRow >= len(items) {
-			return nil
-		}
-		o := items[v.boardRow]
-		return &o
-	case kindDate:
-		if v.dateSec < 0 || v.dateSec >= len(v.dateCols) {
-			return nil
-		}
-		items := v.dateCols[v.dateSec].Items
-		if v.dateRow < 0 || v.dateRow >= len(items) {
-			return nil
-		}
-		o := items[v.dateRow]
-		return &o
-	default:
-		if v.listCur < 0 || v.listCur >= len(v.filtered) {
-			return nil
-		}
-		o := v.filtered[v.listCur]
-		return &o
+	if r := rendererFor(v.spec.Kind); r != nil {
+		return r.Selected(v)
 	}
+	return nil
 }
 
 func (v *viewState) selectID(id string) bool {
 	if v == nil || id == "" {
 		return false
 	}
-	switch v.spec.Kind {
-	case kindBoard:
-		for c := range v.board {
-			for r, obj := range v.board[c].Items {
-				if obj.ID == id {
-					v.boardCol = c
-					v.boardRow = r
-					return true
-				}
-			}
-		}
-	case kindDate:
-		for s := range v.dateCols {
-			for r, obj := range v.dateCols[s].Items {
-				if obj.ID == id {
-					v.dateSec = s
-					v.dateRow = r
-					return true
-				}
-			}
-		}
-	default:
-		for i, obj := range v.filtered {
-			if obj.ID == id {
-				v.listCur = i
-				return true
-			}
-		}
+	if r := rendererFor(v.spec.Kind); r != nil {
+		return r.SelectID(v, id)
 	}
 	return false
 }
 
 func (v *viewState) move(delta int) {
-	switch v.spec.Kind {
-	case kindBoard:
-		if len(v.board) == 0 {
-			return
-		}
-		col := &v.board[v.boardCol]
-		v.boardRow = clamp(v.boardRow+delta, 0, max(0, len(col.Items)-1))
-	case kindDate:
-		v.moveDate(delta)
-	default:
-		v.listCur = clamp(v.listCur+delta, 0, max(0, len(v.filtered)-1))
+	if r := rendererFor(v.spec.Kind); r != nil {
+		r.Move(v, delta)
 	}
 }
 
@@ -288,21 +214,19 @@ func (v *viewState) moveBoardCol(delta int) {
 }
 
 func (v *viewState) moveToStart() {
+	if r := rendererFor(v.spec.Kind); r != nil {
+		r.Start(v)
+		return
+	}
 	v.listCur = 0
-	v.boardRow = 0
-	v.dateSec = 0
-	v.dateRow = 0
 }
 
 func (v *viewState) moveToEnd() {
+	if r := rendererFor(v.spec.Kind); r != nil {
+		r.End(v)
+		return
+	}
 	v.listCur = max(0, len(v.filtered)-1)
-	if len(v.board) > 0 {
-		v.boardRow = max(0, len(v.board[v.boardCol].Items)-1)
-	}
-	if len(v.dateCols) > 0 {
-		v.dateSec = len(v.dateCols) - 1
-		v.dateRow = max(0, len(v.dateCols[v.dateSec].Items)-1)
-	}
 }
 
 func (v *viewState) resolveWithSelected(selected string) (query string, inputs map[string]string) {

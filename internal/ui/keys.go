@@ -612,6 +612,12 @@ func panelFooterParts(m Model) []string {
 	if p.spec.Kind == kindDate {
 		parts = append(parts, chipOf("browse", "."))
 	}
+	if p.spec.Kind == kindCalendar {
+		parts = append(parts, "h/l day")
+	}
+	if p.spec.Kind == kindLinks {
+		parts = append(parts, "jk tree")
+	}
 	parts = append(parts, chipOf("browse", "enter"), chipOf("browse", "v"), chipOf("browse", "s"), chipOf("browse", "space n"))
 	if p.hasMore {
 		parts = append(parts, chipOf("browse", "ctrl-f"))

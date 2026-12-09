@@ -81,6 +81,18 @@ func TestApplyBoardGroups(t *testing.T) {
 	}
 }
 
+func TestApplyCalendarGroupsByDay(t *testing.T) {
+	ts := itemSchema()
+	objs := []api.Object{
+		{ID: "a", Title: "A", Fields: map[string]any{"when": "2026-10-01"}},
+		{ID: "b", Title: "B", Fields: map[string]any{"when": "2026-10-02"}},
+	}
+	r := Apply(objs, Spec{Kind: KindCalendar, GroupBy: "when"}, ts, "", false)
+	if len(r.Date) != 2 {
+		t.Fatalf("days %d", len(r.Date))
+	}
+}
+
 func TestNormalizeDoesNotInferKind(t *testing.T) {
 	s := Spec{GroupBy: "xyz"}.Normalize()
 	if s.Kind != "" {

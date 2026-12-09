@@ -227,14 +227,14 @@ func (m Model) viewPane(v *viewState, width, height int, focused bool) string {
 	if v.loading && len(v.objects) == 0 {
 		return styleMuted.Render(m.spinGlyph() + " loading")
 	}
-	switch v.spec.Kind {
-	case kindBoard:
-		return m.viewBoard(v, width, height, focused)
-	case kindDate:
-		return m.viewDate(v, width, height, focused)
-	default:
-		return m.viewList(v, width, height, focused)
+	if r := rendererFor(v.spec.Kind); r != nil {
+		return r.Render(m, v, width, height, focused)
 	}
+	kind := strings.TrimSpace(v.spec.Kind)
+	if kind == "" {
+		kind = "(empty)"
+	}
+	return styleMuted.Render("unknown kind " + kind)
 }
 
 func (m Model) paneHeader(v *viewState, focused bool) string {
@@ -257,12 +257,11 @@ func (m Model) paneHeader(v *viewState, focused bool) string {
 		parts = append(parts, m.bindingSightline(v))
 	}
 	kind := v.spec.Kind
-	if kind == "" {
-		kind = kindList
-	}
 	badge := kind
-	if kind == kindDate && v.granularity != "" {
-		badge += " / " + v.granularity
+	if r := rendererFor(kind); r != nil {
+		badge = r.Badge(v)
+	} else if kind == "" {
+		badge = "(unknown)"
 	}
 	if strings.TrimSpace(v.spec.Filter) != "" || (m.searchQ != "" && focused) {
 		badge += " *"
@@ -307,69 +306,18 @@ func (m Model) paneCount(v *viewState) string {
 	if v == nil {
 		return "0"
 	}
-	switch v.spec.Kind {
-	case kindBoard:
-		n := 0
-		for _, c := range v.board {
-			n += len(c.Items)
-		}
-		return fmt.Sprintf("%d", n)
-	case kindDate:
-		n := 0
-		for _, c := range v.dateCols {
-			n += len(c.Items)
-		}
-		if n == 0 {
-			return "0"
-		}
-		cur := 0
-		for i := 0; i < v.dateSec && i < len(v.dateCols); i++ {
-			cur += len(v.dateCols[i].Items)
-		}
-		cur += v.dateRow + 1
-		return fmt.Sprintf("%d/%d", clamp(cur, 1, n), n)
-	default:
-		n := len(v.filtered)
-		if n == 0 {
-			return "0"
-		}
-		return fmt.Sprintf("%d/%d", v.listCur+1, n)
+	if r := rendererFor(v.spec.Kind); r != nil {
+		return r.Count(v)
 	}
+	return "0"
 }
 
 func (m Model) paneScroll(v *viewState, innerH int) scrollState {
 	if v == nil || innerH < 1 {
 		return scrollState{}
 	}
-	switch v.spec.Kind {
-	case kindBoard:
-		return scrollState{}
-	case kindDate:
-		total := 0
-		cur := 0
-		for si, sec := range v.dateCols {
-			if si == v.dateSec {
-				cur = total + 1 + v.dateRow
-			}
-			total += 1 + len(sec.Items)
-		}
-		off := 0
-		if cur >= innerH {
-			off = cur - innerH + 1
-		}
-		return scrollState{offset: off, total: total, view: innerH}
-	default:
-		n := len(v.filtered) + 1
-		off := v.listOff
-		if v.listCur < off {
-			off = v.listCur
-		}
-		if v.listCur >= off+innerH-1 {
-			off = v.listCur - (innerH - 2)
-		}
-		if off < 0 {
-			off = 0
-		}
-		return scrollState{offset: off, total: n, view: innerH}
+	if r := rendererFor(v.spec.Kind); r != nil {
+		return r.Scroll(v, innerH)
 	}
+	return scrollState{}
 }
