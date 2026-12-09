@@ -6,10 +6,27 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aidanlsb/perch/internal/config"
 	"github.com/charmbracelet/lipgloss"
 )
 
+func TestApplyThemeOverlaysAccent(t *testing.T) {
+	t.Cleanup(func() { applyTheme(config.UI{}) })
+	applyTheme(config.UI{Theme: config.Theme{
+		Light: config.Palette{Accent: "#111111"},
+		Dark:  config.Palette{Accent: "1"},
+	}})
+	if colAccent.Light != "#111111" || colAccent.Dark != "1" {
+		t.Fatalf("%+v", colAccent)
+	}
+	applyTheme(config.UI{})
+	if colAccent.Light != defaultAccentLight || colAccent.Dark != defaultAccentDark {
+		t.Fatalf("defaults %+v", colAccent)
+	}
+}
+
 func TestPaletteUsesAdaptiveColors(t *testing.T) {
+	applyTheme(config.UI{})
 	pairs := []struct {
 		name string
 		c    lipgloss.AdaptiveColor
@@ -37,6 +54,7 @@ func TestPaletteUsesAdaptiveColors(t *testing.T) {
 }
 
 func TestLightModeInkIsReadable(t *testing.T) {
+	applyTheme(config.UI{})
 	// Mid-dark slate/ink, not washed-out #888 / ANSI 245–252.
 	for _, p := range []struct {
 		name string

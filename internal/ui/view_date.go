@@ -32,18 +32,22 @@ func (m Model) viewDate(v *viewState, width, height int, focused bool) string {
 			} else {
 				lines = append(lines, st.Render(truncateTo(label, width, g.Ellipsis)))
 			}
+			if m.rowStride() > 1 {
+				lines = append(lines, "")
+			}
 		}
 	}
 	total := len(lines)
 	curLine := 0
 	n := 0
+	stride := m.rowStride()
 	for si, sec := range v.dateCols {
 		n++ // header
 		if si == v.dateSec {
-			curLine = n + v.dateRow
+			curLine = n + v.dateRow*stride
 			break
 		}
-		n += len(sec.Items)
+		n += len(sec.Items) * stride
 	}
 	off := 0
 	if curLine >= height {

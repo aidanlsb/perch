@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/aidanlsb/perch/internal/api"
 )
@@ -1052,6 +1053,73 @@ func TestEncodeLayoutWritesWeightAndOverlay(t *testing.T) {
 	}
 	if strings.Contains(block, `kind = "list"`) {
 		t.Fatalf("overlay should not force kind:\n%s", block)
+	}
+}
+
+func TestLoadUIThemeDensityPoll(t *testing.T) {
+	path := writeTOML(t, `
+[ui]
+density = "comfortable"
+poll_interval = "2s"
+refresh_debounce = "100ms"
+max_poll_backoff = "8s"
+poll_timeout = "4s"
+omit_types = ["section"]
+
+[ui.theme]
+accent = "#b45309"
+
+[ui.theme.light]
+text = "#111111"
+
+[ui.theme.dark]
+accent = "172"
+
+[views.x]
+type = "item"
+kind = "list"
+`)
+	f, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f.UI.Density != DensityComfortable {
+		t.Fatalf("density %s", f.UI.Density)
+	}
+	if f.UI.Poll() != 2*time.Second || f.UI.Debounce() != 100*time.Millisecond {
+		t.Fatalf("poll %v debounce %v", f.UI.Poll(), f.UI.Debounce())
+	}
+	if f.UI.Backoff() != 8*time.Second || f.UI.Timeout() != 4*time.Second {
+		t.Fatalf("backoff %v timeout %v", f.UI.Backoff(), f.UI.Timeout())
+	}
+	if f.UI.RowStride() != 2 {
+		t.Fatal("comfortable stride")
+	}
+	if f.UI.Theme.Accent != "#b45309" || f.UI.Theme.Light.Text != "#111111" || f.UI.Theme.Dark.Accent != "172" {
+		t.Fatalf("%+v", f.UI.Theme)
+	}
+}
+
+func TestLoadRejectsBadDensityAndPoll(t *testing.T) {
+	_, err := Load(writeTOML(t, `
+[ui]
+density = "cozy"
+[views.x]
+type = "item"
+kind = "list"
+`))
+	if err == nil || !strings.Contains(err.Error(), "density") {
+		t.Fatalf("%v", err)
+	}
+	_, err = Load(writeTOML(t, `
+[ui]
+poll_interval = "nope"
+[views.x]
+type = "item"
+kind = "list"
+`))
+	if err == nil || !strings.Contains(err.Error(), "poll_interval") {
+		t.Fatalf("%v", err)
 	}
 }
 
