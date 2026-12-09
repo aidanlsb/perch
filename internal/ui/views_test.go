@@ -78,6 +78,18 @@ func TestPanelPresentOverlayAndQueryLimit(t *testing.T) {
 	}
 }
 
+func TestComfortableDensityDoublesRowStride(t *testing.T) {
+	cfg := &config.File{
+		UI:    config.UI{Density: config.DensityComfortable},
+		Views: map[string]config.View{"projects": {Type: "project", Present: config.Present{Kind: kindList}}},
+	}
+	m := NewModel(Options{Config: cfg})
+	if m.rowStride() != 2 {
+		t.Fatalf("stride %d", m.rowStride())
+	}
+	t.Cleanup(func() { applyTheme(config.UI{}) })
+}
+
 func TestOpenOptionLoadsView(t *testing.T) {
 	m := NewModel(Options{Config: nestedLayoutCfg(), Open: "projects"})
 	m, _ = m.update(schemaMsg{schema: ptrSchema(sampleSchema())})

@@ -44,6 +44,22 @@ after_create = "select"
 # Types listed here are hidden from Home, pickers, prefetch, and perch <type>.
 # Empty (the default) lists every schema type. Raven cannot query type:section.
 # [ui] limit is the global query page size (see above).
+#
+# density = "compact"          # compact | comfortable
+# poll_interval = "1s"         # also --poll-interval / PERCH_POLL_INTERVAL
+# refresh_debounce = "300ms"
+# max_poll_backoff = "30s"
+# poll_timeout = "3s"
+#
+# [ui.theme] accent overlays both modes when light/dark accent is unset.
+# [ui.theme.light] / [ui.theme.dark] keys: accent, muted, dim, text,
+# sel_fg, sel_bg, err, ok, warn, border, link_fg.
+# Defaults (copper-gold accent, slate ink on light, 256-color on dark):
+#   light accent=#b45309 muted=#3f3f46 dim=#52525b text=#1c1917
+#   sel_fg=#1c1917 sel_bg=#f5e6c8 err=#b91c1c ok=#166534 warn=#a16207
+#   border=#64748b link_fg=#fffbeb
+#   dark  accent=172 muted=245 dim=240 text=252 sel_fg=255 sel_bg=237
+#   err=167 ok=108 warn=178 border=238 link_fg=0
 [ui]
 omit_types = ["section"]
 # limit = 500

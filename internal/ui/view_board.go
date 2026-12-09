@@ -41,7 +41,8 @@ func (m Model) viewBoard(v *viewState, width, height int, focused bool) string {
 		var rows []string
 		rows = append(rows, head)
 		rows = append(rows, styleDim.Width(colW).Render(strings.Repeat(g.H, colW)))
-		visible := height - 2
+		stride := m.rowStride()
+		visible := max(1, (height-2)/stride)
 		off := 0
 		if active && v.boardRow >= visible {
 			off = v.boardRow - visible + 1
@@ -60,6 +61,9 @@ func (m Model) viewBoard(v *viewState, width, height int, focused bool) string {
 				rows = append(rows, paintRow(line, colW, st, g.Ellipsis))
 			} else {
 				rows = append(rows, st.Width(colW).Render(truncateTo(line, colW, g.Ellipsis)))
+			}
+			if stride > 1 {
+				rows = append(rows, "")
 			}
 			if showMeta && j-off+1 < visible {
 				if meta := cardMeta(c.Items[j], metaFields, v.groupBy, m.displayTitle(c.Items[j])); meta != "" {

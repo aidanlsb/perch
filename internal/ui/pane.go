@@ -344,6 +344,13 @@ func splitSizes(total int, kids []layoutTree) []int {
 	return layout.SplitSizes(total, weights)
 }
 
+func (m Model) rowStride() int {
+	if m.cfg != nil {
+		return m.cfg.UI.RowStride()
+	}
+	return 1
+}
+
 func (m Model) queryPageSize(p *viewState) int {
 	present := config.Present{}
 	if p != nil {

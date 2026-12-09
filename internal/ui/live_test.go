@@ -434,6 +434,35 @@ func idsOf(objs []api.Object) []string {
 	return out
 }
 
+func TestPollSettingsFromUIConfig(t *testing.T) {
+	f, err := config.Parse("c.toml", `
+[ui]
+poll_interval = "2s"
+max_poll_backoff = "8s"
+refresh_debounce = "50ms"
+poll_timeout = "4s"
+`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := NewModel(Options{Config: f})
+	if m.pollInterval != 2*time.Second {
+		t.Fatalf("poll %v", m.pollInterval)
+	}
+	if m.maxPollBackoff != 8*time.Second || m.refreshDebounce != 50*time.Millisecond || m.pollTimeout != 4*time.Second {
+		t.Fatalf("live %+v %+v %+v", m.maxPollBackoff, m.refreshDebounce, m.pollTimeout)
+	}
+	m.pollFails = 20
+	if m.pollDelay() != 8*time.Second {
+		t.Fatalf("cap %v", m.pollDelay())
+	}
+	flagged := NewModel(Options{Config: f, PollInterval: 3 * time.Second})
+	if flagged.pollInterval != 3*time.Second {
+		t.Fatalf("flag %v", flagged.pollInterval)
+	}
+	t.Cleanup(func() { applyTheme(config.UI{}) })
+}
+
 func TestPollDelayCaps(t *testing.T) {
 	m := NewModel(Options{PollInterval: time.Second})
 	m.pollFails = 20

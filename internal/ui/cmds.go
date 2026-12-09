@@ -151,13 +151,16 @@ func fetchVaultStats(c *api.Client) tea.Cmd {
 	}
 }
 
-func fetchRevision(c *api.Client) tea.Cmd {
+func fetchRevision(c *api.Client, timeout time.Duration) tea.Cmd {
 	return func() tea.Msg {
 		defer finishSlow("revision", time.Now())
 		if c == nil {
 			return revisionMsg{err: errNoClient}
 		}
-		ctx, cancel := context.WithTimeout(context.Background(), pollTimeout)
+		if timeout <= 0 {
+			timeout = pollTimeout
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), timeout)
 		defer cancel()
 		rev, err := c.Revision(ctx)
 		if err != nil {

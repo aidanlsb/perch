@@ -137,7 +137,13 @@ a schema type or a saved query.
 
 `Space t` lists every schema type as a plain list unless `[ui]
 omit_types` names some to hide (empty by default; Raven cannot query
-`type:section`, so examples list it there). Perch does not invent board
+`type:section`, so examples list it there). `[ui]` also sets `density`
+(`compact`, the default, or `comfortable`), poll timing
+(`poll_interval` default 1s, plus `refresh_debounce`, `max_poll_backoff`,
+`poll_timeout`), and an optional `theme` palette (`accent` plus `light` /
+`dark` colors). Unset keys keep the defaults in `examples/config.toml`.
+`--poll-interval` / `PERCH_POLL_INTERVAL` override `poll_interval`.
+Perch does not invent board
 or date views from the schema. `.` still cycles date granularity
 (day → week → month) inside a date view. There is no sidebar:
 navigation is the Space leader, pickers, and hotkeys. Preview opens

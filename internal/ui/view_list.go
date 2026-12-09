@@ -14,12 +14,14 @@ func (m Model) viewList(v *viewState, width, height int, focused bool) string {
 	}
 	g := m.g()
 	cols, flex := listColumns(v.filtered, v.listFields, v.spec.Hide, m.typeSchemaFor(v))
+	stride := m.rowStride()
 	off := v.listOff
 	if v.listCur < off {
 		off = v.listCur
 	}
-	if v.listCur >= off+height-1 {
-		off = v.listCur - (height - 2)
+	rows := max(1, (height-1)/stride)
+	if v.listCur >= off+rows {
+		off = v.listCur - (rows - 1)
 	}
 	if off < 0 {
 		off = 0
@@ -40,7 +42,6 @@ func (m Model) viewList(v *viewState, width, height int, focused bool) string {
 	var b strings.Builder
 	b.WriteString(strings.Repeat(" ", gutterW) + formatRow(heads, widths))
 	b.WriteByte('\n')
-	rows := height - 1
 	end := min(len(v.filtered), off+rows)
 	for i := off; i < end; i++ {
 		obj := m.labeled(v.filtered[i])
@@ -58,6 +59,9 @@ func (m Model) viewList(v *viewState, width, height int, focused bool) string {
 			b.WriteString(st.Render(truncateTo(line, width, g.Ellipsis)))
 		}
 		b.WriteByte('\n')
+		if stride > 1 {
+			b.WriteByte('\n')
+		}
 	}
 	return strings.TrimRight(b.String(), "\n")
 }

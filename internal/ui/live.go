@@ -4,14 +4,15 @@ import (
 	"time"
 
 	"github.com/aidanlsb/perch/internal/api"
+	"github.com/aidanlsb/perch/internal/config"
 	tea "github.com/charmbracelet/bubbletea"
 )
 
 const (
-	defaultPollInterval = time.Second
-	refreshDebounce     = 300 * time.Millisecond
-	maxPollBackoff      = 30 * time.Second
-	pollTimeout         = 3 * time.Second
+	defaultPollInterval = config.DefaultPollInterval
+	refreshDebounce     = config.DefaultRefreshDebounce
+	maxPollBackoff      = config.DefaultMaxPollBackoff
+	pollTimeout         = config.DefaultPollTimeout
 	liveErrPoll         = "poll err"
 	liveErrRefresh      = "refresh err"
 )
@@ -30,22 +31,30 @@ func (m Model) pollDelay() time.Duration {
 	if m.pollInterval <= 0 {
 		return 0
 	}
+	capAt := m.maxPollBackoff
+	if capAt <= 0 {
+		capAt = maxPollBackoff
+	}
 	d := m.pollInterval
-	for i := 0; i < m.pollFails && d < maxPollBackoff; i++ {
-		if d > maxPollBackoff/2 {
-			d = maxPollBackoff
+	for i := 0; i < m.pollFails && d < capAt; i++ {
+		if d > capAt/2 {
+			d = capAt
 			break
 		}
 		d *= 2
 	}
-	if d > maxPollBackoff {
-		d = maxPollBackoff
+	if d > capAt {
+		d = capAt
 	}
 	return d
 }
 
 func (m Model) debounceCmd(seq int) tea.Cmd {
-	return tea.Tick(refreshDebounce, func(time.Time) tea.Msg {
+	d := m.refreshDebounce
+	if d <= 0 {
+		d = refreshDebounce
+	}
+	return tea.Tick(d, func(time.Time) tea.Msg {
 		return debounceMsg{seq: seq}
 	})
 }
@@ -54,7 +63,7 @@ func (m Model) onPollTick() (Model, tea.Cmd) {
 	if m.client == nil {
 		return m, nil
 	}
-	return m, fetchRevision(m.client)
+	return m, fetchRevision(m.client, m.pollTimeout)
 }
 
 func (m Model) onRevision(msg revisionMsg) (Model, tea.Cmd) {
