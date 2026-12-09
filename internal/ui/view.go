@@ -199,7 +199,7 @@ func (m Model) viewTree(n layoutTree, width, height int) string {
 		}
 		return m.viewPaneBox(m.viewByID(id), width, height, m.focus == id)
 	}
-	sizes := splitSizes(splitAxis(n.split, width, height), len(n.kids))
+	sizes := splitSizes(splitAxis(n.split, width, height), n.kids)
 	parts := make([]string, 0, len(n.kids))
 	for i, kid := range n.kids {
 		if n.split == "col" {

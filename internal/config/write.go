@@ -553,7 +553,11 @@ func encodePanel(p Panel, indent string) string {
 		return encodeLeafPanel(p)
 	}
 	var b strings.Builder
-	b.WriteString("{ split = " + tomlString(p.Split) + ", panels = [\n")
+	b.WriteString("{ split = " + tomlString(p.Split))
+	if p.Weight > 1 {
+		fmt.Fprintf(&b, ", weight = %d", p.Weight)
+	}
+	b.WriteString(", panels = [\n")
 	inner := indent + "    "
 	b.WriteString(encodePanels(p.Panels, inner))
 	b.WriteString(indent)
@@ -585,6 +589,11 @@ func encodeLeafPanel(p Panel) string {
 	}
 	if p.View == "" {
 		parts = append(parts, presentKV(p.Present)...)
+	} else {
+		parts = append(parts, overlayKV(p.Present)...)
+	}
+	if p.Weight > 1 {
+		parts = append(parts, fmt.Sprintf("weight = %d", p.Weight))
 	}
 	return "{ " + strings.Join(parts, ", ") + " }"
 }
@@ -643,6 +652,38 @@ func presentKV(p Present) []string {
 	}
 	if p.Granularity != "" && kind == KindDate {
 		parts = append(parts, "granularity = "+tomlString(p.Granularity))
+	}
+	if p.Limit > 0 {
+		parts = append(parts, fmt.Sprintf("limit = %d", p.Limit))
+	}
+	return parts
+}
+
+func overlayKV(p Present) []string {
+	var parts []string
+	if p.Kind != "" {
+		parts = append(parts, "kind = "+tomlString(p.Kind))
+	}
+	if p.GroupBy != "" {
+		parts = append(parts, "group_by = "+tomlString(p.GroupBy))
+	}
+	if len(p.Fields) > 0 {
+		parts = append(parts, encodeTOMLStringArray("fields", p.Fields))
+	}
+	if len(p.Hide) > 0 {
+		parts = append(parts, encodeTOMLStringArray("hide", p.Hide))
+	}
+	if p.Sort != "" {
+		parts = append(parts, "sort = "+tomlString(p.Sort))
+	}
+	if p.Filter != "" {
+		parts = append(parts, "filter = "+tomlString(p.Filter))
+	}
+	if p.Granularity != "" {
+		parts = append(parts, "granularity = "+tomlString(p.Granularity))
+	}
+	if p.Limit > 0 {
+		parts = append(parts, fmt.Sprintf("limit = %d", p.Limit))
 	}
 	return parts
 }

@@ -62,9 +62,10 @@ type viewState struct {
 }
 
 type layoutTree struct {
-	split string
-	id    string
-	kids  []layoutTree
+	split  string
+	id     string
+	weight int
+	kids   []layoutTree
 }
 
 func (m *Model) p() *viewState {
@@ -324,14 +325,34 @@ func treeFromLayout(l config.Layout) layoutTree {
 }
 
 func nodeFromPanel(p config.Panel) layoutTree {
+	w := config.PanelWeight(p)
 	if p.IsLeaf() {
-		return layoutTree{id: p.LeafID()}
+		return layoutTree{id: p.LeafID(), weight: w}
 	}
-	n := layoutTree{split: p.Split}
+	n := layoutTree{split: p.Split, weight: w}
 	for _, k := range p.Panels {
 		n.kids = append(n.kids, nodeFromPanel(k))
 	}
 	return n
+}
+
+func splitSizes(total int, kids []layoutTree) []int {
+	weights := make([]int, len(kids))
+	for i, k := range kids {
+		weights[i] = k.weight
+	}
+	return layout.SplitSizes(total, weights)
+}
+
+func (m Model) queryPageSize(p *viewState) int {
+	present := config.Present{}
+	if p != nil {
+		present.Limit = p.spec.Limit
+	}
+	if m.cfg != nil {
+		return m.cfg.QueryLimit(present)
+	}
+	return config.DefaultLimit
 }
 
 func (m *Model) setSinglePane(p *viewState) {
@@ -392,7 +413,7 @@ func (m Model) queryPane(p *viewState, selected string, keep, live bool) (Model,
 		p.offset = 0
 		p.nextOffset = 0
 	}
-	return m, fetchQuery(m.client, p.id, p.gen, query, p.typeName, m.queryLimit, 0, ts, inputs)
+	return m, fetchQuery(m.client, p.id, p.gen, query, p.typeName, m.queryPageSize(p), 0, ts, inputs)
 }
 
 func (m Model) loadMore() (Model, tea.Cmd) {
@@ -411,7 +432,7 @@ func (m Model) loadMore() (Model, tea.Cmd) {
 	p.loading = true
 	m.status = "loading more…"
 	ts := m.typeSchemaFor(p)
-	return m, fetchQuery(m.client, p.id, p.gen, p.sourceQuery, p.typeName, m.queryLimit, off, ts, p.sourceInputs)
+	return m, fetchQuery(m.client, p.id, p.gen, p.sourceQuery, p.typeName, m.queryPageSize(p), off, ts, p.sourceInputs)
 }
 
 func (m Model) refreshBound(driver string) (Model, tea.Cmd) {

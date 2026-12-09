@@ -94,18 +94,19 @@ allowed. `--source` is rejected.
 ```bash
 perch views list --json
 perch views show projects --json
-perch views add projects --type item --layout kind=board,group_by=state,fields=state,when --json
-perch views add tasks --type task --inputs item='{{selected}}' --layout kind=list --json
-perch views add inbox --query inbox --type item --layout kind=list --json
+perch views add projects --type item --present kind=board,group_by=state,fields=state,when --json
+perch views add tasks --type task --inputs item='{{selected}}' --present kind=list --json
+perch views add inbox --query inbox --type item --present kind=list --json
 perch views add todos --query open-todos --after-create select --json
 perch views rm projects --json
 perch views rm projects --force --json
 perch views after-create todos open --json
 ```
 
-`--layout` is `kind=board,group_by=state,fields=title,state,hide=id`. Commas
-inside `fields` and `hide` belong to the list. `--layout` is an inline spec,
-not a layout name.
+`--present` is `kind=board,group_by=state,fields=title,state,hide=id`. It
+may include `sort=when desc` and `limit=N`. `--layout` was renamed to
+`--present`. Commas inside `fields` and `hide` belong to the list.
+`--present` is an inline spec, not a layout name.
 
 `fields` is the full column list, in order. `hide` drops names from that
 list, or from the source default when `fields` is unset. Reserved column
@@ -122,11 +123,16 @@ warnings. Layout panels inherit `fields` and `hide` from the view.
 
 A layout is a nested split of panels. Each leaf is a named `view`, or a
 `type` / `query` inline (optional `inputs`, `kind`/`group_by`/`fields`/`hide`,
-and `id`/`name` for `bind`). `split` is `row` (side by side) or `col`
-(stacked). `bind` names the panel whose selection fills `{{selected}}` in
+`sort`, `limit`, and `id`/`name` for `bind`). `split` is `row` (side by side) or `col`
+(stacked). `weight` is relative split size (default 1). A `view=` panel
+may override present keys from the named view. `bind` names the panel whose selection fills `{{selected}}` in
 that panel. List, board, and date work over both a type and a saved
 query. A view opens on its own as a one-panel layout; do not add a
 `[layouts.*]` table just so the user can look at a `[views.*]`.
+
+`sort` is `"field"` or `"field desc"`. `[ui] limit` is the query page
+size (0 or omitted = 500). A view or panel may set `limit` to override.
+`ctrl-f` loads the next page.
 
 ```bash
 perch layouts list --json
@@ -148,7 +154,7 @@ current selection. The bound panel names that driver in `bind`. For trait,
 section, and link rows this is the containing file object, not the row id.
 
 ```bash
-perch views add tasks --type task --inputs item='{{selected}}' --layout kind=list --json
+perch views add tasks --type task --inputs item='{{selected}}' --present kind=list --json
 perch layouts add workspace --split row --panel view=projects --panel view=tasks,bind=projects --json
 ```
 
@@ -302,7 +308,7 @@ is not a terminal editor, so `auto` does not suspend the TUI.
 | `FILE_WRITE_ERROR` | Atomic write failed |
 | `CONFIRMATION_REQUIRED` | `views rm` while a layout still references the view; pass `--force` |
 | `COMMAND_NOT_FOUND` | Unknown subcommand |
-| `INVALID_INPUT` | Bad `--layout`, `--inputs`, `--panel`, `--open`, `--create`, `--input`, `--from`, or `--scope` |
+| `INVALID_INPUT` | Bad `--present`, `--inputs`, `--panel`, `--open`, `--create`, `--input`, `--from`, or `--scope` |
 | `INVALID_JSON` | `--from` JSON did not parse |
 | `SKILL_NOT_FOUND` | Unknown shipped skill name |
 | `SKILL_NOT_INSTALLED` | `skill remove` of a skill that is not installed |

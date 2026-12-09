@@ -176,14 +176,66 @@ func parseDate(s string) (time.Time, bool) {
 	return time.Time{}, false
 }
 
-// SortObjects sorts a copy of objects by a field (asc). Empty field sorts by title/id.
+// ParseSort reads `when`, `when asc`, or `when desc`. Empty s is unsorted
+// (title/id). Direction defaults to asc.
+func ParseSort(s string) (field string, desc bool, err error) {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return "", false, nil
+	}
+	parts := strings.Fields(s)
+	switch len(parts) {
+	case 1:
+		return parts[0], false, nil
+	case 2:
+		dir := strings.ToLower(parts[1])
+		switch dir {
+		case "asc":
+			return parts[0], false, nil
+		case "desc":
+			return parts[0], true, nil
+		default:
+			return "", false, fmt.Errorf("sort direction must be asc or desc, got %q", parts[1])
+		}
+	default:
+		return "", false, fmt.Errorf("sort is \"field\" or \"field desc\", got %q", s)
+	}
+}
+
+// CanonicalSort is `field` (asc) or `field desc`. Empty stays empty.
+func CanonicalSort(s string) (string, error) {
+	field, desc, err := ParseSort(s)
+	if err != nil {
+		return "", err
+	}
+	if field == "" {
+		return "", nil
+	}
+	if desc {
+		return field + " desc", nil
+	}
+	return field, nil
+}
+
+// SortObjects sorts a copy of objects by a field. `field` may be `when desc`.
+// Empty field sorts by title/id. Ties break on id ascending.
 func SortObjects(objects []api.Object, field string) []api.Object {
+	name, desc, err := ParseSort(field)
+	if err != nil {
+		name, desc = field, false
+	}
 	out := append([]api.Object(nil), objects...)
 	sort.SliceStable(out, func(i, j int) bool {
-		a := sortKey(out[i], field)
-		b := sortKey(out[j], field)
+		a := sortKey(out[i], name)
+		b := sortKey(out[j], name)
 		if a == b {
+			if desc {
+				return out[i].ID > out[j].ID
+			}
 			return out[i].ID < out[j].ID
+		}
+		if desc {
+			return a > b
 		}
 		return a < b
 	})

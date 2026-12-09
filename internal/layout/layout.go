@@ -30,6 +30,7 @@ type Spec struct {
 	Hide        []string // names to drop from fields, or from the source default
 	Sort        string
 	Filter      string // RQL predicate appended to the type source
+	Limit       int    // query page size; 0 means the caller uses File.QueryLimit
 }
 
 // DefaultName is the synthesized name for a kind.

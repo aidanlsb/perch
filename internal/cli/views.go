@@ -22,8 +22,9 @@ add flags:
   --type string        Schema type name (schema for columns/grouping)
   --query string       Raven saved query name (source when set)
   --inputs k=v         Repeatable. Also accepts comma-separated pairs
-  --layout spec        kind=board,group_by=state,fields=title,state,hide=id
-                       or a kind word (list, board, date)
+  --present spec       kind=board,group_by=state,fields=title,state,hide=id
+                       or a kind word (list, board, date). May include
+                       sort=when desc and limit=N
   --after-create mode  select (default), open, or edit
 
 action add flags:
@@ -48,7 +49,7 @@ rm of a view referenced by a layout fails unless --force (drops those panels).
 func runViews(args []string, stdout, stderr io.Writer) error {
 	p, err := parseArgs(args, argSpec{
 		bools:   []string{"json", "force", "help", "h", "confirm"},
-		vals:    []string{"config", "type", "query", "source", "layout", "key", "label", "invoke", "open", "create", "after", "after-create"},
+		vals:    []string{"config", "type", "query", "source", "layout", "present", "key", "label", "invoke", "open", "create", "after", "after-create"},
 		repeats: []string{"inputs", "input", "args", "fields"},
 	})
 	jsonOut := p.Bool["json"]
@@ -146,12 +147,15 @@ func viewsAdd(path, name string, p parsedArgs) (any, string, error) {
 	if err != nil {
 		return nil, "", err
 	}
-	present, ref, err := parsePresent(p.Val["layout"])
+	if strings.TrimSpace(p.Val["layout"]) != "" {
+		return nil, "", fail(CodeInvalidArgs, "--layout was renamed to --present")
+	}
+	present, ref, err := parsePresent(p.Val["present"])
 	if err != nil {
 		return nil, "", err
 	}
 	if ref != "" {
-		return nil, "", fail(CodeInvalidInput, "view --layout is an inline spec (kind=board,group_by=...), not a layout name")
+		return nil, "", fail(CodeInvalidInput, "view --present is an inline spec (kind=board,group_by=...), not a layout name")
 	}
 	v := config.View{Type: typeName, Query: queryName, Inputs: inputs, Present: present}
 	if after := strings.TrimSpace(p.Val["after-create"]); after != "" {
@@ -201,6 +205,9 @@ func viewData(name string, v config.View, line int) map[string]any {
 	}
 	if v.Granularity != "" {
 		out["granularity"] = v.Granularity
+	}
+	if v.Limit > 0 {
+		out["limit"] = v.Limit
 	}
 	if v.Type != "" {
 		out["type"] = v.Type
@@ -347,6 +354,9 @@ func formatView(name string, v config.View) string {
 	}
 	if v.Granularity != "" {
 		fmt.Fprintf(&b, "\ngranularity: %s", v.Granularity)
+	}
+	if v.Limit > 0 {
+		fmt.Fprintf(&b, "\nlimit: %d", v.Limit)
 	}
 	if v.AfterCreate != "" {
 		fmt.Fprintf(&b, "\nafter_create: %s", v.AfterCreate)

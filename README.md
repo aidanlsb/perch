@@ -119,12 +119,18 @@ selected-row highlight still spans the full pane width.
 
 A **layout** is a nested split of panels. Each leaf is a named `view`, or
 a `type` / `query` inline (with optional `inputs`, `kind` / `group_by` /
-`fields` / `hide`, and `id` / `name` so other panels can `bind` to it). `split` is
-`row` (side by side) or `col` (stacked). `bind` names the panel whose
+`fields` / `hide`, `sort`, `limit`, and `id` / `name` so other panels can `bind` to it). `split` is
+`row` (side by side) or `col` (stacked). `weight` is relative split size
+(default 1). A `{ view = "…" }` panel may override present keys from the
+named view. `bind` names the panel whose
 selection fills `{{selected}}` in that panel. Bound panels update as the
 driving selection moves. Enter in the driving panel moves focus to the
 bound panel. A view opens on its own as a one-panel layout; you do not
 need a `[layouts.*]` table just to look at a `[views.*]`.
+
+`sort` is `"field"` (ascending) or `"field desc"`. `[ui] limit` is the
+query page size (0 or omitted = 500). A view or panel may set `limit` to
+override. `ctrl-f` loads the next page.
 
 List, board, and date presentations work the same whether the source is
 a schema type or a saved query.
@@ -359,9 +365,9 @@ Home sits under the opened screen. Unknown targets are `NOT_FOUND`.
 ```bash
 perch views list
 perch views show projects
-perch views add projects --type item --layout kind=board,group_by=state,fields=state,when
-perch views add tasks --type task --inputs item='{{selected}}' --layout kind=list
-perch views add inbox --query inbox --layout kind=list
+perch views add projects --type item --present kind=board,group_by=state,fields=state,when
+perch views add tasks --type task --inputs item='{{selected}}' --present kind=list
+perch views add inbox --query inbox --present kind=list
 perch views rm projects            # errors if a layout references it
 perch views rm projects --force    # drops those panels (and empty layouts)
 perch views action add todos --key d --label done --invoke update --args trait=todo,value=done --after exit
@@ -414,7 +420,7 @@ process exits nonzero. `error.details` may add line numbers or names.
 | `FILE_WRITE_ERROR` | Atomic write failed |
 | `CONFIRMATION_REQUIRED` | `views rm` while a layout still references the view; pass `--force` |
 | `COMMAND_NOT_FOUND` | Unknown subcommand |
-| `INVALID_INPUT` | Bad `--layout`, `--inputs`, `--panel`, `--open`, `--create`, `--input`, or `--from` TOML |
+| `INVALID_INPUT` | Bad `--present`, `--inputs`, `--panel`, `--open`, `--create`, `--input`, or `--from` TOML |
 | `INVALID_JSON` | `--from` JSON did not parse |
 | `MULTIPLE_MATCHES` | (reserved) |
 | `SKILL_NOT_FOUND` | Unknown shipped skill name |
@@ -430,9 +436,10 @@ fallback if that fetch fails). `--vault` also runs live `Validate` and
 comments on untouched tables, and refuse to save anything the validator
 would reject.
 
-`--layout` is `kind=board,group_by=state,fields=title,state,hide=id`. Commas
-inside `fields` and `hide` belong to the list. `--from` is a TOML or JSON
-snippet, a file path, or `-` for stdin.
+`--present` is `kind=board,group_by=state,fields=title,state,hide=id`. It
+may include `sort=when desc` and `limit=N`. `--layout` was renamed to
+`--present`. Commas inside `fields` and `hide` belong to the list.
+`--from` is a TOML or JSON snippet, a file path, or `-` for stdin.
 
 ## Agent skill
 

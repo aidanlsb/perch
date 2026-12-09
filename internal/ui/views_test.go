@@ -39,6 +39,45 @@ func nestedLayoutCfg() *config.File {
 	}
 }
 
+func TestPanelPresentOverlayAndQueryLimit(t *testing.T) {
+	cfg := &config.File{
+		UI: config.UI{Limit: 25},
+		Views: map[string]config.View{
+			"projects": {Type: "project", Present: config.Present{Kind: kindBoard, GroupBy: "status", Limit: 10}},
+			"inbox":    {Type: "project", Present: config.Present{Kind: kindList}},
+		},
+		Layouts: map[string]config.Layout{
+			"ws": {
+				Split: "row",
+				Panels: []config.Panel{
+					{View: "projects", Present: config.Present{Kind: kindList}},
+					{View: "inbox", ID: "side"},
+				},
+			},
+		},
+	}
+	m := NewModel(Options{Config: cfg})
+	if m.queryLimit != 25 {
+		t.Fatalf("global limit %d", m.queryLimit)
+	}
+	m, _ = m.update(schemaMsg{schema: ptrSchema(sampleSchema())})
+	m, _ = m.loadNamedLayout("ws")
+	left := m.viewByID("projects")
+	if left == nil || left.spec.Kind != kindList {
+		t.Fatalf("overlay kind %+v", left)
+	}
+	if m.queryPageSize(left) != 10 {
+		t.Fatalf("view limit %d", m.queryPageSize(left))
+	}
+	side := m.viewByID("side")
+	if side == nil || side.spec.Kind != kindList {
+		t.Fatalf("base %+v", side)
+	}
+	if m.queryPageSize(side) != 25 {
+		t.Fatalf("inherit %d", m.queryPageSize(side))
+	}
+}
+
 func TestOpenOptionLoadsView(t *testing.T) {
 	m := NewModel(Options{Config: nestedLayoutCfg(), Open: "projects"})
 	m, _ = m.update(schemaMsg{schema: ptrSchema(sampleSchema())})

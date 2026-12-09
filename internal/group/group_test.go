@@ -112,6 +112,56 @@ func TestSortByArbitraryFieldName(t *testing.T) {
 	}
 }
 
+func TestParseSortAndDesc(t *testing.T) {
+	field, desc, err := ParseSort("when desc")
+	if err != nil || field != "when" || !desc {
+		t.Fatalf("%s %v %v", field, desc, err)
+	}
+	field, desc, err = ParseSort("when")
+	if err != nil || field != "when" || desc {
+		t.Fatalf("%s %v %v", field, desc, err)
+	}
+	if _, _, err := ParseSort("when sideways"); err == nil {
+		t.Fatal("expected direction error")
+	}
+	got, err := CanonicalSort("due ASC")
+	if err != nil || got != "due" {
+		t.Fatalf("%q %v", got, err)
+	}
+	got, err = CanonicalSort("due desc")
+	if err != nil || got != "due desc" {
+		t.Fatalf("%q %v", got, err)
+	}
+
+	sorted := SortObjects(sampleProjects(), "due desc")
+	order := ids(sorted)
+	ia, ib, ic := indexOf(order, "a"), indexOf(order, "b"), indexOf(order, "c")
+	if ia < 0 || ia >= ib || ib >= ic {
+		t.Fatalf("due desc want a then b then c, got %+v", order)
+	}
+	asc := SortObjects(sampleProjects(), "due")
+	if asc[0].ID != "c" {
+		t.Fatalf("due asc %+v", ids(asc))
+	}
+}
+
+func ids(objs []api.Object) []string {
+	out := make([]string, len(objs))
+	for i, o := range objs {
+		out[i] = o.ID
+	}
+	return out
+}
+
+func indexOf(ids []string, id string) int {
+	for i, v := range ids {
+		if v == id {
+			return i
+		}
+	}
+	return -1
+}
+
 func labels(cols []Column) []string {
 	out := make([]string, len(cols))
 	for i, c := range cols {

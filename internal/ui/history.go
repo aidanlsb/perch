@@ -316,7 +316,7 @@ func cloneColumns(cols []group.Column) []group.Column {
 }
 
 func cloneTree(n layoutTree) layoutTree {
-	out := layoutTree{split: n.split, id: n.id}
+	out := layoutTree{split: n.split, id: n.id, weight: n.weight}
 	if len(n.kids) == 0 {
 		return out
 	}
