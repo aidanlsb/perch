@@ -184,9 +184,12 @@ perch views action rm todos --key d --json
   get `reference`, `move` gets `source`. Extra `set` keys
   become `fields-json`. Trait writes are create-or-replace `update`
   (`ref`, `trait`, optional `value`); several trait ids use one bulk
-  call (`trait_ids`, `trait`, `value`, `confirm`). Needs Raven newer
-  than 0.2.0 (PR 344). `TRAIT_EXISTS` and `INVALID_LINE` are status
-  errors.
+  call (`trait_ids`, `trait`, `value`, `confirm`). Multi-select `set` /
+  `delete` / `reclassify` use Raven bulk (`references` + `confirm`);
+  `move` uses `object_ids` when the destination is a directory ending
+  in `/`. `unset` and mixed board `H`/`L` targets have no bulk form and
+  run concurrently. Needs Raven newer than 0.2.0 (PR 344).
+  `TRAIT_EXISTS` and `INVALID_LINE` are status errors.
 - `create = { type, fields }` opens the create form with templated
   prefills. It binds only the declared key. `Space n` is still available.
 - `open.query` is inline RQL (the one exception to "no RQL in config").
@@ -206,7 +209,8 @@ perch views action rm todos --key d --json
   names, not vault existence (the TUI warns on schema load / `r`
   refresh).
 - `confirm` defaults to false. Destructive commands still dry-run then
-  confirm. Multi-select invoke: sequential, one confirmation, partial
+  confirm. Multi-select invoke: Raven bulk when the command has a bulk
+  form, otherwise a bounded worker pool; one confirmation, partial
   failures reported, one refresh, cursor kept. `open` uses the cursor.
 - `after` is `refresh` (default), `exit` (quit after success; a triage
   loop is `perch todos` then `d`), or `none`.

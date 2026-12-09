@@ -280,9 +280,11 @@ a vault, so it cannot prove a trait or field exists. The TUI's
 schema-remove, …) still use the existing dry-run then confirm path.
 `after` is `refresh` (default), `exit` (quit after a successful apply —
 `perch todos`, mark done, leave), or `none`. With a multi-select,
-invoke runs sequentially per object, one confirmation, per-object
-overlay, one refresh, cursor preserved; partial failures stay on
-screen. `open` always uses the cursor row.
+invoke uses Raven bulk when the command has a bulk form (`update` with
+`trait_ids`, `set`/`delete`/`reclassify` with `references`), otherwise
+a bounded worker pool; one confirmation, per-object overlay, one
+refresh, cursor preserved; partial failures stay on screen. `open`
+always uses the cursor row.
 
 Custom keys override built-in single-key bindings (`x`, `n`, `H`, `L`, …)
 for that view only. `j`/`k`/`q`/`esc`/`Space`/`enter`/`tab`/`v`/`?`/`a`/`s`
@@ -301,7 +303,9 @@ row identity: trait id, `file.md:N`, section, or object id),
 `set`/`unset`/`delete`/`reclassify` get `reference`, `move` gets
 `source`. Extra `set` keys become `fields-json`. Multi-select `update` on
 trait ids uses one bulk call (`trait_ids`, `trait`, `value`, `confirm`);
-other refs get one `update` per row.
+multi-select `set` / `delete` / `reclassify` use `references` + `confirm`;
+multi-select `move` uses `object_ids` when the destination ends in `/`.
+Other per-row invokes run concurrently (bounded worker pool).
 
 Exactly one of `type` or `query` is required on a view. Renderer keys
 (`kind`, `group_by`, `fields`, `hide`, `sort`, `filter`, `granularity`) sit
@@ -584,28 +588,32 @@ cursor row:
 
 - `s` offers only fields common to every selected object's type (from
   `/v1/schema`). If none are common, the status line says so. The value
-  widget is shared; Perch then `set`/`unset` (objects) or `update`
-  (traits) per row.
+  widget is shared. Shared `set` / `delete` / `reclassify` values use
+  one Raven bulk invoke (`references` + `confirm`). `unset` has no bulk
+  form. Trait `update` on trait ids uses `trait_ids` as before.
 - `x` on a multi-selection sets every trait to the same target, derived
   from the **first** selected item: a bool becomes all true or all
   false (the first item's toggled value); a two-value enum becomes the
   other value of the first item's current value; larger enums open the
   picker once and apply that choice to all.
 - `H`/`L` move every selected board card one column relative to its
-  own column.
+  own column. Cards that share a destination value use one bulk `set`;
+  mixed columns and `unset` (empty column) run concurrently.
 - `Space a` add trait, set field, move, reclassify, and delete apply to the set.
-  Capture and view `create` actions stay single-target. Multi-move treats the
-  destination as a directory prefix (`dest/` + the last path segment of
-  each id).
+  Capture and view `create` actions stay single-target. Multi-move uses
+  Raven bulk (`object_ids`) when the destination is a directory ending
+  in `/`; otherwise each id is moved concurrently to `dest/` + its last
+  path segment.
 
 Before any multi-object mutation Perch shows one confirmation
 (`set status → done on 5 objects`). Destructive and multi-file ops reuse
 the existing dry-run preview, aggregated across items with totals.
-Applies are sequential per-object `/v1/invoke` calls. Partial failure
-is `4/5 applied, 1 failed` on the status line; failed ids are listed in
-the result modal. After apply, affected panes refresh once, the
-selection clears, and the cursor stays on the same object (or the
-nearest neighbor if that row left the view).
+Applies use Raven bulk where it exists; everything else is a bounded
+worker pool (8 concurrent `/v1/invoke` calls) and one aggregated
+result. Partial failure is `4/5 applied, 1 failed` on the status line;
+failed ids are listed in the result modal. After apply, affected panes
+refresh once, the selection clears, and the cursor stays on the same
+object (or the nearest neighbor if that row left the view).
 
 ## Editor
 

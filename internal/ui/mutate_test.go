@@ -147,9 +147,61 @@ func handleReadInvoke(w http.ResponseWriter, req invokeCall) {
 	}
 }
 
+func argIDs(args map[string]any, key string) []any {
+	raw, _ := args[key].([]any)
+	return raw
+}
+
+func writeBulk(w http.ResponseWriter, action, status string, ids []any, confirm bool, extra map[string]any) {
+	items := make([]any, 0, len(ids))
+	for _, v := range ids {
+		id, _ := v.(string)
+		if confirm {
+			items = append(items, map[string]any{"id": id, "status": status})
+		} else {
+			items = append(items, map[string]any{"id": id, "action": action})
+		}
+	}
+	if !confirm {
+		writeBulkPreview(w, action, ids, extra, "")
+		return
+	}
+	payload := map[string]any{
+		"ok": true, "action": action, "total": len(ids), "errors": 0, "skipped": 0, "items": items,
+	}
+	payload[status] = len(ids)
+	for k, v := range extra {
+		payload[k] = v
+	}
+	writeOK(w, payload)
+}
+
+func writeBulkPreview(w http.ResponseWriter, action string, ids []any, extra map[string]any, details string) {
+	items := make([]any, 0, len(ids))
+	for _, v := range ids {
+		id, _ := v.(string)
+		row := map[string]any{"id": id, "action": action}
+		if details != "" {
+			row["details"] = details
+		}
+		items = append(items, row)
+	}
+	payload := map[string]any{
+		"preview": true, "action": action, "total": len(ids), "items": items, "skipped": []any{},
+	}
+	for k, v := range extra {
+		payload[k] = v
+	}
+	writeOK(w, payload)
+}
+
 func handleMutInvoke(w http.ResponseWriter, req invokeCall) {
 	switch req.Command {
 	case "set":
+		if refs := argIDs(req.Args, "references"); len(refs) > 0 {
+			writeBulk(w, "set", "modified", refs, req.Args["confirm"] == true, nil)
+			return
+		}
 		writeOK(w, map[string]any{"file": "a.md", "object_id": "projects/a", "type": "project",
 			"updated_fields": req.Args["fields-json"], "previous_fields": map[string]any{}})
 	case "unset":
@@ -180,6 +232,15 @@ func handleMutInvoke(w http.ResponseWriter, req invokeCall) {
 	case "add":
 		writeOK(w, map[string]any{"file": "inbox.md", "line": 3, "content": req.Args["text"]})
 	case "delete":
+		if refs := argIDs(req.Args, "references"); len(refs) > 0 {
+			extra := map[string]any{"behavior": "trash"}
+			if req.Args["confirm"] != true {
+				writeBulkPreview(w, "delete", refs, extra, "⚠ referenced by 2 objects")
+				return
+			}
+			writeBulk(w, "delete", "deleted", refs, true, extra)
+			return
+		}
 		dry, _ := req.Args["dry-run"].(bool)
 		if dry {
 			writeOK(w, map[string]any{"preview": true, "object_id": req.Args["reference"], "behavior": "trash",
@@ -188,6 +249,15 @@ func handleMutInvoke(w http.ResponseWriter, req invokeCall) {
 		}
 		writeOK(w, map[string]any{"deleted": req.Args["reference"], "behavior": "trash", "trash_path": ".trash/a.md"})
 	case "move":
+		if ids := argIDs(req.Args, "object_ids"); len(ids) > 0 {
+			extra := map[string]any{"destination": req.Args["destination"]}
+			if req.Args["confirm"] != true {
+				writeBulkPreview(w, "move", ids, extra, "")
+				return
+			}
+			writeBulk(w, "move", "moved", ids, true, extra)
+			return
+		}
 		dry, _ := req.Args["dry-run"].(bool)
 		if dry {
 			writeOK(w, map[string]any{"source": req.Args["source"], "destination": req.Args["destination"],
@@ -197,6 +267,34 @@ func handleMutInvoke(w http.ResponseWriter, req invokeCall) {
 		writeOK(w, map[string]any{"source": req.Args["source"], "destination": req.Args["destination"],
 			"updated_refs": []any{"a"}})
 	case "reclassify":
+		if refs := argIDs(req.Args, "references"); len(refs) > 0 {
+			confirm, _ := req.Args["confirm"].(bool)
+			force, _ := req.Args["force"].(bool)
+			items := make([]any, 0, len(refs))
+			for _, v := range refs {
+				id, _ := v.(string)
+				if !confirm || !force {
+					items = append(items, map[string]any{
+						"id": id, "action": "reclassify", "needs_confirm": true,
+						"dropped_fields": []any{"status"}, "reason": "fields dropped",
+					})
+					continue
+				}
+				items = append(items, map[string]any{"id": id, "status": "reclassified", "dropped_fields": []any{"status"}})
+			}
+			if !confirm || !force {
+				writeOK(w, map[string]any{
+					"preview": true, "action": "reclassify", "new_type": req.Args["new-type"],
+					"total": len(refs), "items": items, "skipped": []any{},
+				})
+				return
+			}
+			writeOK(w, map[string]any{
+				"ok": true, "action": "reclassify", "new_type": req.Args["new-type"],
+				"total": len(refs), "reclassified": len(refs), "errors": 0, "skipped": 0, "items": items,
+			})
+			return
+		}
 		force, _ := req.Args["force"].(bool)
 		if !force {
 			writeOK(w, map[string]any{"object_id": req.Args["reference"], "old_type": "project", "new_type": req.Args["new-type"],
@@ -848,8 +946,66 @@ func TestMultiSetConfirmsThenAppliesEach(t *testing.T) {
 	}
 	m, cmd := m.update(key("enter"))
 	m = flushMut(t, m, cmd)
-	if log.count("set") != 2 {
+	if log.count("set") != 1 {
 		t.Fatalf("set calls %d %+v", log.count("set"), log.calls)
+	}
+	got := log.last("set")
+	refs, _ := got.Args["references"].([]any)
+	if got.Args["confirm"] != true || len(refs) != 2 {
+		t.Fatalf("bulk set args %+v", got.Args)
+	}
+}
+
+func TestMultiDeleteUsesBulk(t *testing.T) {
+	m, log := loadMutBrowse(t)
+	focusMain(&m)
+	m, _ = m.update(key("ctrl+a"))
+	m, _ = pressLeader(m, "a")
+	pickByID(&m, "delete")
+	m, cmd := m.update(key("enter"))
+	m = flushMut(t, m, cmd)
+	if m.overlay != overlayConfirm {
+		t.Fatalf("preview overlay %v %s", m.overlay, m.status)
+	}
+	if !strings.Contains(m.mut.confirmText, "2 objects") {
+		t.Fatalf("confirm %s", m.mut.confirmText)
+	}
+	got := log.last("delete")
+	refs, _ := got.Args["references"].([]any)
+	if log.count("delete") != 1 || len(refs) != 2 || got.Args["confirm"] != false {
+		t.Fatalf("preview %+v calls %d", got.Args, log.count("delete"))
+	}
+	m, cmd = m.update(key("enter"))
+	m = flushMut(t, m, cmd)
+	got = log.last("delete")
+	if log.count("delete") != 2 || got.Args["confirm"] != true {
+		t.Fatalf("apply %+v calls %d", got.Args, log.count("delete"))
+	}
+}
+
+func TestMultiMoveDirectoryUsesBulk(t *testing.T) {
+	m, log := loadMutBrowse(t)
+	focusMain(&m)
+	m, _ = m.update(key("ctrl+a"))
+	m, _ = pressLeader(m, "a")
+	pickByID(&m, "move")
+	m, _ = m.update(key("enter"))
+	m.mut.promptBuf = "archive/"
+	m, cmd := m.update(key("enter"))
+	m = flushMut(t, m, cmd)
+	if m.overlay != overlayConfirm {
+		t.Fatalf("preview %v %s", m.overlay, m.status)
+	}
+	got := log.last("move")
+	ids, _ := got.Args["object_ids"].([]any)
+	if log.count("move") != 1 || len(ids) != 2 || got.Args["destination"] != "archive/" || got.Args["confirm"] != false {
+		t.Fatalf("preview %+v calls %d", got.Args, log.count("move"))
+	}
+	m, cmd = m.update(key("enter"))
+	m = flushMut(t, m, cmd)
+	got = log.last("move")
+	if log.count("move") != 2 || got.Args["confirm"] != true {
+		t.Fatalf("apply %+v calls %d", got.Args, log.count("move"))
 	}
 }
 
@@ -946,6 +1102,24 @@ func TestPartialFailureShowsFailedIDs(t *testing.T) {
 			var req invokeCall
 			_ = json.Unmarshal(body, &req)
 			if req.Command == "set" {
+				if refs, ok := req.Args["references"].([]any); ok && len(refs) > 0 {
+					items := make([]any, 0, len(refs))
+					errors := 0
+					for _, v := range refs {
+						id, _ := v.(string)
+						if id == "projects/b" {
+							items = append(items, map[string]any{"id": id, "status": "error", "reason": "nope"})
+							errors++
+							continue
+						}
+						items = append(items, map[string]any{"id": id, "status": "modified"})
+					}
+					writeOK(w, map[string]any{
+						"ok": errors == 0, "action": "set", "total": len(refs),
+						"modified": len(refs) - errors, "errors": errors, "skipped": 0, "items": items,
+					})
+					return
+				}
 				ref, _ := req.Args["reference"].(string)
 				if ref == "projects/b" {
 					writeErr(w, "FAIL", "nope")
