@@ -40,7 +40,7 @@ func (m Model) startActionInputs(act config.Action) (Model, tea.Cmd) {
 		restoreID: restore,
 		inputVals: map[string]string{},
 		inputIdx:  0,
-		step:      "input",
+		step:      stepInput,
 	}
 	if len(ids) > 0 {
 		m.mut.ref = ids[0]
@@ -94,7 +94,7 @@ func (m Model) openActionInput(res config.ResolvedInput) (Model, tea.Cmd) {
 	m.mut.inputErr = ""
 	m.mut.schema = res.Field
 	m.mut.optional = !res.Required
-	m.mut.step = "input"
+	m.mut.step = stepInput
 	row := m.cursorActionRow()
 	def, err := in.ResolveDefault(row, m.schema)
 	if err != nil {
@@ -148,7 +148,7 @@ func (m Model) openActionRef(res config.ResolvedInput) (Model, tea.Cmd) {
 	m.pickerKind = pickerRefs
 	m.pickerQ = ""
 	m.pickerCur = 0
-	m.mut.step = "input"
+	m.mut.step = stepInput
 	if res.Input.Kind == config.InputKindRef && res.Input.Query != "" {
 		q, ok := m.schema.Queries[res.Input.Query]
 		if !ok {

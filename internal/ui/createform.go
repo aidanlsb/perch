@@ -53,7 +53,7 @@ func (m Model) openCreateForm(typeName string, prefills map[string]string) (Mode
 	m.mut.kind = mutNew
 	m.mut.objType = typeName
 	m.mut.pickedType = true
-	m.mut.step = "form"
+	m.mut.step = stepForm
 	m.mut.fields = map[string]any{}
 	return m.showCreateForm()
 }
@@ -143,7 +143,7 @@ func (f createForm) active() bool {
 func (m Model) showCreateForm() (Model, tea.Cmd) {
 	m.overlay = overlayForm
 	m.mut.kind = mutNew
-	m.mut.step = "form"
+	m.mut.step = stepForm
 	m.datePurpose = ""
 	m.status = "create " + m.form.typeName
 	return m, nil
@@ -181,7 +181,7 @@ func (m *Model) moveCreateRow(delta int) {
 func (m Model) cancelCreateForm() (Model, tea.Cmd) {
 	if m.form.dirty {
 		m.mut.kind = mutNew
-		m.mut.step = "cancel"
+		m.mut.step = stepCancel
 		return m.openConfirm("discard create form? [enter/esc]")
 	}
 	return m.abortCreateForm()
@@ -204,7 +204,7 @@ func (m Model) editCreateRow() (Model, tea.Cmd) {
 	}
 	row := m.form.rows[m.form.cursor]
 	m.mut.kind = mutNew
-	m.mut.step = "edit"
+	m.mut.step = stepEdit
 	m.mut.field = row.name
 	m.mut.schema = row.schema
 	m.mut.current = row.value

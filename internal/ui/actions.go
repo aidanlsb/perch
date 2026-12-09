@@ -109,7 +109,7 @@ func (m Model) startCapture() (Model, tea.Cmd) {
 	if m.screen == kindNote && m.note != nil {
 		to = m.note.ObjectID
 	}
-	m.mut = mutState{kind: mutCapture, captureTo: to, step: "text"}
+	m.mut = mutState{kind: mutCapture, captureTo: to, step: stepText}
 	label := "capture"
 	if to != "" {
 		label = "capture to " + to
@@ -137,7 +137,7 @@ func (m Model) startMove() (Model, tea.Cmd) {
 	if len(files) > 1 {
 		initial = ""
 	}
-	m.mut = mutState{kind: mutMove, ref: files[0].ID, restoreID: restore, step: "dest", dryRun: true, targets: ids}
+	m.mut = mutState{kind: mutMove, ref: files[0].ID, restoreID: restore, step: stepDest, dryRun: true, targets: ids}
 	return m.openPrompt("destination", initial, false)
 }
 
@@ -180,7 +180,7 @@ func (m Model) startReclassify() (Model, tea.Cmd) {
 			restore = cur
 		}
 	}
-	m.mut = mutState{kind: mutReclassify, ref: files[0].ID, objType: files[0].Type, fields: map[string]any{}, restoreID: restore, step: "type", targets: ids}
+	m.mut = mutState{kind: mutReclassify, ref: files[0].ID, objType: files[0].Type, fields: map[string]any{}, restoreID: restore, step: stepType, targets: ids}
 	return m.openMutTypePicker()
 }
 
@@ -240,7 +240,7 @@ func (m Model) nextReclassifyField() (Model, tea.Cmd) {
 	m.mut.schema = ts.Fields[name]
 	m.mut.optional = false
 	m.mut.current = ""
-	m.mut.step = "value"
+	m.mut.step = stepValue
 	return m.openValueWidget()
 }
 
@@ -259,21 +259,21 @@ func (m Model) commitReclassifyField(raw string) (Model, tea.Cmd) {
 }
 
 func (m Model) startSchemaAddType() (Model, tea.Cmd) {
-	m.mut = mutState{kind: mutSchemaAddType, step: "name"}
+	m.mut = mutState{kind: mutSchemaAddType, step: stepName}
 	return m.openPrompt("type name", "", false)
 }
 
 func (m Model) commitSchemaAddTypePrompt(val string) (Model, tea.Cmd) {
 	switch m.mut.step {
-	case "name":
+	case stepName:
 		m.mut.name = val
-		m.mut.step = "name-field"
+		m.mut.step = stepNameField
 		return m.openPrompt("name-field (empty skip)", "", true)
-	case "name-field":
+	case stepNameField:
 		m.mut.nameField = val
-		m.mut.step = "default-path"
+		m.mut.step = stepDefaultPath
 		return m.openPrompt("default-path (empty skip)", "", true)
-	case "default-path":
+	case stepDefaultPath:
 		m.mut.defaultPath = val
 		return m.invokeSchemaAddType()
 	}
@@ -281,10 +281,10 @@ func (m Model) commitSchemaAddTypePrompt(val string) (Model, tea.Cmd) {
 }
 
 func (m Model) startSchemaAddField() (Model, tea.Cmd) {
-	m.mut = mutState{kind: mutSchemaAddField, step: "type"}
+	m.mut = mutState{kind: mutSchemaAddField, step: stepType}
 	if p := m.p(); p != nil && strings.TrimSpace(p.typeName) != "" {
 		m.mut.typeName = p.typeName
-		m.mut.step = "field-name"
+		m.mut.step = stepFieldName
 		return m.openPrompt("field name", "", false)
 	}
 	return m.openMutTypePicker()
@@ -292,13 +292,13 @@ func (m Model) startSchemaAddField() (Model, tea.Cmd) {
 
 func (m Model) commitSchemaAddFieldPrompt(val string) (Model, tea.Cmd) {
 	switch m.mut.step {
-	case "field-name":
+	case stepFieldName:
 		m.mut.fieldName = val
-		return m.openChoicePicker("field type", schemaFieldTypes, "field-type")
-	case "values":
+		return m.openChoicePicker("field type", schemaFieldTypes, stepFieldType)
+	case stepValues:
 		m.mut.fieldValues = val
 		return m.afterEnumValues()
-	case "default":
+	case stepDefault:
 		m.mut.fieldDef = val
 		return m.invokeSchemaAddField()
 	}
@@ -309,10 +309,10 @@ func (m Model) afterFieldTypeChosen() (Model, tea.Cmd) {
 	base, _ := api.ParseFieldType(m.mut.fieldType)
 	switch strings.ToLower(base) {
 	case "enum":
-		m.mut.step = "values"
+		m.mut.step = stepValues
 		return m.openPrompt("enum values (comma-separated)", "", false)
 	case "ref":
-		m.mut.step = "target"
+		m.mut.step = stepTarget
 		return m.openMutTypePicker()
 	default:
 		return m.promptRequired()
@@ -321,31 +321,31 @@ func (m Model) afterFieldTypeChosen() (Model, tea.Cmd) {
 
 func (m Model) afterEnumValues() (Model, tea.Cmd) {
 	if m.mut.kind == mutSchemaAddTrait {
-		m.mut.step = "default"
+		m.mut.step = stepDefault
 		return m.openPrompt("default (empty skip)", "", true)
 	}
 	return m.promptRequired()
 }
 
 func (m Model) promptRequired() (Model, tea.Cmd) {
-	return m.openChoicePicker("required", []string{"yes", "no"}, "required")
+	return m.openChoicePicker("required", []string{"yes", "no"}, stepRequired)
 }
 
 func (m Model) startSchemaAddTrait() (Model, tea.Cmd) {
-	m.mut = mutState{kind: mutSchemaAddTrait, step: "name"}
+	m.mut = mutState{kind: mutSchemaAddTrait, step: stepName}
 	return m.openPrompt("trait name", "", false)
 }
 
 func (m Model) commitSchemaAddTraitPrompt(val string) (Model, tea.Cmd) {
 	switch m.mut.step {
-	case "name":
+	case stepName:
 		m.mut.traitName = val
-		return m.openChoicePicker("trait type", schemaTraitTypes, "trait-type")
-	case "values":
+		return m.openChoicePicker("trait type", schemaTraitTypes, stepTraitType)
+	case stepValues:
 		m.mut.fieldValues = val
-		m.mut.step = "default"
+		m.mut.step = stepDefault
 		return m.openPrompt("default (empty skip)", "", true)
-	case "default":
+	case stepDefault:
 		m.mut.fieldDef = val
 		return m.invokeSchemaAddTrait()
 	}
@@ -354,20 +354,20 @@ func (m Model) commitSchemaAddTraitPrompt(val string) (Model, tea.Cmd) {
 
 func (m Model) afterTraitTypeChosen() (Model, tea.Cmd) {
 	if strings.EqualFold(m.mut.fieldType, "enum") {
-		m.mut.step = "values"
+		m.mut.step = stepValues
 		return m.openPrompt("enum values (comma-separated)", "", false)
 	}
-	m.mut.step = "default"
+	m.mut.step = stepDefault
 	return m.openPrompt("default (empty skip)", "", true)
 }
 
 func (m Model) startSchemaRenameType() (Model, tea.Cmd) {
-	m.mut = mutState{kind: mutSchemaRenameType, step: "type", dryRun: true}
+	m.mut = mutState{kind: mutSchemaRenameType, step: stepType, dryRun: true}
 	return m.openMutTypePicker()
 }
 
 func (m Model) startSchemaRenameField() (Model, tea.Cmd) {
-	m.mut = mutState{kind: mutSchemaRenameField, step: "type", dryRun: true}
+	m.mut = mutState{kind: mutSchemaRenameField, step: stepType, dryRun: true}
 	if p := m.p(); p != nil && strings.TrimSpace(p.typeName) != "" {
 		m.mut.typeName = p.typeName
 		return m.openRenameFieldPicker(p.typeName)
@@ -381,6 +381,6 @@ func (m Model) openRenameFieldPicker(typeName string) (Model, tea.Cmd) {
 	if cur := m.targetObject(); cur != nil && cur.Type == typeName {
 		obj = *cur
 	}
-	m.mut.step = "field"
+	m.mut.step = stepField
 	return m.openFieldPicker(obj, ts)
 }
