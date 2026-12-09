@@ -34,10 +34,12 @@ operate the TUI.
   examples (`item`, `task`, `state`, `when`, `todo`) are not reserved.
   Discover names with `rvn schema --json` or `rvn query` if the user has
   not given them.
-- The TUI type picker (`Space t`) lists every schema type as a plain list.
-  Do not invent board or date views from the schema. Only views the user
-  (or you, via the CLI) declare exist. List, board, and date work over
-  both a type and a saved query.
+- The TUI type picker (`Space t`) lists every schema type as a plain list
+  except names in `[ui] omit_types` (empty by default). Do not invent
+  board or date views from the schema. kind is required on every view
+  and inline type/query panel. Only views the user (or you, via the CLI)
+  declare exist. List, board, and date work over both a type and a saved
+  query. Query views that need a schema must set `type`.
 - Writes are temp-file + rename. The existing validator runs before replace.
   Invalid config is not written.
 
@@ -78,19 +80,22 @@ vault field, type, or trait names.
 
 ## Views
 
-A view is exactly one of **type** (a schema type name) or **query** (a Raven
+A view has **type** (a schema type name) and/or **query** (a Raven
 saved query name), plus one presentation: **list**, **board** (grouped by an
-enum or ref field), or **date** (grouped by a date/datetime field). Inline
+enum or ref field), or **date** (grouped by a date/datetime field). `kind`
+is required. Query is the source when set; type names the schema for
+columns and grouping. Query views that need a schema must set `--type`
+(do not parse `type:` from a saved-query body). Inline
 RQL is not allowed on a view except as `open.query` on an action. Optional `inputs` are sent with saved-query
-`query` calls. Exactly one of `--type` or `--query` is required; `--source`
-is rejected.
+`query` calls. At least one of `--type` or `--query` is required; both is
+allowed. `--source` is rejected.
 
 ```bash
 perch views list --json
 perch views show projects --json
 perch views add projects --type item --layout kind=board,group_by=state,fields=state,when --json
 perch views add tasks --type task --inputs item='{{selected}}' --layout kind=list --json
-perch views add inbox --query inbox --layout kind=list --json
+perch views add inbox --query inbox --type item --layout kind=list --json
 perch views add todos --query open-todos --after-create select --json
 perch views rm projects --json
 perch views rm projects --force --json
@@ -126,7 +131,7 @@ query. A view opens on its own as a one-panel layout; do not add a
 perch layouts list --json
 perch layouts show workspace --json
 perch layouts add workspace --split row --panel view=projects --panel view=tasks,bind=projects --json
-perch layouts add direct --split row --panel type=item,id=projects,kind=board,group_by=state --panel query=inbox,bind=projects --json
+perch layouts add direct --split row --panel type=item,id=projects,kind=board,group_by=state --panel query=inbox,bind=projects,kind=list --json
 perch layouts add nested --from 'split = "row"
 panels = [ { view = "projects" }, { split = "col", panels = [ { view = "tasks", bind = "projects" } ] } ]' --json
 perch layouts rm workspace --json
@@ -338,6 +343,7 @@ that receipt are left alone.
 - Do not `sed`, `awk`, or overwrite `config.toml`. Never hand-edit TOML.
   Use `perch views`, `perch layouts`, `perch views action`, and `perch config`.
 - Do not write to the Raven vault from Perch.
-- Do not assume `type:section` or any other type exists.
+- Do not assume `type:section` or any other type exists. Types are hidden
+  from pickers only when `[ui] omit_types` lists them (empty by default).
 - Do not create board or date views unless the user named a `group_by` field
   that is actually an enum/ref (board) or date/datetime (date).

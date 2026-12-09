@@ -218,7 +218,7 @@ func layoutSummary(l config.Layout) string {
 
 func (m Model) homeTypeItems() []homeItem {
 	var out []homeItem
-	for _, name := range m.schema.SortedTypeNames() {
+	for _, name := range m.listedTypeNames() {
 		ts := m.schema.Types[name]
 		out = append(out, homeItem{
 			Kind:  "type",
@@ -289,7 +289,7 @@ func (m Model) viewHomeBanner() string {
 	if p != "" && p != name {
 		head += "  " + styleMuted.Render(p)
 	}
-	nTypes := len(m.schema.SortedTypeNames())
+	nTypes := len(m.listedTypeNames())
 	nTraits := len(m.schema.Traits)
 	nQueries := len(m.schema.Queries)
 	nObjs := len(m.noteIndex)

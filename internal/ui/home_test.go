@@ -75,8 +75,8 @@ func TestHomeSectionNavAndEnter(t *testing.T) {
 	if m.homeSec != int(homeTypes) {
 		t.Fatalf("h -> types, sec=%d", m.homeSec)
 	}
-	// types are sorted: person, project (section omitted)
-	if got := m.homeItems(homeTypes); len(got) < 2 || got[0].Label != "person" {
+	// types are sorted: person, project, section (no type is omitted by default)
+	if got := m.homeItems(homeTypes); len(got) < 3 || got[0].Label != "person" || got[2].Label != "section" {
 		t.Fatalf("types %+v", got)
 	}
 	m, cmd := m.update(key("enter"))
@@ -85,6 +85,32 @@ func TestHomeSectionNavAndEnter(t *testing.T) {
 	}
 	if m.screen != kindBrowse || m.p().typeName != "person" {
 		t.Fatalf("screen=%s type=%s", m.screen, m.p().typeName)
+	}
+}
+
+func TestHomeOmitTypes(t *testing.T) {
+	f, err := config.Parse("config.toml", `
+[ui]
+omit_types = ["section"]
+
+[views.zebra]
+type = "person"
+kind = "list"
+`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := NewModel(Options{Config: f})
+	m, _ = m.update(schemaMsg{schema: ptrSchema(sampleSchema())})
+	m, _ = m.goHome()
+	got := m.homeItems(homeTypes)
+	for _, it := range got {
+		if it.Label == "section" {
+			t.Fatalf("omit_types should hide section: %+v", got)
+		}
+	}
+	if len(got) < 2 || got[0].Label != "person" {
+		t.Fatalf("types %+v", got)
 	}
 }
 

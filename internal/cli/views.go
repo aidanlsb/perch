@@ -19,8 +19,8 @@ const viewsUsage = `perch views list|show <name>|add <name>|rm <name>|action add
   after-create <name> mode  Per-view after_create (select, open, edit)
 
 add flags:
-  --type string        Schema type name (mutually exclusive with --query)
-  --query string       Raven saved query name (mutually exclusive with --type)
+  --type string        Schema type name (schema for columns/grouping)
+  --query string       Raven saved query name (source when set)
   --inputs k=v         Repeatable. Also accepts comma-separated pairs
   --layout spec        kind=board,group_by=state,fields=title,state,hide=id
                        or a kind word (list, board, date)
@@ -38,7 +38,8 @@ action add flags:
   --after refresh|exit|none
   --confirm            Require confirmation
 
-Exactly one of --type or --query is required on add. --source is rejected.
+At least one of --type or --query is required on add; both is allowed
+(query is the source, type names the schema). --source is rejected.
 Exactly one of --invoke, --open, or --create is required on action add.
 
 rm of a view referenced by a layout fails unless --force (drops those panels).
@@ -138,9 +139,6 @@ func viewsAdd(path, name string, p parsedArgs) (any, string, error) {
 	}
 	typeName := strings.TrimSpace(p.Val["type"])
 	queryName := strings.TrimSpace(p.Val["query"])
-	if typeName != "" && queryName != "" {
-		return nil, "", fail(CodeInvalidArgs, "--type and --query are mutually exclusive")
-	}
 	if typeName == "" && queryName == "" {
 		return nil, "", fail(CodeMissingArgument, "--type or --query is required")
 	}
@@ -316,19 +314,22 @@ func viewsAfterCreate(path string, rest []string) (any, string, error) {
 }
 
 func viewOrigin(v config.View) string {
-	if strings.TrimSpace(v.Query) != "" {
-		return "query:" + v.Query
+	if q := strings.TrimSpace(v.Query); q != "" {
+		return "query:" + q
 	}
 	return "type:" + v.Type
 }
 
 func formatView(name string, v config.View) string {
 	var b strings.Builder
-	if v.Query != "" {
-		fmt.Fprintf(&b, "name: %s\nquery: %s\nkind: %s", name, v.Query, v.Kind)
-	} else {
-		fmt.Fprintf(&b, "name: %s\ntype: %s\nkind: %s", name, v.Type, v.Kind)
+	fmt.Fprintf(&b, "name: %s", name)
+	if v.Type != "" {
+		fmt.Fprintf(&b, "\ntype: %s", v.Type)
 	}
+	if v.Query != "" {
+		fmt.Fprintf(&b, "\nquery: %s", v.Query)
+	}
+	fmt.Fprintf(&b, "\nkind: %s", v.Kind)
 	if v.GroupBy != "" {
 		fmt.Fprintf(&b, "\ngroup_by: %s", v.GroupBy)
 	}

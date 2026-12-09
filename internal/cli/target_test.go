@@ -66,8 +66,16 @@ func TestResolveTargetOrder(t *testing.T) {
 	} else if ce := asCLI(err); ce.code != CodeNotFound {
 		t.Fatalf("ghost code %s", ce.code)
 	}
+	got, err := ResolveTarget(cfg, schema, "section", nil)
+	if err != nil {
+		t.Fatalf("section type should resolve unless omit_types lists it: %v", err)
+	}
+	if got.Kind != TargetType || got.Name != "section" {
+		t.Fatalf("%+v", got)
+	}
+	cfg.UI.OmitTypes = []string{"section"}
 	if _, err := ResolveTarget(cfg, schema, "section", nil); err == nil {
-		t.Fatal("section type should not resolve")
+		t.Fatal("omit_types section should not resolve")
 	}
 	if _, err := ResolveTarget(cfg, nil, "todos", nil); !errors.Is(err, ErrNeedSchema) {
 		t.Fatalf("need schema, got %v", err)

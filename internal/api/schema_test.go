@@ -40,14 +40,14 @@ func TestParseFieldType(t *testing.T) {
 	}
 }
 
-func TestSortedTypeNamesSkipsSection(t *testing.T) {
+func TestSortedTypeNamesIncludesEveryType(t *testing.T) {
 	s := Schema{Types: map[string]TypeSchema{
 		"project": {Name: "project"},
 		"section": {Name: "section", Builtin: true},
 		"date":    {Name: "date", Builtin: true},
 	}}
 	names := s.SortedTypeNames()
-	if len(names) != 2 || names[0] != "date" || names[1] != "project" {
+	if len(names) != 3 || names[0] != "date" || names[1] != "project" || names[2] != "section" {
 		t.Fatalf("%v", names)
 	}
 }

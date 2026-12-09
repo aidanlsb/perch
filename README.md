@@ -61,10 +61,14 @@ pass a token, Perch connects and leaves it running.
 
 ## Views and layouts
 
-A **view** is exactly one of **type** (a schema type name) or **query**
-(a Raven saved query name), plus one presentation: **list**, **board**
+A **view** has **type** (a schema type name) and/or **query** (a Raven
+saved query name), plus one presentation: **list**, **board**
 (grouped by an enum or ref field), or **date** (grouped by a
-date/datetime field). Inline RQL is not allowed on a view except as
+date/datetime field). `kind` is required; it is not inferred from
+`group_by`. Query is the source when set; type names the schema used
+for columns and grouping. Query views that need a schema must set
+`type` (Perch does not parse `type:` out of a saved-query body).
+Inline RQL is not allowed on a view except as
 `open.query` on a `[[views.*.actions]]` entry; `:` in the
 TUI runs an ad-hoc query. `S` saves that query in Raven
 (`query_saved_set`) and writes `[views.<name>]` with `query = "<name>"`.
@@ -123,11 +127,14 @@ need a `[layouts.*]` table just to look at a `[views.*]`.
 List, board, and date presentations work the same whether the source is
 a schema type or a saved query.
 
-`Space t` lists every schema type as a plain list.
-Perch does not invent board or date views from the schema. `.` still
-cycles date granularity (day → week → month) inside a date view.
-`section` is omitted because Raven cannot query `type:section`. There is
-no sidebar: navigation is the Space leader, pickers, and hotkeys.
+`Space t` lists every schema type as a plain list unless `[ui]
+omit_types` names some to hide (empty by default; Raven cannot query
+`type:section`, so examples list it there). Perch does not invent board
+or date views from the schema. `.` still cycles date granularity
+(day → week → month) inside a date view. There is no sidebar:
+navigation is the Space leader, pickers, and hotkeys. Preview opens
+only with `p` or an explicit view key, never because a query returned
+trait rows.
 
 Bare `perch` opens the first `[layouts.*]` in config file order. With no
 layouts, the first `[views.*]` as a one-panel layout. Home is seeded
@@ -364,7 +371,7 @@ perch views after-create todos select
 perch layouts list
 perch layouts show workspace
 perch layouts add workspace --split row --panel view=projects --panel view=tasks,bind=projects
-perch layouts add direct --split row --panel type=item,id=projects,kind=board,group_by=state --panel query=inbox,bind=projects
+perch layouts add direct --split row --panel type=item,id=projects,kind=board,group_by=state --panel query=inbox,bind=projects,kind=list
 perch layouts add nested --from 'split = "row"
 panels = [ { view = "projects" }, { split = "col", panels = [ { view = "tasks", bind = "projects" } ] } ]'
 perch layouts rm workspace

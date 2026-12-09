@@ -122,6 +122,9 @@ func parsePresent(s string) (config.Present, string, error) {
 	if h := kv["hide"]; h != "" {
 		p.Hide = splitFields(h)
 	}
+	if strings.TrimSpace(p.Kind) == "" {
+		return config.Present{}, "", fail(CodeInvalidInput, "kind is required (list, board, date)")
+	}
 	return p, "", nil
 }
 
@@ -192,6 +195,9 @@ func parsePanelFlag(s string) (config.Panel, error) {
 	}
 	if p.View == "" && p.Type == "" && p.Query == "" && p.Split == "" && len(p.Panels) == 0 {
 		return config.Panel{}, fail(CodeInvalidInput, "panel needs view=, type=, query=, or split=")
+	}
+	if p.View == "" && (p.Type != "" || p.Query != "") && strings.TrimSpace(p.Kind) == "" {
+		p.Kind = config.KindList
 	}
 	return p, nil
 }

@@ -718,7 +718,7 @@ func (m Model) openMutTypePicker() (Model, tea.Cmd) {
 	m.pickerQ = ""
 	m.pickerCur = 0
 	var items []pickItem
-	for _, name := range m.schema.SortedTypeNames() {
+	for _, name := range m.listedTypeNames() {
 		items = append(items, pickItem{Kind: pickerTypes, Label: name, ID: name, Type: name})
 	}
 	m.pickerAll = items

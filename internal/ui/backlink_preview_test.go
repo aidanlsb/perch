@@ -69,19 +69,23 @@ func TestBacklinkMoveFetchesPreview(t *testing.T) {
 	}
 }
 
-func TestTraitViewAutoEnablesPreview(t *testing.T) {
+func TestTraitViewDoesNotAutoEnablePreview(t *testing.T) {
 	m := loadBrowse(t)
 	focusMain(&m)
 	m, _ = m.loadRQL("trait:todo")
-	m, cmd := m.update(queryMsg{
+	m, _ = m.update(queryMsg{
 		gen: m.p().gen, pane: m.p().id, queryKind: "trait",
 		objects: sampleTraitRows(),
 	})
 	if m.p().queryKind != "trait" {
 		t.Fatalf("queryKind %s", m.p().queryKind)
 	}
+	if m.previewOn {
+		t.Fatal("trait view must not auto-enable preview")
+	}
+	m, cmd := m.update(key("p"))
 	if !m.previewOn {
-		t.Fatal("preview should auto-enable for trait views")
+		t.Fatal("p toggles on")
 	}
 	if cmd == nil && m.preview == nil {
 		t.Fatal("preview fetch")

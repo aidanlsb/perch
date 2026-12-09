@@ -11,10 +11,12 @@
 # Space n n is the type picker. n is reserved for that picker. Space n
 # with no pins still opens the which-key group.
 #
-# A view is exactly one of type (a schema type name) or query (a Raven saved
-# query name), plus one list/board/date presentation. Inline RQL is not
-# allowed on a view except as open.query on [[views.*.actions]]; use `:` in
-# the TUI for ad-hoc queries.
+# A view has type (schema type) and/or query (saved query), plus one
+# list/board/date presentation. kind is required (not inferred from group_by).
+# Query is the source when set; type names the schema for columns/grouping.
+# Query views that need a schema must set type. Inline RQL is not allowed on
+# a view except as open.query on [[views.*.actions]]; use `:` in the TUI for
+# ad-hoc queries.
 # {{selected}} is filled from the panel named in bind.
 #
 # A layout is a nested split of panels. A leaf is a named view, or a type
@@ -23,14 +25,20 @@
 # A view opens on its own as a one-panel layout; you do not need a
 # [layouts.*] table just to look at a [views.*].
 #
-# Space t lists every schema type as a plain list. Board and date
-# presentations are only those you declare here. Bare `perch` opens the
-# first layout in this file (Home sits under it in history); with no
-# layouts, the first view; with neither, the Home dashboard. `perch <name>`
-# opens home, a view, layout, saved query, or type. Space v / Space l
-# lists views and layouts. Space h / gh jump to Home.
+# Space t lists every schema type as a plain list unless omit_types names
+# some to hide. Board and date presentations are only those you declare
+# here. Preview is p (or a view action), never auto-on for trait queries.
+# Bare `perch` opens the first layout in this file (Home sits under it in
+# history); with no layouts, the first view; with neither, the Home
+# dashboard. `perch <name>` opens home, a view, layout, saved query, or
+# type. Space v / Space l lists views and layouts. Space h / gh jump to Home.
 
 after_create = "select"
+
+# Types listed here are hidden from Home, pickers, prefetch, and perch <type>.
+# Empty (the default) lists every schema type. Raven cannot query type:section.
+[ui]
+omit_types = ["section"]
 
 [create.keys]
 t = "todo"
@@ -86,6 +94,7 @@ group_by = "when"
 granularity = "week"
 
 [views.inbox]
+type = "item"
 query = "inbox"
 kind = "list"
 sort = "label"

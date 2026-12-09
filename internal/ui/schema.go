@@ -156,7 +156,7 @@ func (m Model) openCreateTypePicker() (Model, tea.Cmd) {
 	m.mut.kind = mutNew
 	m.mut.step = "type"
 	var items []pickItem
-	for _, name := range m.schema.SortedTypeNames() {
+	for _, name := range m.listedTypeNames() {
 		sub := ""
 		if m.cfg != nil {
 			if pin := m.cfg.PinForType(name); pin != "" {

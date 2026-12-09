@@ -66,14 +66,21 @@ func buildCreateForm(ts api.TypeSchema, prefills map[string]string) createForm {
 	seen := map[string]bool{}
 	var rows []createRow
 	if nameField != "" {
-		if fs, ok := ts.Fields[nameField]; ok {
-			rows = append(rows, makeCreateRow(nameField, fs, true, true, false, prefills))
-			seen[nameField] = true
-		} else {
-			rows = append(rows, makeCreateRow("title", api.FieldSchema{Type: "string"}, true, true, true, prefills))
+		fs, ok := ts.Fields[nameField]
+		if !ok {
+			fs = api.FieldSchema{Type: "string"}
 		}
+		rows = append(rows, makeCreateRow(nameField, fs, true, true, !ok, prefills))
+		seen[nameField] = true
 	} else {
-		rows = append(rows, makeCreateRow("title", api.FieldSchema{Type: "string"}, true, true, true, prefills))
+		rows = append(rows, createRow{
+			label:     "name",
+			schema:    api.FieldSchema{Type: "string"},
+			required:  true,
+			isTitle:   true,
+			synthetic: true,
+			value:     strings.TrimSpace(prefills[""]),
+		})
 	}
 	var required, optional []createRow
 	for _, name := range ts.FieldNames() {
@@ -106,8 +113,8 @@ func makeCreateRow(name string, fs api.FieldSchema, required, isTitle, synthetic
 		val = strings.TrimSpace(fs.Default)
 	}
 	label := name
-	if isTitle && synthetic {
-		label = "title"
+	if isTitle && synthetic && label == "" {
+		label = "name"
 	}
 	return createRow{
 		name:      name,
@@ -272,14 +279,18 @@ func (m Model) submitCreateForm() (Model, tea.Cmd) {
 	}
 	title := m.form.titleValue()
 	if title == "" {
-		m.form.err = "title is required"
-		m.status = m.form.err
+		label := "name"
 		for i, row := range m.form.rows {
 			if row.isTitle {
 				m.form.cursor = i
+				if strings.TrimSpace(row.label) != "" {
+					label = row.label
+				}
 				break
 			}
 		}
+		m.form.err = label + " is required"
+		m.status = m.form.err
 		return m.showCreateForm()
 	}
 	m.mut.objType = m.form.typeName

@@ -142,7 +142,7 @@ func (m Model) openNamed(name string) (Model, tea.Cmd) {
 		}
 		return m.loadQueryWithInputs(&q, m.openInputs)
 	}
-	if _, ok := m.schema.Types[name]; ok && name != "section" {
+	if _, ok := m.schema.Types[name]; ok && !m.cfg.OmitsType(name) {
 		return m.loadType(name)
 	}
 	m.errMsg = "unknown target " + name
@@ -192,7 +192,7 @@ func (m Model) corpusCmd() tea.Cmd {
 }
 
 func (m Model) prefetchCmd() tea.Cmd {
-	names := m.schema.SortedTypeNames()
+	names := m.listedTypeNames()
 	if len(names) == 0 {
 		return nil
 	}
@@ -301,7 +301,7 @@ func (m Model) onQuery(msg queryMsg) (Model, tea.Cmd) {
 	}
 	var cmds []tea.Cmd
 	var preview tea.Cmd
-	m, preview = m.maybeTraitPreview(p)
+	m, preview = m.previewCmd()
 	if preview != nil {
 		cmds = append(cmds, preview)
 	}
@@ -1114,17 +1114,6 @@ func (m Model) togglePreview() (Model, tea.Cmd) {
 			m.focusMainArea()
 		}
 		return m, nil
-	}
-	return m.previewCmd()
-}
-
-func (m Model) maybeTraitPreview(p *viewState) (Model, tea.Cmd) {
-	if p == nil {
-		return m.previewCmd()
-	}
-	trait := p.queryKind == "trait" || traitRows(p.objects)
-	if trait && !p.previewOff {
-		m.previewOn = true
 	}
 	return m.previewCmd()
 }

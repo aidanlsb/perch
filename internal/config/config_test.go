@@ -329,6 +329,27 @@ panels = [
 	}
 }
 
+func TestLoadInlinePanelTypeAndQuery(t *testing.T) {
+	path := writeTOML(t, `
+[layouts.workspace]
+split = "row"
+panels = [
+  { type = "item", query = "inbox", kind = "list" },
+]
+`)
+	f, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	leaves := f.Layouts["workspace"].Leaves()
+	if len(leaves) != 1 {
+		t.Fatalf("%+v", leaves)
+	}
+	if leaves[0].Type != "item" || leaves[0].Query != "inbox" || leaves[0].Kind != KindList {
+		t.Fatalf("%+v", leaves[0])
+	}
+}
+
 func TestLoadViewOverQueryWithBoard(t *testing.T) {
 	path := writeTOML(t, `
 [views.board]
@@ -555,10 +576,34 @@ func TestValidateUnknownFields(t *testing.T) {
 		}
 	}
 	if !strings.Contains(joined, `views.open: unknown fields entry "missing"`) {
-		t.Fatalf("saved query with derivable type should check fields:\n%s", joined)
+		t.Fatalf("query view without type still rejects unknown columns:\n%s", joined)
 	}
 	if !strings.Contains(joined, `views.trait: unknown fields entry "missing"`) {
 		t.Fatalf("trait query should reject unknown columns against reserved names:\n%s", joined)
+	}
+}
+
+func TestValidateQueryViewUsesDeclaredType(t *testing.T) {
+	f := &File{
+		Views: map[string]View{
+			"open": {Type: "item", Query: "inbox", Present: Present{Kind: KindList, Fields: []string{"state", "nope"}}},
+		},
+	}
+	schema := api.Schema{
+		Types: map[string]api.TypeSchema{
+			"item": {Name: "item", Fields: map[string]api.FieldSchema{"state": {Type: "enum", Values: []string{"a"}}}},
+		},
+		Queries: map[string]api.SavedQuery{
+			"inbox": {Name: "inbox", Query: "type:item"},
+		},
+	}
+	warns := f.Validate(schema)
+	joined := strings.Join(warns, "\n")
+	if strings.Contains(joined, `"state"`) {
+		t.Fatalf("declared type should accept schema fields:\n%s", joined)
+	}
+	if !strings.Contains(joined, `unknown fields entry "nope"`) {
+		t.Fatalf("declared type should reject unknown fields:\n%s", joined)
 	}
 }
 
@@ -867,19 +912,20 @@ kind = "list"
 	}
 }
 
-func TestLoadRejectsTypeAndQuery(t *testing.T) {
+func TestLoadAllowsTypeAndQuery(t *testing.T) {
 	path := writeTOML(t, `
 [views.x]
 type = "item"
 query = "inbox"
 kind = "list"
 `)
-	_, err := Load(path)
-	if err == nil {
-		t.Fatal("expected error")
+	f, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if !strings.Contains(err.Error(), "mutually exclusive") {
-		t.Fatalf("%v", err)
+	v := f.Views["x"]
+	if v.Type != "item" || v.Query != "inbox" || v.Kind != KindList {
+		t.Fatalf("%+v", v)
 	}
 }
 
@@ -892,8 +938,47 @@ kind = "list"
 	if err == nil {
 		t.Fatal("expected error")
 	}
-	if !strings.Contains(err.Error(), "exactly one of type or query") {
+	if !strings.Contains(err.Error(), "type or query is required") {
 		t.Fatalf("%v", err)
+	}
+}
+
+func TestLoadRejectsEmptyKind(t *testing.T) {
+	path := writeTOML(t, `
+[views.x]
+type = "item"
+`)
+	_, err := Load(path)
+	if err == nil {
+		t.Fatal("expected error")
+	}
+	if !strings.Contains(err.Error(), "kind is required") {
+		t.Fatalf("%v", err)
+	}
+}
+
+func TestLoadOmitTypes(t *testing.T) {
+	path := writeTOML(t, `
+[ui]
+omit_types = ["section", "section", ""]
+
+[views.x]
+type = "item"
+kind = "list"
+`)
+	f, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(f.UI.OmitTypes) != 1 || f.UI.OmitTypes[0] != "section" {
+		t.Fatalf("%v", f.UI.OmitTypes)
+	}
+	if !f.OmitsType("section") || f.OmitsType("item") {
+		t.Fatal("omit_types filter")
+	}
+	got := f.FilterTypes([]string{"item", "section", "task"})
+	if len(got) != 2 || got[0] != "item" || got[1] != "task" {
+		t.Fatalf("%v", got)
 	}
 }
 
@@ -939,7 +1024,7 @@ kind = "list"
 	if !strings.Contains(joined, "source was removed") {
 		t.Fatalf("%s", joined)
 	}
-	if strings.Contains(joined, "exactly one of type or query") {
+	if strings.Contains(joined, "type or query is required") {
 		t.Fatalf("source error should replace missing type/query: %s", joined)
 	}
 }
@@ -982,6 +1067,13 @@ func TestEncodeViewWritesTypeOrQuery(t *testing.T) {
 		t.Fatalf("%s", got)
 	}
 	if strings.Contains(got, "source") || strings.Contains(got, "type =") || strings.Contains(got, "layout =") {
+		t.Fatalf("%s", got)
+	}
+	got, err = EncodeView("typed", View{Type: "item", Query: "inbox", Present: Present{Kind: KindList}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(got, `type = "item"`) || !strings.Contains(got, `query = "inbox"`) {
 		t.Fatalf("%s", got)
 	}
 }

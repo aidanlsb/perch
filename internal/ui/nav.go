@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"strings"
+
 	"github.com/aidanlsb/perch/internal/api"
 	"github.com/aidanlsb/perch/internal/config"
 	"github.com/aidanlsb/perch/internal/layout"
@@ -151,15 +153,10 @@ func (m Model) loadQueryWithInputs(q *api.SavedQuery, inputs map[string]string) 
 		sourceRQL:     q.Query,
 		sourceLabel:   q.Name,
 		sourceIsQuery: true,
-		typeName:      typeFromRQL(q.Query),
 		savedQuery:    q,
 		rawInputs:     inputs,
 	}
-	if p.typeName != "" {
-		p.applySpec(layout.DefaultList(m.schema.Types[p.typeName]), m.schema.Types[p.typeName])
-	} else {
-		p.applySpec(p.spec, api.TypeSchema{})
-	}
+	p.applySpec(p.spec, api.TypeSchema{})
 	m.beginNav()
 	m.screen = kindBrowse
 	m.clearNoteDisplay()
@@ -184,7 +181,7 @@ func (m Model) loadRQL(q string) (Model, tea.Cmd) {
 		sourceRQL:     q,
 		sourceLabel:   q,
 		sourceIsQuery: true,
-		typeName:      typeFromRQL(q),
+		typeName:      typePrefix(q),
 	}
 	if p.typeName != "" {
 		p.applySpec(layout.DefaultList(m.schema.Types[p.typeName]), m.schema.Types[p.typeName])
@@ -201,4 +198,18 @@ func (m Model) loadRQL(q string) (Model, tea.Cmd) {
 	m.commitNav()
 	m.status = "loading…"
 	return m.startPaneQuery(p, "")
+}
+
+// typePrefix is the schema type when the user typed a type: RQL query.
+// Configured views never parse type from a saved-query body; they set type=.
+func typePrefix(q string) string {
+	body := strings.TrimSpace(q)
+	if !strings.HasPrefix(body, "type:") {
+		return ""
+	}
+	fields := strings.Fields(strings.TrimPrefix(body, "type:"))
+	if len(fields) == 0 {
+		return ""
+	}
+	return fields[0]
 }

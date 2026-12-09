@@ -1,6 +1,6 @@
 ◈ perch  home › open › home                                                     
 aidan  /vaults/aidan                                                            
-0 objects · 2 types · 0 traits · 2 saved queries                                
+0 objects · 3 types · 0 traits · 2 saved queries                                
 daily ╭─ navigate  11/11 ────────────────────────────────────────────────╮      
 ╭─ ▸ v│▸ █                                                               │───╮  
 │▸ ope│ ▸ home                                          vault dashboard  │ry]│  

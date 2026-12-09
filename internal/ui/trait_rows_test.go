@@ -227,9 +227,10 @@ func TestTraitQueryRowsAgainstFakeAPI(t *testing.T) {
 		t.Fatalf("editor path %q", path)
 	}
 
-	if !m.previewOn {
-		t.Fatal("trait view should auto-enable preview")
+	if m.previewOn {
+		t.Fatal("trait view must not auto-enable preview")
 	}
+	m.previewOn = true
 	if m.preview == nil {
 		m2, c := m.previewCmd()
 		m = m2

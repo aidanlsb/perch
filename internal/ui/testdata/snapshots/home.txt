@@ -1,11 +1,11 @@
 ◈ perch  home › open › home                                                     
 aidan  /vaults/aidan                                                            
-0 objects · 2 types · 0 traits · 2 saved queries                                
+0 objects · 3 types · 0 traits · 2 saved queries                                
 daily 2026-10-28 will be created on open                                        
-╭─ ▸ views & layouts ·… ─╮╭─ types · 2 ────────────╮╭─ saved queries · 2 ────╮  
+╭─ ▸ views & layouts ·… ─╮╭─ types · 3 ────────────╮╭─ saved queries · 2 ────╮  
 │▸ open type proj… [list]││▸ person 0       [type] ││▸ need args x ·… [query]│  
 │  people type pe… [list]││  project 0      [type] ││  open type:pro… [query]│  
-│  projects      [board] ││                        ││                        │  
+│  projects      [board] ││  section 0      [type] ││                        │  
 │  week type proj… [date]││                        ││                        │  
 │                        ││                        ││                        │  
 │                        ││                        ││                        │  

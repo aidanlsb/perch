@@ -26,7 +26,7 @@ add flags:
 Nested splits belong in --from. Example:
 
   perch layouts add workspace --split row --panel view=projects --panel view=tasks,bind=projects
-  perch layouts add workspace --split row --panel type=item,id=projects,kind=board,group_by=state --panel query=inbox,bind=projects
+  perch layouts add workspace --split row --panel type=item,id=projects,kind=board,group_by=state --panel query=inbox,bind=projects,kind=list
   perch layouts add workspace --from 'split = "row"\npanels = [ { view = "projects" } ]'
 `
 
