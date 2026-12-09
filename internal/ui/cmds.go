@@ -33,15 +33,17 @@ type debounceMsg struct {
 }
 
 type queryMsg struct {
-	gen       int
-	pane      string
-	objects   []api.Object
-	typeName  string
-	queryKind string
-	hasMore   bool
-	total     int
-	vault     string
-	err       error
+	gen        int
+	pane       string
+	objects    []api.Object
+	typeName   string
+	queryKind  string
+	hasMore    bool
+	total      int
+	offset     int
+	nextOffset int
+	vault      string
+	err        error
 }
 
 type objectsMsg struct {
@@ -144,17 +146,17 @@ func fetchRevision(c *api.Client) tea.Cmd {
 	}
 }
 
-func fetchQuery(c *api.Client, pane string, gen int, query, typeName string, limit int, ts api.TypeSchema, inputs map[string]string) tea.Cmd {
+func fetchQuery(c *api.Client, pane string, gen int, query, typeName string, limit, offset int, ts api.TypeSchema, inputs map[string]string) tea.Cmd {
 	return func() tea.Msg {
 		defer finishSlow("query", time.Now())
 		if c == nil {
-			return queryMsg{gen: gen, pane: pane, err: errNoClient}
+			return queryMsg{gen: gen, pane: pane, offset: offset, err: errNoClient}
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
-		qr, meta, err := c.QueryInputs(ctx, query, limit, inputs)
+		qr, meta, err := c.QueryInputs(ctx, query, limit, offset, inputs)
 		if err != nil {
-			return queryMsg{gen: gen, pane: pane, err: err}
+			return queryMsg{gen: gen, pane: pane, offset: offset, err: err}
 		}
 		if typeName == "" {
 			typeName = qr.Type
@@ -163,15 +165,28 @@ func fetchQuery(c *api.Client, pane string, gen int, query, typeName string, lim
 		if meta != nil && meta.VaultContext != nil {
 			vault = meta.VaultContext.Path
 		}
+		objs := api.ObjectsFromQuery(qr, ts)
+		off := qr.Offset
+		if offset > 0 && off == 0 {
+			off = offset
+		}
+		next := 0
+		if qr.NextOffset != nil {
+			next = *qr.NextOffset
+		} else if qr.HasMore {
+			next = off + len(objs)
+		}
 		return queryMsg{
-			gen:       gen,
-			pane:      pane,
-			objects:   api.ObjectsFromQuery(qr, ts),
-			typeName:  typeName,
-			queryKind: qr.QueryKind,
-			hasMore:   qr.HasMore,
-			total:     qr.Total,
-			vault:     vault,
+			gen:        gen,
+			pane:       pane,
+			objects:    objs,
+			typeName:   typeName,
+			queryKind:  qr.QueryKind,
+			hasMore:    qr.HasMore,
+			total:      qr.Total,
+			offset:     off,
+			nextOffset: next,
+			vault:      vault,
 		}
 	}
 }

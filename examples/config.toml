@@ -37,8 +37,10 @@ after_create = "select"
 
 # Types listed here are hidden from Home, pickers, prefetch, and perch <type>.
 # Empty (the default) lists every schema type. Raven cannot query type:section.
+# limit is the query page size (0 or omitted = 500). ctrl-f loads the next page.
 [ui]
 omit_types = ["section"]
+# limit = 500
 
 [create.keys]
 t = "todo"

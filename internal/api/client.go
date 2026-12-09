@@ -173,14 +173,18 @@ func (c *Client) Invoke(ctx context.Context, command string, args map[string]any
 
 // Query runs the query command and returns a typed payload.
 func (c *Client) Query(ctx context.Context, queryString string, limit int) (*QueryResult, *Meta, error) {
-	return c.QueryInputs(ctx, queryString, limit, nil)
+	return c.QueryInputs(ctx, queryString, limit, 0, nil)
 }
 
 // QueryInputs is Query plus a saved-query `inputs` map bound to {{args.*}}.
-func (c *Client) QueryInputs(ctx context.Context, queryString string, limit int, inputs map[string]string) (*QueryResult, *Meta, error) {
+// offset is sent as `offset` when > 0; page size is `limit`.
+func (c *Client) QueryInputs(ctx context.Context, queryString string, limit, offset int, inputs map[string]string) (*QueryResult, *Meta, error) {
 	args := map[string]any{"query_string": queryString}
 	if limit > 0 {
 		args["limit"] = limit
+	}
+	if offset > 0 {
+		args["offset"] = offset
 	}
 	if len(inputs) > 0 {
 		in := make(map[string]any, len(inputs))

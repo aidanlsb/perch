@@ -213,6 +213,72 @@ func TestMoveAndSearch(t *testing.T) {
 	}
 }
 
+func TestLoadMoreAppendsNextPage(t *testing.T) {
+	m := loadBrowse(t)
+	focusMain(&m)
+	p := m.p()
+	if len(p.objects) != 2 {
+		t.Fatalf("start %d", len(p.objects))
+	}
+	p.hasMore = true
+	p.total = 3
+	p.nextOffset = 2
+	if p.sourceQuery == "" {
+		t.Fatal("sourceQuery")
+	}
+	m, cmd := m.update(key("ctrl+f"))
+	if cmd == nil {
+		t.Fatal("expected fetch")
+	}
+	id := m.selectedObject().ID
+	m, _ = m.update(queryMsg{
+		gen: m.p().gen, pane: m.p().id, offset: 2, nextOffset: 0,
+		typeName: "project", hasMore: false, total: 3,
+		objects: []api.Object{
+			{ID: "projects/c", Title: "Gamma", Type: "project", Fields: map[string]any{"name": "Gamma"}},
+		},
+	})
+	if n := len(m.p().objects); n != 3 {
+		t.Fatalf("appended %d", n)
+	}
+	if m.p().hasMore {
+		t.Fatal("hasMore should clear")
+	}
+	if m.p().objects[2].Title != "Gamma" {
+		t.Fatalf("%+v", m.p().objects[2])
+	}
+	if got := m.selectedObject(); got == nil || got.ID != id {
+		t.Fatalf("cursor moved %v want %s", got, id)
+	}
+}
+
+func TestLoadMoreNoOpWithoutHasMore(t *testing.T) {
+	m := loadBrowse(t)
+	focusMain(&m)
+	m, cmd := m.update(key("ctrl+f"))
+	if cmd != nil {
+		t.Fatal("no fetch when complete")
+	}
+}
+
+func TestQueryLimitFromConfig(t *testing.T) {
+	f, err := config.Parse("config.toml", `
+[ui]
+limit = 25
+
+[views.x]
+type = "project"
+kind = "list"
+`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := NewModel(Options{Config: f})
+	if m.queryLimit != 25 {
+		t.Fatalf("queryLimit %d", m.queryLimit)
+	}
+}
+
 func TestOpenNoteTabFollowHistory(t *testing.T) {
 	m := loadBrowse(t)
 	focusMain(&m)

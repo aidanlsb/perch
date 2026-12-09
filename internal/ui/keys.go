@@ -113,6 +113,7 @@ var Keymap = []Binding{
 	k("browse", "p", "toggle preview pane", []string{"p"}, cmdTogglePreview),
 	k("browse", ":", "run an ad-hoc RQL query", []string{":"}, cmdRQL),
 	k("browse", "r", "refresh (and reload config)", []string{"r"}, cmdRefresh),
+	kf("browse", "ctrl-f", "load more rows", []string{"ctrl+f"}, cmdLoadMore, "ctrl-f more"),
 	kf("browse", "space", "leader (t/d/q/v/l/f/s/a/n/S/, / space)", []string{" ", "space"}, cmdLeader, "space …"),
 	kn("browse", "tab", "cycle panels", []string{"tab", "shift+tab"}, cmdFocusNext),
 	kn("browse", "ctrl-w", "window prefix", []string{"ctrl+w"}, cmdPendingCtrlW),
@@ -611,7 +612,11 @@ func panelFooterParts(m Model) []string {
 	if p.spec.Kind == kindDate {
 		parts = append(parts, chipOf("browse", "."))
 	}
-	parts = append(parts, chipOf("browse", "enter"), chipOf("browse", "v"), chipOf("browse", "s"), chipOf("browse", "space n"), chipOf("global", "?"))
+	parts = append(parts, chipOf("browse", "enter"), chipOf("browse", "v"), chipOf("browse", "s"), chipOf("browse", "space n"))
+	if p.hasMore {
+		parts = append(parts, chipOf("browse", "ctrl-f"))
+	}
+	parts = append(parts, chipOf("global", "?"))
 	return compactFooter(parts)
 }
 
