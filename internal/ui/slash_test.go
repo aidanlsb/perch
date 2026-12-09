@@ -211,6 +211,45 @@ func TestSlashTypesIntoSearchQuery(t *testing.T) {
 	if obj == nil || obj.Title != "Beta" {
 		t.Fatalf("%v q=%q", obj, m.searchQ)
 	}
+	if n := len(m.p().filtered); n != 1 || m.p().filtered[0].Title != "Beta" {
+		t.Fatalf("live filter should drop non-hits, got %d %+v", n, m.p().filtered)
+	}
+}
+
+func TestSearchNNJumpsRemainingHits(t *testing.T) {
+	m := loadBrowse(t)
+	focusMain(&m)
+	addProject(m.p(), "projects/c", "Belt")
+	m.applyFilterAndGroup()
+	m, _ = m.update(tea.KeyMsg{Type: tea.KeyType('/')})
+	m, _ = m.update(runeKey('B'))
+	m, _ = m.update(runeKey('e'))
+	if n := len(m.p().filtered); n != 2 {
+		t.Fatalf("filtered %d", n)
+	}
+	m, _ = m.update(key("enter"))
+	if m.overlay != overlayNone {
+		t.Fatal("enter keeps filter")
+	}
+	first := m.selectedObject()
+	if first == nil {
+		t.Fatal("no selection")
+	}
+	m, _ = m.update(key("n"))
+	second := m.selectedObject()
+	if second == nil || second.Title == first.Title {
+		t.Fatalf("n should advance remaining hits, first=%v second=%v", first, second)
+	}
+	m, _ = m.update(key("N"))
+	back := m.selectedObject()
+	if back == nil || back.Title != first.Title {
+		t.Fatalf("N should wrap, want %s got %v", first.Title, back)
+	}
+	for _, o := range m.p().filtered {
+		if o.Title == "Alpha" {
+			t.Fatal("Alpha should stay filtered out after enter")
+		}
+	}
 }
 
 func TestSlashFromNoteUsesObjects(t *testing.T) {

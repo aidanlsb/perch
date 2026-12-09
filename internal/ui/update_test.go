@@ -204,6 +204,9 @@ func TestMoveAndSearch(t *testing.T) {
 	if obj == nil || obj.Title != "Beta" {
 		t.Fatalf("%v", obj)
 	}
+	if n := len(m.p().filtered); n != 1 {
+		t.Fatalf("live filter kept %d rows", n)
+	}
 	m, _ = m.update(key("enter"))
 	if m.overlay != overlayNone {
 		t.Fatal("enter keeps search")

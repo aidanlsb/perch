@@ -307,8 +307,22 @@ func (m *Model) nextGen() int {
 
 func (m *Model) applyFilterAndGroup() {
 	p := m.p()
-	p.applyFilterAndGroup(m.typeSchemaFor(p))
+	if p == nil {
+		return
+	}
+	p.applyFilterAndGroupQ(m.typeSchemaFor(p), m.searchQ)
 	m.recomputeSearchHits()
+}
+
+func (m *Model) applyPaneFilter(p *viewState) {
+	if p == nil {
+		return
+	}
+	q := ""
+	if m.p() == p {
+		q = m.searchQ
+	}
+	p.applyFilterAndGroupQ(m.typeSchemaFor(p), q)
 }
 
 func cacheKey(query string, inputs map[string]string) string {
@@ -387,6 +401,6 @@ func (m *Model) refreshTraitTitles() {
 			continue
 		}
 		m.resolveTraitTitles(p.objects)
-		p.applyFilterAndGroup(m.typeSchemaFor(p))
+		m.applyPaneFilter(p)
 	}
 }

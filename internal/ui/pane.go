@@ -106,7 +106,11 @@ func (v *viewState) applySpec(s layout.Spec, ts api.TypeSchema) {
 }
 
 func (v *viewState) applyFilterAndGroup(ts api.TypeSchema) {
-	r := layout.Apply(v.objects, v.spec, ts, "", false)
+	v.applyFilterAndGroupQ(ts, "")
+}
+
+func (v *viewState) applyFilterAndGroupQ(ts api.TypeSchema, q string) {
+	r := layout.Apply(v.objects, v.spec, ts, q, true)
 	v.filtered = r.Objects
 	v.board = r.Board
 	v.dateCols = r.Date
@@ -449,7 +453,7 @@ func (m Model) queryPane(p *viewState, selected string, keep, live bool) (Model,
 			}
 			p.hasMore = ent.hasMore
 			p.total = ent.total
-			p.applyFilterAndGroup(ts)
+			m.applyPaneFilter(p)
 			if keep && p.restoreID != "" {
 				p.selectID(p.restoreID)
 			}

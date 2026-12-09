@@ -118,6 +118,7 @@ func (m Model) keysSearch(msg tea.KeyMsg) (Model, tea.Cmd) {
 		return m, nil
 	case "backspace":
 		m.searchQ = dropLastRune(m.searchQ)
+		m.applyFilterAndGroup()
 		m.jumpSearchFirst()
 		return m, nil
 	case "ctrl+c":
@@ -125,6 +126,7 @@ func (m Model) keysSearch(msg tea.KeyMsg) (Model, tea.Cmd) {
 	}
 	if text := typedText(msg); text != "" {
 		m.searchQ += text
+		m.applyFilterAndGroup()
 		m.jumpSearchFirst()
 	}
 	return m, nil
