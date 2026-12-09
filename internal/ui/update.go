@@ -31,6 +31,8 @@ func (m Model) update(msg tea.Msg) (Model, tea.Cmd) {
 		return m, nil
 	case schemaMsg:
 		return m.onSchema(msg)
+	case vaultStatsMsg:
+		return m.onVaultStats(msg)
 	case revisionMsg:
 		return m.onRevision(msg)
 	case pollTickMsg:
@@ -116,10 +118,21 @@ func (m Model) onSchema(msg schemaMsg) (Model, tea.Cmd) {
 	}
 	if m.open != "" {
 		m, cmd := m.openNamed(m.open)
-		return m, batchCmds([]tea.Cmd{cmd, m.pollCmd()})
+		return m, batchCmds([]tea.Cmd{cmd, m.pollCmd(), fetchVaultStats(m.client)})
 	}
 	m, cmd := m.openInitial()
-	return m, batchCmds([]tea.Cmd{cmd, m.pollCmd()})
+	return m, batchCmds([]tea.Cmd{cmd, m.pollCmd(), fetchVaultStats(m.client)})
+}
+
+func (m Model) onVaultStats(msg vaultStatsMsg) (Model, tea.Cmd) {
+	if msg.err != nil {
+		if m.vaultStats == nil {
+			m.status = "vault_stats: " + msg.err.Error()
+		}
+		return m, nil
+	}
+	m.vaultStats = msg.stats
+	return m, nil
 }
 
 func (m Model) openNamed(name string) (Model, tea.Cmd) {
