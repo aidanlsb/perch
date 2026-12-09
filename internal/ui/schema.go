@@ -140,7 +140,7 @@ func (m Model) startCreate(typeName string, prefills map[string]string, fromNew 
 	if fromNew {
 		from = whichNew
 	}
-	m.mut = mutState{kind: mutNew, fields: map[string]any{}, fromWhich: from, step: "type"}
+	m.mut = mutState{kind: mutNew, fields: map[string]any{}, fromWhich: from, step: stepType}
 	typeName = strings.TrimSpace(typeName)
 	if typeName == "" {
 		return m.openCreateTypePicker()
@@ -154,7 +154,7 @@ func (m Model) openCreateTypePicker() (Model, tea.Cmd) {
 	m.pickerQ = ""
 	m.pickerCur = 0
 	m.mut.kind = mutNew
-	m.mut.step = "type"
+	m.mut.step = stepType
 	var items []pickItem
 	for _, name := range m.listedTypeNames() {
 		sub := ""
@@ -192,7 +192,7 @@ func (m Model) startAddTrait() (Model, tea.Cmd) {
 			restore = cur
 		}
 	}
-	m.mut = mutState{kind: mutTraitAdd, ref: ids[0], targets: ids, restoreID: restore, step: "trait"}
+	m.mut = mutState{kind: mutTraitAdd, ref: ids[0], targets: ids, restoreID: restore, step: stepTrait}
 	return m.openTraitPicker(names)
 }
 
@@ -204,7 +204,7 @@ func (m Model) openTraitPicker(names []string) (Model, tea.Cmd) {
 	m.pickerKind = pickerTraits
 	m.pickerQ = ""
 	m.pickerCur = 0
-	m.mut.step = "trait"
+	m.mut.step = stepTrait
 	var items []pickItem
 	for _, name := range names {
 		ts := m.schema.Traits[name]
@@ -236,7 +236,7 @@ func (m Model) afterTraitPicked(name string) (Model, tea.Cmd) {
 	if m.mut.optional || config.WidgetForType(ts.Type) == config.WidgetNone {
 		return m.applyTraitAdd("")
 	}
-	m.mut.step = "value"
+	m.mut.step = stepValue
 	return m.openValueWidget()
 }
 

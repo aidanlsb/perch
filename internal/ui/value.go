@@ -107,7 +107,7 @@ func (m Model) startTraitValue(obj api.Object) (Model, tea.Cmd) {
 	}
 	m.mut = mutState{
 		kind:      mutTrait,
-		step:      "value",
+		step:      stepValue,
 		traitID:   obj.ID,
 		traitType: tt,
 		schema:    ts.AsField(),
@@ -144,7 +144,7 @@ func (m Model) startTraitFast(obj api.Object) (Model, tea.Cmd) {
 	m.mut = mutState{kind: mutTrait, traitID: objs[0].ID, traitType: tt, restoreID: restore, targets: ids, schema: ts.AsField(), current: cur}
 	if picker {
 		if ts.IsEnum() && len(ts.Values) > 2 {
-			m.mut.step = "value"
+			m.mut.step = stepValue
 			return m.openEnumPicker()
 		}
 		return m.startTraitValue(objs[0])
@@ -246,7 +246,7 @@ func (m Model) openCommonFieldPicker(obj api.Object, fields []commonField) (Mode
 			m.mut.restoreID = obj.ID
 		}
 	}
-	m.mut.step = "field"
+	m.mut.step = stepField
 	m.overlay = overlayPicker
 	m.pickerKind = pickerFields
 	m.pickerQ = ""
@@ -296,7 +296,7 @@ func (m Model) fieldCurrentLabel(name string, obj api.Object) string {
 func (m Model) afterFieldPicked(name string) (Model, tea.Cmd) {
 	if m.mut.kind == mutSchemaRenameField {
 		m.mut.field = name
-		m.mut.step = "new"
+		m.mut.step = stepNew
 		return m.openPrompt("new field name", "", false)
 	}
 	obj := m.mutObject()
@@ -320,7 +320,7 @@ func (m Model) afterFieldPicked(name string) (Model, tea.Cmd) {
 		}
 	}
 	m.mut.kind = mutSet
-	m.mut.step = "value"
+	m.mut.step = stepValue
 	m.mut.field = name
 	m.mut.schema = fs
 	m.mut.current = api.ScalarString(obj.Fields[name])
@@ -373,8 +373,8 @@ func (m Model) openEnumPicker() (Model, tea.Cmd) {
 	m.overlay = overlayPicker
 	m.pickerKind = pickerValues
 	m.pickerQ = ""
-	if m.mut.step != "input" {
-		m.mut.step = "value"
+	if m.mut.step != stepInput {
+		m.mut.step = stepValue
 	}
 	var items []pickItem
 	if m.mut.optional {
@@ -420,8 +420,8 @@ func (m Model) openRefPicker() (Model, tea.Cmd) {
 	m.overlay = overlayPicker
 	m.pickerKind = pickerRefs
 	m.pickerQ = ""
-	if m.mut.step != "input" {
-		m.mut.step = "value"
+	if m.mut.step != stepInput {
+		m.mut.step = stepValue
 	}
 	target := strings.TrimSpace(m.mut.schema.Target)
 	var items []pickItem
@@ -491,7 +491,7 @@ func (m Model) openDateValue() (Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m Model) openChoicePicker(title string, ids []string, step string) (Model, tea.Cmd) {
+func (m Model) openChoicePicker(title string, ids []string, step mutStep) (Model, tea.Cmd) {
 	m.overlay = overlayPicker
 	m.pickerKind = pickerValues
 	m.pickerQ = ""
@@ -515,7 +515,7 @@ func (m Model) confirmMutPicker(it pickItem) (Model, tea.Cmd) {
 		return m.commitActionInput(it.ID)
 	}
 	if it.Unset || it.ID == unsetPickID {
-		if m.creatingForm() && m.mut.step == "edit" {
+		if m.creatingForm() && m.mut.step == stepEdit {
 			return m.commitFormField("")
 		}
 		return m.applyUnset()
@@ -533,7 +533,7 @@ func (m Model) confirmMutPicker(it pickItem) (Model, tea.Cmd) {
 		if m.creatingForm() {
 			return m.commitFormField(it.ID)
 		}
-		if m.mut.step == "value" && (m.mut.kind == mutSet || m.mut.kind == mutTrait) {
+		if m.mut.step == stepValue && (m.mut.kind == mutSet || m.mut.kind == mutTrait) {
 			return m.commitValue(it.ID)
 		}
 		return m.afterChoice(it.ID)
@@ -550,7 +550,7 @@ func (m Model) afterTypePicked(name string) (Model, tea.Cmd) {
 		m.status = "no type"
 		return m, nil
 	}
-	if m.mut.step == "target" {
+	if m.mut.step == stepTarget {
 		m.mut.fieldTarget = name
 		return m.promptRequired()
 	}
@@ -564,11 +564,11 @@ func (m Model) afterTypePicked(name string) (Model, tea.Cmd) {
 		return m.startReclassifyFields()
 	case mutSchemaAddField:
 		m.mut.typeName = name
-		m.mut.step = "field-name"
+		m.mut.step = stepFieldName
 		return m.openPrompt("field name", "", false)
 	case mutSchemaRenameType:
 		m.mut.oldName = name
-		m.mut.step = "new"
+		m.mut.step = stepNew
 		return m.openPrompt("new type name", "", false)
 	case mutSchemaRenameField:
 		m.mut.typeName = name
@@ -579,17 +579,17 @@ func (m Model) afterTypePicked(name string) (Model, tea.Cmd) {
 
 func (m Model) afterChoice(id string) (Model, tea.Cmd) {
 	switch m.mut.step {
-	case "field-type":
+	case stepFieldType:
 		m.mut.fieldType = id
 		return m.afterFieldTypeChosen()
-	case "trait-type":
+	case stepTraitType:
 		m.mut.fieldType = id
 		return m.afterTraitTypeChosen()
-	case "required":
+	case stepRequired:
 		m.mut.fieldReq = id == "yes" || id == "true" || id == "y"
-		m.mut.step = "default"
+		m.mut.step = stepDefault
 		return m.openPrompt("default (empty skip)", "", true)
-	case "value":
+	case stepValue:
 		return m.commitValue(id)
 	}
 	return m, nil
