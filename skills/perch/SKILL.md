@@ -35,7 +35,10 @@ operate the TUI.
   Discover names with `rvn schema --json` or `rvn query` if the user has
   not given them.
 - The TUI type picker (`Space t`) lists every schema type as a plain list
-  except names in `[ui] omit_types` (empty by default). Do not invent
+  except names in `[ui] omit_types` (empty by default). `[ui]` also sets
+  `density` (`compact` or `comfortable`), poll timing (`poll_interval`
+  default 1s), and an optional `theme` palette. Unset keys keep the
+  defaults in `examples/config.toml`. Do not invent
   board or date views from the schema. kind is required on every view
   and inline type/query panel. Only views the user (or you, via the CLI)
   declare exist. List, board, and date work over both a type and a saved

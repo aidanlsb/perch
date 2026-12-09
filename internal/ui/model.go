@@ -117,8 +117,8 @@ type Options struct {
 	EditorMode string
 	Open       string
 	OpenInputs map[string]string
-	// PollInterval is how often to GET /v1/revision. Zero means 1s.
-	// Negative disables polling (tests).
+	// PollInterval is how often to GET /v1/revision. Zero uses [ui]
+	// poll_interval (default 1s). Negative disables polling (tests).
 	PollInterval time.Duration
 	// ASCII forces an ASCII-only chrome (borders, cursors, brand).
 	// Also set by PERCH_ASCII=1 or config `ascii = true`.
@@ -235,11 +235,14 @@ type Model struct {
 	open        string
 	openInputs  map[string]string
 
-	pollInterval  time.Duration
-	revGeneration string
-	revCounter    int64
-	pollFails     int
-	refreshSeq    int
+	pollInterval    time.Duration
+	refreshDebounce time.Duration
+	maxPollBackoff  time.Duration
+	pollTimeout     time.Duration
+	revGeneration   string
+	revCounter      int64
+	pollFails       int
+	refreshSeq      int
 
 	mut             mutState
 	pendingOpenType string
@@ -271,31 +274,37 @@ func NewModel(opts Options) Model {
 	switch {
 	case opts.PollInterval < 0:
 		poll = 0
-	case opts.PollInterval == 0:
-		poll = defaultPollInterval
+	case opts.PollInterval > 0:
+		poll = opts.PollInterval
+	default:
+		poll = cfg.UI.Poll()
 	}
+	applyTheme(cfg.UI)
 	cfgASCII := false
 	if cfg != nil {
 		cfgASCII = cfg.ASCII
 	}
 	return Model{
-		client:       opts.Client,
-		cfg:          cfg,
-		cfgPath:      opts.ConfigPath,
-		vaultPath:    opts.VaultPath,
-		editor:       opts.Editor,
-		editorMode:   opts.EditorMode,
-		queryLimit:   cfg.QueryLimit(config.Present{}),
-		screen:       kindBrowse,
-		pane:         paneMain,
-		histPtr:      -1,
-		queryCache:   map[string]queryCacheEntry{},
-		readCache:    map[string]*api.ReadResult{},
-		noteIndex:    map[string]api.Object{},
-		open:         strings.TrimSpace(opts.Open),
-		openInputs:   copyStringMap(opts.OpenInputs),
-		pollInterval: poll,
-		ascii:        resolveASCII(opts.ASCII, cfgASCII),
+		client:          opts.Client,
+		cfg:             cfg,
+		cfgPath:         opts.ConfigPath,
+		vaultPath:       opts.VaultPath,
+		editor:          opts.Editor,
+		editorMode:      opts.EditorMode,
+		queryLimit:      cfg.QueryLimit(config.Present{}),
+		screen:          kindBrowse,
+		pane:            paneMain,
+		histPtr:         -1,
+		queryCache:      map[string]queryCacheEntry{},
+		readCache:       map[string]*api.ReadResult{},
+		noteIndex:       map[string]api.Object{},
+		open:            strings.TrimSpace(opts.Open),
+		openInputs:      copyStringMap(opts.OpenInputs),
+		pollInterval:    poll,
+		refreshDebounce: cfg.UI.Debounce(),
+		maxPollBackoff:  cfg.UI.Backoff(),
+		pollTimeout:     cfg.UI.Timeout(),
+		ascii:           resolveASCII(opts.ASCII, cfgASCII),
 	}
 }
 
