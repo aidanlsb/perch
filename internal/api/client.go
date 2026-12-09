@@ -287,6 +287,22 @@ func (c *Client) Search(ctx context.Context, query string, limit int) (*SearchRe
 	return &out, nil
 }
 
+// VaultStats runs the vault_stats command (index file/object/trait/ref counts).
+func (c *Client) VaultStats(ctx context.Context) (*VaultStats, error) {
+	env, err := c.Invoke(ctx, "vault_stats", nil)
+	if err != nil {
+		return nil, err
+	}
+	if err := envelopeErr(env); err != nil {
+		return nil, err
+	}
+	var out VaultStats
+	if err := json.Unmarshal(env.Data, &out); err != nil {
+		return nil, fmt.Errorf("decode vault_stats: %w", err)
+	}
+	return &out, nil
+}
+
 // Outlinks runs the outlinks command (wikilinks this object points at).
 func (c *Client) Outlinks(ctx context.Context, reference string) (*OutlinksResult, error) {
 	env, err := c.Invoke(ctx, "outlinks", map[string]any{"reference": reference})

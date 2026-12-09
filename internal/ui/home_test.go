@@ -275,6 +275,24 @@ func TestHomeRendersTypeCountsAfterCorpus(t *testing.T) {
 	}
 }
 
+func TestHomeBannerUsesVaultStats(t *testing.T) {
+	m := NewModel(Options{Config: &config.File{}})
+	m.width, m.height = 100, 28
+	m, _ = m.update(schemaMsg{schema: ptrSchema(sampleSchema())})
+	m, _ = m.goHome()
+	m, _ = m.update(vaultStatsMsg{stats: &api.VaultStats{ObjectCount: 42, TraitCount: 9, FileCount: 40}})
+	out := m.View()
+	if !strings.Contains(out, "42 objects") {
+		t.Fatalf("object_count missing:\n%s", out)
+	}
+	if !strings.Contains(out, "9 traits") {
+		t.Fatalf("trait_count missing:\n%s", out)
+	}
+	if strings.Contains(out, "0 objects") {
+		t.Fatalf("still using local corpus:\n%s", out)
+	}
+}
+
 func TestHomeUsesRoundedSectionHeaders(t *testing.T) {
 	m := NewModel(Options{Config: namedViewCfg()})
 	m.width, m.height = 120, 30

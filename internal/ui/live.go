@@ -255,5 +255,5 @@ func (m Model) reloadFromSchema(msg schemaMsg) (Model, tea.Cmd) {
 	}
 	m, cmd := m.liveRefetch(false)
 	m.restoreLiveChrome(snap)
-	return m, cmd
+	return m, batchCmds([]tea.Cmd{cmd, fetchVaultStats(m.client)})
 }

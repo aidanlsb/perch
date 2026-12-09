@@ -161,6 +161,14 @@ func TestClientHealthSchemaInvoke(t *testing.T) {
 						}},
 					},
 				})
+			case "vault_stats":
+				writeEnv(w, 200, map[string]any{
+					"ok": true,
+					"data": map[string]any{
+						"file_count": 4, "object_count": 12, "ref_count": 3, "trait_count": 7,
+						"revision": map[string]any{"counter": 9, "generation": "abc"},
+					},
+				})
 			case "query_saved_list":
 				writeEnv(w, 200, map[string]any{
 					"ok": true,
@@ -303,6 +311,14 @@ func TestClientHealthSchemaInvoke(t *testing.T) {
 	}
 	if fmt.Sprint(lastInvoke.Args["offset"]) != "20" {
 		t.Fatalf("offset %+v", lastInvoke.Args)
+	}
+
+	st, err := c.VaultStats(ctx)
+	if err != nil || st.ObjectCount != 12 || st.TraitCount != 7 || st.FileCount != 4 {
+		t.Fatalf("vault_stats %v %+v", err, st)
+	}
+	if lastInvoke.Command != "vault_stats" {
+		t.Fatalf("command %s", lastInvoke.Command)
 	}
 
 	or, err := c.Objects(ctx, 200, 0)

@@ -81,6 +81,11 @@ type dateMsg struct {
 	err    error
 }
 
+type vaultStatsMsg struct {
+	stats *api.VaultStats
+	err   error
+}
+
 type prefetchMsg struct {
 	objects []api.Object
 	rest    []string
@@ -127,6 +132,22 @@ func fetchStartup(c *api.Client, reload bool) tea.Cmd {
 		}
 		cmds, _ := c.Commands(ctx)
 		return schemaMsg{schema: sch, queries: qs, session: sess, revision: rev, commands: cmds, reload: reload}
+	}
+}
+
+func fetchVaultStats(c *api.Client) tea.Cmd {
+	if c == nil {
+		return nil
+	}
+	return func() tea.Msg {
+		defer finishSlow("vault_stats", time.Now())
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		st, err := c.VaultStats(ctx)
+		if err != nil {
+			return vaultStatsMsg{err: err}
+		}
+		return vaultStatsMsg{stats: st}
 	}
 }
 

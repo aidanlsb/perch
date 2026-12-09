@@ -223,6 +223,10 @@ func (m Model) viewHomeBanner() string {
 	nTraits := len(m.schema.Traits)
 	nQueries := len(m.schema.Queries)
 	nObjs := len(m.noteIndex)
+	if s := m.vaultStats; s != nil {
+		nObjs = s.ObjectCount
+		nTraits = s.TraitCount
+	}
 	stats := fmt.Sprintf("%d objects %s %d types %s %d traits %s %d saved queries", nObjs, m.g().Dot, nTypes, m.g().Dot, nTraits, m.g().Dot, nQueries)
 	daily := m.homeDailyStatus()
 	w := max(1, m.width)

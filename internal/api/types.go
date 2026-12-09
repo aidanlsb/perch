@@ -601,6 +601,21 @@ type OutlinksResult struct {
 	Source string    `json:"source"`
 }
 
+// VaultStats is the `vault_stats` success payload (Raven StatsPayload).
+type VaultStats struct {
+	FileCount   int                 `json:"file_count"`
+	ObjectCount int                 `json:"object_count"`
+	RefCount    int                 `json:"ref_count"`
+	TraitCount  int                 `json:"trait_count"`
+	Revision    *VaultStatsRevision `json:"revision,omitempty"`
+}
+
+// VaultStatsRevision is the index identity inside vault_stats.
+type VaultStatsRevision struct {
+	Counter    int64  `json:"counter"`
+	Generation string `json:"generation"`
+}
+
 // SearchResult is the `search` success payload.
 type SearchResult struct {
 	Query string        `json:"query"`

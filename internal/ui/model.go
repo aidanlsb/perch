@@ -146,8 +146,9 @@ type Model struct {
 	screen  string // home | browse | note
 	pending string // g | ctrlw | [ | ] | space | (empty)
 
-	schema   api.Schema
-	commands *api.Commands
+	schema     api.Schema
+	commands   *api.Commands
+	vaultStats *api.VaultStats
 
 	tree          layoutTree
 	panes         []*viewState
