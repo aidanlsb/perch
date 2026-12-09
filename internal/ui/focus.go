@@ -1,7 +1,5 @@
 package ui
 
-import tea "github.com/charmbracelet/bubbletea"
-
 type region struct {
 	id string
 	x  int
@@ -270,28 +268,4 @@ func overlapRange(a0, a1, b0, b1 int) int {
 		return 0
 	}
 	return hi - lo
-}
-
-func (m Model) keysCtrlW(msg tea.KeyMsg) (Model, tea.Cmd) {
-	key := keyIdent(msg)
-	m.pending = ""
-	switch key {
-	case "h", "left", "ctrl+h":
-		return m.moveFocus(-1, 0), nil
-	case "j", "down", "ctrl+j":
-		return m.moveFocus(0, 1), nil
-	case "k", "up", "ctrl+k":
-		return m.moveFocus(0, -1), nil
-	case "l", "right", "ctrl+l":
-		return m.moveFocus(1, 0), nil
-	case "o":
-		m.zoomed = true
-		m.status = "zoom"
-		return m, nil
-	case "=":
-		m.zoomed = false
-		m.status = "restore"
-		return m, nil
-	}
-	return m, nil
 }

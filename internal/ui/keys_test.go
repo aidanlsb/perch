@@ -7,6 +7,8 @@ import (
 	"github.com/aidanlsb/perch/internal/api"
 	"github.com/aidanlsb/perch/internal/config"
 	"github.com/aidanlsb/perch/internal/layout"
+	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 )
 
 func TestNoteKeymapDocumentsHistory(t *testing.T) {
@@ -24,6 +26,57 @@ func TestNoteKeymapDocumentsHistory(t *testing.T) {
 	}
 	if !back || !forward {
 		t.Fatalf("note history keymap back=%v forward=%v", back, forward)
+	}
+}
+
+func TestHelpHasOneBrowseEsc(t *testing.T) {
+	n := 0
+	for _, b := range Keymap {
+		if b.Section == "browse" && !b.NoHelp && strings.Contains(b.Keys, "esc") {
+			n++
+		}
+	}
+	if n != 1 {
+		t.Fatalf("browse help esc lines=%d", n)
+	}
+}
+
+func TestHelpUsesFullWidthAndWraps(t *testing.T) {
+	m := loadBrowse(t)
+	m.width, m.height = 120, 40
+	m, _ = m.update(key("?"))
+	plain := ansi.Strip(m.View())
+	if !strings.Contains(plain, "capture /") || !strings.Contains(plain, "move / delete") {
+		t.Fatalf("long help line should wrap, not cap at 80:\n%s", plain)
+	}
+	if strings.Contains(plain, "set field / …") {
+		t.Fatalf("help still truncates with ellipsis:\n%s", plain)
+	}
+	wide := 0
+	for _, line := range strings.Split(plain, "\n") {
+		if w := lipgloss.Width(line); w > wide {
+			wide = w
+		}
+	}
+	if wide < 100 {
+		t.Fatalf("help should use terminal width, widest=%d", wide)
+	}
+}
+
+func TestDispatchUsesKeymap(t *testing.T) {
+	var n int
+	for _, b := range Keymap {
+		if b.Cmd != cmdNone && len(b.Match) > 0 {
+			n++
+		}
+	}
+	if n < 40 {
+		t.Fatalf("too few dispatch bindings: %d", n)
+	}
+	m := loadBrowse(t)
+	m, _ = m.update(key("p"))
+	if !m.previewOn {
+		t.Fatal("p should dispatch toggle preview from the table")
 	}
 }
 
