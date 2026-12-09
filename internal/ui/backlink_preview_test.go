@@ -73,7 +73,7 @@ func TestTraitViewDoesNotAutoEnablePreview(t *testing.T) {
 	m := loadBrowse(t)
 	focusMain(&m)
 	m, _ = m.loadRQL("trait:todo")
-	m, cmd := m.update(queryMsg{
+	m, _ = m.update(queryMsg{
 		gen: m.p().gen, pane: m.p().id, queryKind: "trait",
 		objects: sampleTraitRows(),
 	})
@@ -83,7 +83,7 @@ func TestTraitViewDoesNotAutoEnablePreview(t *testing.T) {
 	if m.previewOn {
 		t.Fatal("trait view must not auto-enable preview")
 	}
-	m, cmd = m.update(key("p"))
+	m, cmd := m.update(key("p"))
 	if !m.previewOn {
 		t.Fatal("p toggles on")
 	}
