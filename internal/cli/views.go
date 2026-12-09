@@ -19,7 +19,7 @@ add flags:
   --type string        Schema type name (mutually exclusive with --query)
   --query string       Raven saved query name (mutually exclusive with --type)
   --inputs k=v         Repeatable. Also accepts comma-separated pairs
-  --layout spec        kind=board,group_by=state,fields=state,when
+  --layout spec        kind=board,group_by=state,fields=title,state,hide=id
                        or a kind word (list, board, date)
 
 Exactly one of --type or --query is required. --source is rejected.
@@ -164,6 +164,9 @@ func viewData(name string, v config.View, line int) map[string]any {
 	if len(v.Fields) > 0 {
 		out["fields"] = v.Fields
 	}
+	if len(v.Hide) > 0 {
+		out["hide"] = v.Hide
+	}
 	if v.Sort != "" {
 		out["sort"] = v.Sort
 	}
@@ -210,6 +213,9 @@ func formatView(name string, v config.View) string {
 	}
 	if len(v.Fields) > 0 {
 		fmt.Fprintf(&b, "\nfields: %s", strings.Join(v.Fields, ", "))
+	}
+	if len(v.Hide) > 0 {
+		fmt.Fprintf(&b, "\nhide: %s", strings.Join(v.Hide, ", "))
 	}
 	if v.Sort != "" {
 		fmt.Fprintf(&b, "\nsort: %s", v.Sort)

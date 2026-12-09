@@ -274,10 +274,6 @@ func (m Model) onQuery(msg queryMsg) (Model, tea.Cmd) {
 		p.resetCursor()
 	}
 	ts := m.typeSchemaFor(p)
-	if len(p.listFields) == 0 {
-		p.listFields = defaultFields(ts)
-		p.spec.Fields = p.listFields
-	}
 	m.refreshObjectTitles(p.objects, ts)
 	m.resolveTraitTitles(p.objects)
 	p.applyFilterAndGroup(ts)

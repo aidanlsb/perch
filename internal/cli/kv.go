@@ -10,7 +10,7 @@ import (
 	"github.com/aidanlsb/perch/internal/config"
 )
 
-var layoutKey = regexp.MustCompile(`(?:^|,)(kind|group_by|group-by|granularity|sort|filter|fields|view|name|source|type|query|id|bind|inputs|split)=`)
+var layoutKey = regexp.MustCompile(`(?:^|,)(kind|group_by|group-by|granularity|sort|filter|fields|hide|view|name|source|type|query|id|bind|inputs|split)=`)
 
 func parseKVList(vals []string) (map[string]string, error) {
 	out := map[string]string{}
@@ -119,6 +119,9 @@ func parsePresent(s string) (config.Present, string, error) {
 	if f := kv["fields"]; f != "" {
 		p.Fields = splitFields(f)
 	}
+	if h := kv["hide"]; h != "" {
+		p.Hide = splitFields(h)
+	}
 	return p, "", nil
 }
 
@@ -172,7 +175,7 @@ func parsePanelFlag(s string) (config.Panel, error) {
 		}
 		p.Inputs = ins
 	}
-	if kind := kv["kind"]; kind != "" || kv["group_by"] != "" || kv["fields"] != "" || kv["sort"] != "" || kv["filter"] != "" || kv["granularity"] != "" {
+	if kind := kv["kind"]; kind != "" || kv["group_by"] != "" || kv["fields"] != "" || kv["hide"] != "" || kv["sort"] != "" || kv["filter"] != "" || kv["granularity"] != "" {
 		p.Present = config.Present{
 			Kind:        kind,
 			GroupBy:     firstKV(kv, "group_by", "group-by"),
@@ -182,6 +185,9 @@ func parsePanelFlag(s string) (config.Panel, error) {
 		}
 		if f := kv["fields"]; f != "" {
 			p.Fields = splitFields(f)
+		}
+		if h := kv["hide"]; h != "" {
+			p.Hide = splitFields(h)
 		}
 	}
 	if p.View == "" && p.Type == "" && p.Query == "" && p.Split == "" && len(p.Panels) == 0 {

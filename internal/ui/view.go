@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -385,7 +386,7 @@ func (m Model) viewList(v *viewState, width, height int, focused bool) string {
 		return styleMuted.Render(m.emptyListHint())
 	}
 	g := m.g()
-	cols, flex := listColumns(v.filtered, v.listFields, m.typeSchemaFor(v))
+	cols, flex := listColumns(v.filtered, v.listFields, v.spec.Hide, m.typeSchemaFor(v))
 	off := v.listOff
 	if v.listCur < off {
 		off = v.listCur
@@ -454,6 +455,8 @@ func (m Model) viewBoard(v *viewState, width, height int, focused bool) string {
 	shown := end - start
 	gutterW := gutter * max(0, shown-1)
 	colW := max(10, (width-gutterW)/max(1, shown))
+	metaFields := m.paneMetaFields(v)
+	showMeta := colW >= 16 && len(metaFields) > 0
 
 	var cols []string
 	for i := start; i < end; i++ {
@@ -475,7 +478,6 @@ func (m Model) viewBoard(v *viewState, width, height int, focused bool) string {
 			off = v.boardRow - visible + 1
 		}
 		cardW := max(1, colW-1)
-		showMeta := colW >= 16 && len(v.listFields) > 0
 		for j := off; j < len(c.Items) && j-off < visible; j++ {
 			sel := active && j == v.boardRow
 			marked := v.isMarked(c.Items[j].ID)
@@ -491,7 +493,7 @@ func (m Model) viewBoard(v *viewState, width, height int, focused bool) string {
 				rows = append(rows, st.Width(colW).Render(truncateTo(line, colW, g.Ellipsis)))
 			}
 			if showMeta && j-off+1 < visible {
-				if meta := cardMeta(c.Items[j], v.listFields, v.groupBy, m.displayTitle(c.Items[j])); meta != "" {
+				if meta := cardMeta(c.Items[j], metaFields, v.groupBy, m.displayTitle(c.Items[j])); meta != "" {
 					rows = append(rows, styleDim.Width(colW).Render(truncateTo(" "+meta, colW, g.Ellipsis)))
 				}
 			}
@@ -511,16 +513,32 @@ func (m Model) viewBoard(v *viewState, width, height int, focused bool) string {
 func cardMeta(obj api.Object, fields []string, skip, title string) string {
 	var parts []string
 	for _, f := range fields {
-		if f == "" || f == skip || f == colLabel {
+		if f == "" || f == skip {
 			continue
 		}
-		s := api.ScalarString(obj.Fields[f])
+		switch api.CanonicalColumn(f) {
+		case api.ColTitle, api.ColID:
+			continue
+		}
+		s := rowCell(obj, f)
 		if s == "" || s == title {
 			continue
 		}
 		parts = append(parts, s)
 	}
 	return strings.Join(parts, " · ")
+}
+
+func (m Model) paneMetaFields(v *viewState) []string {
+	if v == nil {
+		return nil
+	}
+	rows := v.filtered
+	if len(rows) == 0 {
+		rows = v.objects
+	}
+	cols, _ := listColumns(rows, v.listFields, v.spec.Hide, m.typeSchemaFor(v))
+	return cols
 }
 
 func (m Model) viewDate(v *viewState, width, height int, focused bool) string {
@@ -1217,35 +1235,38 @@ func (m Model) labeled(obj api.Object) api.Object {
 	return obj
 }
 
-// colLabel is a synthetic list column for obj.Title. It is not a vault field.
-const colLabel = "\x00"
-
-func listColumns(objects []api.Object, fields []string, ts api.TypeSchema) ([]string, int) {
-	if traitRows(objects) {
-		var cols []string
-		if len(fields) == 0 {
-			cols = append([]string{}, api.TraitListColumns...)
+func listColumns(objects []api.Object, fields, hide []string, ts api.TypeSchema) ([]string, int) {
+	var cols []string
+	flex := 0
+	switch {
+	case len(fields) > 0:
+		cols = append([]string{}, fields...)
+		flex = flexColumnIndex(cols)
+	case traitRows(objects):
+		cols = append([]string{}, api.TraitListColumns...)
+		flex = flexColumnIndex(cols)
+	default:
+		extras := defaultFields(ts)
+		if !objectRowsNeedLabel(objects) {
+			cols = append([]string{api.ColID}, extras...)
+			flex = -1
 		} else {
-			cols = append([]string{}, fields...)
+			cols = append(cols, api.ColTitle, api.ColID)
+			skip := ts.NameField
+			for _, f := range extras {
+				if skip != "" && f == skip {
+					continue
+				}
+				cols = append(cols, f)
+			}
+			flex = 0
 		}
-		return cols, flexColumnIndex(cols)
 	}
-	if len(fields) == 0 {
-		fields = defaultFields(ts)
+	cols = api.ApplyHide(cols, hide)
+	if flex >= len(cols) {
+		flex = flexColumnIndex(cols)
 	}
-	if !objectRowsNeedLabel(objects) {
-		return append([]string{"id"}, fields...), -1
-	}
-	rest := make([]string, 0, 1+len(fields))
-	rest = append(rest, "id")
-	skip := ts.NameField
-	for _, f := range fields {
-		if skip != "" && f == skip {
-			continue
-		}
-		rest = append(rest, f)
-	}
-	return append([]string{colLabel}, rest...), 0
+	return cols, flex
 }
 
 func objectRowsNeedLabel(objects []api.Object) bool {
@@ -1262,9 +1283,6 @@ func objectRowsNeedLabel(objects []api.Object) bool {
 const listGutterW = 3
 
 func columnHeading(c string) string {
-	if c == colLabel {
-		return "title"
-	}
 	return c
 }
 
@@ -1315,8 +1333,8 @@ func traitRows(objects []api.Object) bool {
 
 func flexColumnIndex(cols []string) int {
 	for i, c := range cols {
-		switch c {
-		case colLabel, "content", "title":
+		switch api.CanonicalColumn(c) {
+		case api.ColTitle:
 			return i
 		}
 	}
@@ -1328,42 +1346,48 @@ func flexColumnIndex(cols []string) int {
 
 func rowCells(obj api.Object, cols []string) []string {
 	out := make([]string, len(cols))
-	trait := obj.IsTrait()
 	for i, c := range cols {
-		if c == "" {
-			continue
-		}
-		if c == colLabel {
-			if obj.Title != "" {
-				out[i] = obj.Title
-			} else {
-				out[i] = obj.ID
-			}
-			continue
-		}
-		if trait {
-			switch c {
-			case "content", "title":
-				out[i] = obj.Title
-				continue
-			case "source":
-				out[i] = api.TraitSource(obj)
-				continue
-			}
-		}
-		if c == "id" {
-			out[i] = obj.ID
-			continue
-		}
-		if s := api.ScalarString(obj.Fields[c]); s != "" {
-			out[i] = s
-			continue
-		}
-		if i == 1 {
-			out[i] = obj.Title
-		}
+		out[i] = rowCell(obj, c)
 	}
 	return out
+}
+
+func rowCell(obj api.Object, col string) string {
+	if col == "" {
+		return ""
+	}
+	switch api.CanonicalColumn(col) {
+	case api.ColTitle:
+		if obj.Title != "" {
+			return obj.Title
+		}
+		return obj.ID
+	case api.ColID:
+		return obj.ID
+	case api.ColType:
+		return obj.Type
+	case api.ColTrait:
+		if s := api.ScalarString(obj.Fields["trait_type"]); s != "" {
+			return s
+		}
+		return api.ScalarString(obj.Fields[col])
+	case api.ColValue:
+		if s := api.ScalarString(obj.Fields["value"]); s != "" {
+			return s
+		}
+		return api.ScalarString(obj.Fields[col])
+	case api.ColPath:
+		return obj.FilePath
+	case api.ColLine:
+		if obj.Line > 0 {
+			return strconv.Itoa(obj.Line)
+		}
+		return ""
+	case api.ColSource:
+		return api.TraitSource(obj)
+	default:
+		return api.ScalarString(obj.Fields[col])
+	}
 }
 
 func formatRow(cells []string, widths []int) string {
@@ -1463,10 +1487,10 @@ func columnWidths(objects []api.Object, cols []string, total, flex int) []int {
 }
 
 func columnCap(col string) int {
-	switch col {
-	case "trait_type", "value":
+	switch api.CanonicalColumn(col) {
+	case api.ColTrait, api.ColValue, api.ColLine:
 		return 14
-	case "source":
+	case api.ColSource, api.ColPath:
 		return 22
 	default:
 		return 36

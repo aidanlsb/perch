@@ -18,7 +18,7 @@
 # {{selected}} is filled from the panel named in bind.
 #
 # A layout is a nested split of panels. A leaf is a named view, or a type
-# or saved query inline (optional inputs, kind/group_by/fields, and
+# or saved query inline (optional inputs, kind/group_by/fields/hide, and
 # id/name for bind). split is row (side by side) or col (stacked).
 # A view opens on its own as a one-panel layout; you do not need a
 # [layouts.*] table just to look at a [views.*].
@@ -70,14 +70,14 @@ open = { query = "trait:todo refs:{{id}}" }
 [views.by-when]
 type = "item"
 kind = "list"
-fields = ["state", "when"]
+fields = ["title", "state", "when"]
 sort = "when"
 
 [views.open]
 type = "item"
 kind = "list"
 filter = ".state==open"
-fields = ["state", "when"]
+fields = ["title", "state", "when"]
 
 [views.week]
 type = "event"
@@ -91,9 +91,11 @@ kind = "list"
 sort = "label"
 
 # A todo dashboard. `perch todos`, press d, quit (after = "exit").
+# hide drops the trait name and value; the query already makes them obvious.
 [views.todos]
 query = "open-todos"
 kind = "list"
+hide = ["trait", "value"]
 
 [[views.todos.actions]]
 key = "d"
@@ -113,7 +115,7 @@ inputs = [ { name = "date", schema = "trait:due", prompt = "Due date" } ]
 type = "task"
 inputs = { item = "{{selected}}" }
 kind = "list"
-fields = ["state"]
+fields = ["title", "state"]
 
 [layouts.workspace]
 split = "row"
@@ -130,6 +132,6 @@ panels = [
 split = "row"
 panels = [
   { type = "item", id = "projects", kind = "board", group_by = "state", fields = ["state", "when"] },
-  { type = "task", bind = "projects", inputs = { item = "{{selected}}" }, kind = "list", fields = ["state"] },
+  { type = "task", bind = "projects", inputs = { item = "{{selected}}" }, kind = "list", fields = ["title", "state"] },
   { query = "inbox", kind = "list", sort = "label" },
 ]
