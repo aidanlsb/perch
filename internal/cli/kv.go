@@ -99,7 +99,7 @@ func parsePresent(s string) (config.Present, string, error) {
 	if !strings.Contains(s, "=") {
 		kind := strings.ToLower(s)
 		switch kind {
-		case config.KindList, config.KindBoard, config.KindDate:
+		case config.KindList, config.KindBoard, config.KindDate, config.KindCalendar, config.KindLinks:
 			return config.Present{Kind: kind}, "", nil
 		default:
 			return config.Present{}, s, nil
@@ -123,7 +123,7 @@ func parsePresent(s string) (config.Present, string, error) {
 		p.Hide = splitFields(h)
 	}
 	if strings.TrimSpace(p.Kind) == "" {
-		return config.Present{}, "", fail(CodeInvalidInput, "kind is required (list, board, date)")
+		return config.Present{}, "", fail(CodeInvalidInput, "kind is required (list, board, date, calendar, links)")
 	}
 	return p, "", nil
 }

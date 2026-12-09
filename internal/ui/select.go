@@ -205,22 +205,10 @@ func (v *viewState) visibleObjects() []api.Object {
 	if v == nil {
 		return nil
 	}
-	switch v.spec.Kind {
-	case kindBoard:
-		var out []api.Object
-		for _, col := range v.board {
-			out = append(out, col.Items...)
-		}
-		return out
-	case kindDate:
-		var out []api.Object
-		for _, col := range v.dateCols {
-			out = append(out, col.Items...)
-		}
-		return out
-	default:
-		return v.filtered
+	if r := rendererFor(v.spec.Kind); r != nil {
+		return r.Visible(v)
 	}
+	return v.filtered
 }
 
 func (v *viewState) objectByID(id string) *api.Object {

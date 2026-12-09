@@ -39,7 +39,7 @@ panels = [
 
 A view requires type (a schema type name) and/or query (a Raven saved query name).
 Query is the source when set; type names the schema used for columns and grouping.
-Query views that need a schema must set type. kind is required (list, board, or date).
+Query views that need a schema must set type. kind is required (list, board, date, calendar, or links).
 A layout panel is a named view, or that same type/query plus kind/group_by/fields/hide inline.
 Inline RQL is not allowed in config. See examples/config.toml.
 layout exclusively means [layouts.<name>]; do not set a nested layout = { ... } on a view or panel.`
@@ -121,9 +121,11 @@ type Panel struct {
 }
 
 const (
-	KindList  = layout.KindList
-	KindBoard = layout.KindBoard
-	KindDate  = layout.KindDate
+	KindList     = layout.KindList
+	KindBoard    = layout.KindBoard
+	KindDate     = layout.KindDate
+	KindCalendar = layout.KindCalendar
+	KindLinks    = layout.KindLinks
 	GranDay   = layout.GranDay
 	GranWeek  = layout.GranWeek
 	GranMonth = layout.GranMonth
@@ -334,12 +336,12 @@ func (p Present) normalize() (Present, error) {
 	p.Fields = trimColumnNames(p.Fields)
 	p.Hide = trimColumnNames(p.Hide)
 	if p.Kind == "" {
-		return p, fmt.Errorf("kind is required (list, board, date)")
+		return p, fmt.Errorf("kind is required (list, board, date, calendar, links)")
 	}
 	switch p.Kind {
-	case KindList, KindBoard, KindDate:
+	case KindList, KindBoard, KindDate, KindCalendar, KindLinks:
 	default:
-		return p, fmt.Errorf("unknown kind %q (list, board, date)", p.Kind)
+		return p, fmt.Errorf("unknown kind %q (list, board, date, calendar, links)", p.Kind)
 	}
 	if p.Granularity != "" {
 		switch p.Granularity {
@@ -354,6 +356,9 @@ func (p Present) normalize() (Present, error) {
 	}
 	if spec.Kind == KindDate && spec.GroupBy == "" {
 		return p, fmt.Errorf("date layouts require group_by")
+	}
+	if spec.Kind == KindCalendar && spec.GroupBy == "" {
+		return p, fmt.Errorf("calendar layouts require group_by")
 	}
 	p.Kind = spec.Kind
 	p.GroupBy = spec.GroupBy
@@ -917,7 +922,7 @@ func validateView(prefix string, v View, schema api.Schema) []string {
 			if !f.IsEnum() && !f.IsRef() {
 				warns = append(warns, fmt.Sprintf("%s: group_by %q is not an enum or ref field", prefix, field))
 			}
-		case KindDate:
+		case KindDate, KindCalendar:
 			if !f.IsDate() || f.IsArray() {
 				warns = append(warns, fmt.Sprintf("%s: group_by %q is not a date/datetime field", prefix, field))
 			}

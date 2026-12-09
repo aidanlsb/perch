@@ -1,4 +1,4 @@
-// Package layout is Perch's presentation primitive: list, board, or date grouping.
+// Package layout is Perch's presentation primitive: list, board, date, calendar, or links.
 // A view's config supplies one Spec. Grouping itself lives in package group.
 package layout
 
@@ -10,12 +10,14 @@ import (
 )
 
 const (
-	KindList  = "list"
-	KindBoard = "board"
-	KindDate  = "date"
-	GranDay   = "day"
-	GranWeek  = "week"
-	GranMonth = "month"
+	KindList     = "list"
+	KindBoard    = "board"
+	KindDate     = "date"
+	KindCalendar = "calendar"
+	KindLinks    = "links"
+	GranDay      = "day"
+	GranWeek     = "week"
+	GranMonth    = "month"
 )
 
 // Spec is one named way to show a set of objects.
@@ -37,6 +39,10 @@ func DefaultName(kind string) string {
 		return "Board"
 	case KindDate:
 		return "Date"
+	case KindCalendar:
+		return "Calendar"
+	case KindLinks:
+		return "Links"
 	default:
 		return "List"
 	}
@@ -100,6 +106,13 @@ func (s Spec) Label() string {
 			return "date/" + s.Granularity + " by " + s.GroupBy
 		}
 		return "date/" + s.Granularity
+	case KindCalendar:
+		if s.GroupBy != "" {
+			return "calendar by " + s.GroupBy
+		}
+		return "calendar"
+	case KindLinks:
+		return "links"
 	default:
 		return "list"
 	}
@@ -168,6 +181,10 @@ func Apply(objects []api.Object, spec Spec, ts api.TypeSchema, filter string, fu
 	case KindDate:
 		if spec.GroupBy != "" {
 			out.Date = group.Date(rows, spec.GroupBy, spec.Granularity)
+		}
+	case KindCalendar:
+		if spec.GroupBy != "" {
+			out.Date = group.Date(rows, spec.GroupBy, GranDay)
 		}
 	}
 	return out
