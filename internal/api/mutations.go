@@ -225,14 +225,31 @@ func (c *Client) UpdateTraitBulk(ctx context.Context, traitIDs []string, trait, 
 	return &out, nil
 }
 
-// NewObject invokes `new`.
+// NewObjectArgs is the typed input for `new`.
+type NewObjectArgs struct {
+	Type     string
+	Title    string
+	Template string
+	Fields   map[string]any
+}
+
+// NewObject invokes `new` without a template id.
 func (c *Client) NewObject(ctx context.Context, typeName, title string, fields map[string]any) (*NewObjectResult, error) {
+	return c.CreateObject(ctx, NewObjectArgs{Type: typeName, Title: title, Fields: fields})
+}
+
+// CreateObject invokes `new`. Template is passed only when set (the type's
+// declared default_template); Raven applies the bound template as it defines.
+func (c *Client) CreateObject(ctx context.Context, in NewObjectArgs) (*NewObjectResult, error) {
 	args := map[string]any{
-		"type":  typeName,
-		"title": title,
+		"type":  in.Type,
+		"title": in.Title,
 	}
-	if len(fields) > 0 {
-		args["fields-json"] = fields
+	if strings.TrimSpace(in.Template) != "" {
+		args["template"] = strings.TrimSpace(in.Template)
+	}
+	if len(in.Fields) > 0 {
+		args["fields-json"] = in.Fields
 	}
 	var out NewObjectResult
 	if err := c.invokeDecode(ctx, "new", args, &out); err != nil {
@@ -314,6 +331,44 @@ func (c *Client) ReclassifyObject(ctx context.Context, ref, newType string, fiel
 	return &out, nil
 }
 
+// RemoveQueryResult is the `query_saved_remove` payload.
+type RemoveQueryResult struct {
+	Name    string `json:"name"`
+	Removed bool   `json:"removed"`
+}
+
+// SchemaRemoveResult is a `schema_remove_*` success payload.
+type SchemaRemoveResult struct {
+	Removed string `json:"removed"`
+	Name    string `json:"name,omitempty"`
+	Type    string `json:"type,omitempty"`
+	Field   string `json:"field,omitempty"`
+}
+
+// TypeTemplateBinding is `schema_template_list` with type= set.
+type TypeTemplateBinding struct {
+	Type            string   `json:"type"`
+	Templates       []string `json:"templates"`
+	DefaultTemplate string   `json:"default_template"`
+}
+
+// TemplateCatalog is `schema_template_list` with no type/core filter.
+type TemplateCatalog struct {
+	Templates []SchemaTemplate `json:"templates"`
+}
+
+// VaultTemplateFile is one file from `template_list`.
+type VaultTemplateFile struct {
+	Path      string `json:"path"`
+	SizeBytes int64  `json:"size_bytes"`
+}
+
+// VaultTemplateList is the `template_list` success payload.
+type VaultTemplateList struct {
+	TemplateDir string              `json:"template_dir"`
+	Templates   []VaultTemplateFile `json:"templates"`
+}
+
 // SaveQuery invokes `query_saved_set`.
 func (c *Client) SaveQuery(ctx context.Context, name, queryString string, args []string, desc string) (*SaveQueryResult, error) {
 	payload := map[string]any{
@@ -329,6 +384,96 @@ func (c *Client) SaveQuery(ctx context.Context, name, queryString string, args [
 	var out SaveQueryResult
 	if err := c.invokeDecode(ctx, "query_saved_set", payload, &out); err != nil {
 		return nil, err
+	}
+	return &out, nil
+}
+
+// RemoveQuery invokes `query_saved_remove`.
+func (c *Client) RemoveQuery(ctx context.Context, name string) (*RemoveQueryResult, error) {
+	var out RemoveQueryResult
+	err := c.invokeDecode(ctx, "query_saved_remove", map[string]any{
+		"name": name,
+	}, &out)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// SchemaRemoveType invokes `schema_remove_type`. force skips Raven's confirm.
+func (c *Client) SchemaRemoveType(ctx context.Context, name string, force bool) (*SchemaRemoveResult, error) {
+	var out SchemaRemoveResult
+	err := c.invokeDecode(ctx, "schema_remove_type", map[string]any{
+		"name":  name,
+		"force": force,
+	}, &out)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// SchemaRemoveTrait invokes `schema_remove_trait`. force skips Raven's confirm.
+func (c *Client) SchemaRemoveTrait(ctx context.Context, name string, force bool) (*SchemaRemoveResult, error) {
+	var out SchemaRemoveResult
+	err := c.invokeDecode(ctx, "schema_remove_trait", map[string]any{
+		"name":  name,
+		"force": force,
+	}, &out)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// SchemaRemoveField invokes `schema_remove_field`.
+func (c *Client) SchemaRemoveField(ctx context.Context, typeName, fieldName string) (*SchemaRemoveResult, error) {
+	var out SchemaRemoveResult
+	err := c.invokeDecode(ctx, "schema_remove_field", map[string]any{
+		"type_name":  typeName,
+		"field_name": fieldName,
+	}, &out)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// SchemaTemplateList invokes `schema_template_list` with no type/core filter.
+func (c *Client) SchemaTemplateList(ctx context.Context) (*TemplateCatalog, error) {
+	var out TemplateCatalog
+	if err := c.invokeDecode(ctx, "schema_template_list", nil, &out); err != nil {
+		return nil, err
+	}
+	if out.Templates == nil {
+		out.Templates = []SchemaTemplate{}
+	}
+	return &out, nil
+}
+
+// SchemaTypeTemplates invokes `schema_template_list` with type set.
+func (c *Client) SchemaTypeTemplates(ctx context.Context, typeName string) (*TypeTemplateBinding, error) {
+	var out TypeTemplateBinding
+	err := c.invokeDecode(ctx, "schema_template_list", map[string]any{
+		"type": typeName,
+	}, &out)
+	if err != nil {
+		return nil, err
+	}
+	if out.Templates == nil {
+		out.Templates = []string{}
+	}
+	return &out, nil
+}
+
+// TemplateList invokes `template_list` (vault template files, not schema bindings).
+func (c *Client) TemplateList(ctx context.Context) (*VaultTemplateList, error) {
+	var out VaultTemplateList
+	if err := c.invokeDecode(ctx, "template_list", nil, &out); err != nil {
+		return nil, err
+	}
+	if out.Templates == nil {
+		out.Templates = []VaultTemplateFile{}
 	}
 	return &out, nil
 }

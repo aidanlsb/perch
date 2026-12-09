@@ -147,6 +147,19 @@ func TestClientHealthSchemaInvoke(t *testing.T) {
 						},
 					},
 				})
+			case "outlinks":
+				writeEnv(w, 200, map[string]any{
+					"ok": true,
+					"data": map[string]any{
+						"source": lastInvoke.Args["reference"],
+						"items": []any{map[string]any{
+							"source_id": lastInvoke.Args["reference"],
+							"target_raw": "people/freya",
+							"file_path":  "projects/raven.md",
+							"line":       1,
+						}},
+					},
+				})
 			case "query_saved_list":
 				writeEnv(w, 200, map[string]any{
 					"ok": true,
@@ -247,6 +260,17 @@ func TestClientHealthSchemaInvoke(t *testing.T) {
 	dr, err := c.Date(ctx, "2026-10-15")
 	if err != nil || dr.Date != "2026-10-15" || !dr.DailyExists || dr.DailyNoteID != "2026-10-15" {
 		t.Fatalf("date %v %+v", err, dr)
+	}
+
+	ol, err := c.Outlinks(ctx, "projects/raven")
+	if err != nil || ol.Source != "projects/raven" || len(ol.Items) != 1 {
+		t.Fatalf("outlinks %v %+v", err, ol)
+	}
+	if ol.Items[0].Target() != "people/freya" || ol.Items[0].SourceLine() != 1 {
+		t.Fatalf("outlink %+v", ol.Items[0])
+	}
+	if lastInvoke.Command != "outlinks" || lastInvoke.Args["reference"] != "projects/raven" {
+		t.Fatalf("outlinks args %+v", lastInvoke)
 	}
 
 	qs, err := c.SavedQueries(ctx)

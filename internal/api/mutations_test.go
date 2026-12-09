@@ -21,11 +21,30 @@ func TestMutationClientCommands(t *testing.T) {
 			return
 		}
 		body, _ := io.ReadAll(r.Body)
+		last.Command = ""
+		last.Args = nil
 		if err := json.Unmarshal(body, &last); err != nil {
 			t.Errorf("invoke json: %v", err)
 		}
 		switch last.Command {
 		case "set":
+			if refs, ok := last.Args["references"].([]any); ok && len(refs) > 0 {
+				confirm, _ := last.Args["confirm"].(bool)
+				if !confirm {
+					writeEnv(w, 200, map[string]any{"ok": true, "data": map[string]any{
+						"preview": true, "action": "set", "total": len(refs),
+						"items":   []any{map[string]any{"id": refs[0], "action": "set"}},
+						"skipped": []any{}, "fields": map[string]any{"status": "done"},
+					}})
+					return
+				}
+				writeEnv(w, 200, map[string]any{"ok": true, "data": map[string]any{
+					"ok": true, "action": "set", "total": len(refs), "modified": len(refs), "errors": 0, "skipped": 0,
+					"items": []any{map[string]any{"id": refs[0], "status": "modified"}},
+					"fields": map[string]any{"status": "done"},
+				}})
+				return
+			}
 			writeEnv(w, 200, map[string]any{"ok": true, "data": map[string]any{
 				"file": "p.md", "object_id": "p", "type": "project",
 				"updated_fields":  map[string]any{"status": "done"},
@@ -60,6 +79,23 @@ func TestMutationClientCommands(t *testing.T) {
 				"file": "inbox.md", "line": 14, "content": "hello",
 			}})
 		case "delete":
+			if refs, ok := last.Args["references"].([]any); ok && len(refs) > 0 {
+				confirm, _ := last.Args["confirm"].(bool)
+				if !confirm {
+					writeEnv(w, 200, map[string]any{"ok": true, "data": map[string]any{
+						"preview": true, "action": "delete", "total": len(refs), "behavior": "trash",
+						"items": []any{map[string]any{"id": refs[0], "action": "delete", "details": "⚠ referenced by 2 objects"}},
+						"skipped": []any{},
+					}})
+					return
+				}
+				writeEnv(w, 200, map[string]any{"ok": true, "data": map[string]any{
+					"ok": true, "action": "delete", "total": len(refs), "deleted": len(refs), "errors": 0, "skipped": 0,
+					"behavior": "trash",
+					"items":    []any{map[string]any{"id": refs[0], "status": "deleted"}},
+				}})
+				return
+			}
 			dry, _ := last.Args["dry-run"].(bool)
 			if dry {
 				writeEnv(w, 200, map[string]any{"ok": true, "data": map[string]any{
@@ -72,11 +108,49 @@ func TestMutationClientCommands(t *testing.T) {
 				"deleted": "p", "behavior": "trash", "trash_path": ".trash/p.md",
 			}})
 		case "move":
+			if ids, ok := last.Args["object_ids"].([]any); ok && len(ids) > 0 {
+				confirm, _ := last.Args["confirm"].(bool)
+				dest, _ := last.Args["destination"].(string)
+				if !confirm {
+					writeEnv(w, 200, map[string]any{"ok": true, "data": map[string]any{
+						"preview": true, "action": "move", "total": len(ids), "destination": dest,
+						"items":   []any{map[string]any{"id": ids[0], "action": "move"}},
+						"skipped": []any{},
+					}})
+					return
+				}
+				writeEnv(w, 200, map[string]any{"ok": true, "data": map[string]any{
+					"ok": true, "action": "move", "total": len(ids), "moved": len(ids), "errors": 0, "skipped": 0,
+					"destination": dest,
+					"items":       []any{map[string]any{"id": ids[0], "status": "moved"}},
+				}})
+				return
+			}
 			writeEnv(w, 200, map[string]any{"ok": true, "data": map[string]any{
 				"source": "p", "destination": "q",
 				"updated_refs": []any{"a"}, "updated_ref_fields": []any{},
 			}})
 		case "reclassify":
+			if refs, ok := last.Args["references"].([]any); ok && len(refs) > 0 {
+				confirm, _ := last.Args["confirm"].(bool)
+				if !confirm {
+					writeEnv(w, 200, map[string]any{"ok": true, "data": map[string]any{
+						"preview": true, "action": "reclassify", "new_type": last.Args["new-type"], "total": len(refs),
+						"items": []any{map[string]any{
+							"id": refs[0], "action": "reclassify", "needs_confirm": true,
+							"dropped_fields": []any{"status"},
+						}},
+						"skipped": []any{},
+					}})
+					return
+				}
+				writeEnv(w, 200, map[string]any{"ok": true, "data": map[string]any{
+					"ok": true, "action": "reclassify", "new_type": last.Args["new-type"],
+					"total": len(refs), "reclassified": len(refs), "errors": 0, "skipped": 0,
+					"items": []any{map[string]any{"id": refs[0], "status": "reclassified"}},
+				}})
+				return
+			}
 			force, _ := last.Args["force"].(bool)
 			if !force {
 				writeEnv(w, 200, map[string]any{"ok": true, "data": map[string]any{
@@ -94,6 +168,48 @@ func TestMutationClientCommands(t *testing.T) {
 		case "query_saved_set":
 			writeEnv(w, 200, map[string]any{"ok": true, "data": map[string]any{
 				"name": "open", "query": "type:project", "args": []any{}, "status": "created",
+			}})
+		case "query_saved_remove":
+			writeEnv(w, 200, map[string]any{"ok": true, "data": map[string]any{
+				"name": last.Args["name"], "removed": true,
+			}})
+		case "schema_remove_type":
+			writeEnv(w, 200, map[string]any{"ok": true, "data": map[string]any{"removed": "type", "name": last.Args["name"]}})
+		case "schema_remove_trait":
+			writeEnv(w, 200, map[string]any{"ok": true, "data": map[string]any{"removed": "trait", "name": last.Args["name"]}})
+		case "schema_remove_field":
+			writeEnv(w, 200, map[string]any{"ok": true, "data": map[string]any{
+				"removed": "field", "type": last.Args["type_name"], "field": last.Args["field_name"],
+			}})
+		case "schema_template_list":
+			if tname, _ := last.Args["type"].(string); tname != "" {
+				writeEnv(w, 200, map[string]any{"ok": true, "data": map[string]any{
+					"type": tname, "templates": []any{"meeting"}, "default_template": "meeting",
+				}})
+				return
+			}
+			writeEnv(w, 200, map[string]any{"ok": true, "data": map[string]any{
+				"templates": []any{map[string]any{"id": "meeting", "file": "templates/meeting.md"}},
+			}})
+		case "template_list":
+			writeEnv(w, 200, map[string]any{"ok": true, "data": map[string]any{
+				"template_dir": "templates",
+				"templates":    []any{map[string]any{"path": "meeting.md", "size_bytes": 12}},
+			}})
+		case "trash_list":
+			writeEnv(w, 200, map[string]any{"ok": true, "data": map[string]any{
+				"items": []any{map[string]any{
+					"reference": "p", "trash_path": ".trash/p.md",
+					"restore_path": "p.md", "kind": "markdown",
+				}},
+				"total": 1, "trash_dir": ".trash", "deletion_behavior": "trash",
+			}})
+		case "restore":
+			confirm, _ := last.Args["confirm"].(bool)
+			writeEnv(w, 200, map[string]any{"ok": true, "data": map[string]any{
+				"preview": !confirm, "reference": last.Args["reference"],
+				"trash_path": ".trash/p.md", "restore_path": "p.md", "kind": "markdown",
+				"restored": map[bool]any{true: "p", false: ""}[confirm],
 			}})
 		case "schema_add_type":
 			writeEnv(w, 200, map[string]any{"ok": true, "data": map[string]any{"name": last.Args["name"]}})
@@ -166,6 +282,9 @@ func TestMutationClientCommands(t *testing.T) {
 	}
 	if last.Command != "new" || last.Args["type"] != "project" || last.Args["title"] != "N" {
 		t.Fatalf("new args %+v", last.Args)
+	}
+	if _, ok := last.Args["template"]; ok {
+		t.Fatalf("template must be omitted when unset: %+v", last.Args)
 	}
 
 	d, err := c.EnsureDaily(ctx, "2026-10-15")
@@ -274,6 +393,118 @@ func TestMutationClientCommands(t *testing.T) {
 	fp, err := c.SchemaRenameField(ctx, "item", "state", "status", false)
 	if err != nil || !fp.Preview || fp.TotalChanges != 4 {
 		t.Fatalf("rename field %v %+v", err, fp)
+	}
+
+	created, err := c.CreateObject(ctx, NewObjectArgs{Type: "project", Title: "N", Template: "meeting", Fields: map[string]any{"status": "idea"}})
+	if err != nil || created.ID != "projects/n" {
+		t.Fatalf("create %v %+v", err, created)
+	}
+	if last.Command != "new" || last.Args["template"] != "meeting" {
+		t.Fatalf("new template args %+v", last.Args)
+	}
+
+	rm, err := c.RemoveQuery(ctx, "open")
+	if err != nil || !rm.Removed || rm.Name != "open" {
+		t.Fatalf("remove query %v %+v", err, rm)
+	}
+	if last.Command != "query_saved_remove" || last.Args["name"] != "open" {
+		t.Fatalf("remove query args %+v", last.Args)
+	}
+
+	if _, err := c.SchemaRemoveType(ctx, "event", true); err != nil {
+		t.Fatal(err)
+	}
+	if last.Command != "schema_remove_type" || last.Args["name"] != "event" || last.Args["force"] != true {
+		t.Fatalf("remove type args %+v", last.Args)
+	}
+	if _, err := c.SchemaRemoveTrait(ctx, "priority", true); err != nil {
+		t.Fatal(err)
+	}
+	if last.Command != "schema_remove_trait" {
+		t.Fatalf("cmd %s", last.Command)
+	}
+	sf, err := c.SchemaRemoveField(ctx, "person", "nickname")
+	if err != nil || sf.Field != "nickname" {
+		t.Fatalf("remove field %v %+v", err, sf)
+	}
+
+	cat, err := c.SchemaTemplateList(ctx)
+	if err != nil || len(cat.Templates) != 1 || cat.Templates[0].ID != "meeting" {
+		t.Fatalf("template catalog %v %+v", err, cat)
+	}
+	bind, err := c.SchemaTypeTemplates(ctx, "item")
+	if err != nil || bind.DefaultTemplate != "meeting" || bind.Type != "item" {
+		t.Fatalf("type templates %v %+v", err, bind)
+	}
+	if last.Args["type"] != "item" {
+		t.Fatalf("schema_template_list args %+v", last.Args)
+	}
+	tl, err := c.TemplateList(ctx)
+	if err != nil || tl.TemplateDir != "templates" || len(tl.Templates) != 1 {
+		t.Fatalf("template_list %v %+v", err, tl)
+	}
+
+	tr, err := c.TrashList(ctx, "", "")
+	if err != nil || tr.Total != 1 || tr.Items[0].Reference != "p" {
+		t.Fatalf("trash list %v %+v", err, tr)
+	}
+	prevR, err := c.RestoreObject(ctx, "p", false)
+	if err != nil || !prevR.Preview {
+		t.Fatalf("restore preview %v %+v", err, prevR)
+	}
+	if last.Args["confirm"] != false {
+		t.Fatalf("restore preview args %+v", last.Args)
+	}
+	apR, err := c.RestoreObject(ctx, "p", true)
+	if err != nil || apR.Preview || apR.Restored != "p" {
+		t.Fatalf("restore apply %v %+v", err, apR)
+	}
+
+	setPrev, err := c.SetFieldsBulk(ctx, []string{"p", "q"}, map[string]any{"status": "done"}, false)
+	if err != nil || !setPrev.Preview || setPrev.Total != 2 {
+		t.Fatalf("set bulk preview %v %+v", err, setPrev)
+	}
+	setAp, err := c.SetFieldsBulk(ctx, []string{"p", "q"}, map[string]any{"status": "done"}, true)
+	if err != nil || setAp.Preview || setAp.Modified != 2 {
+		t.Fatalf("set bulk apply %v %+v", err, setAp)
+	}
+	refs, _ := last.Args["references"].([]any)
+	if last.Command != "set" || last.Args["confirm"] != true || len(refs) != 2 {
+		t.Fatalf("set bulk args %+v", last.Args)
+	}
+
+	delPrev, err := c.DeleteObjectsBulk(ctx, []string{"p"}, false)
+	if err != nil || !delPrev.Preview || delPrev.Behavior != "trash" {
+		t.Fatalf("delete bulk preview %v %+v", err, delPrev)
+	}
+	delAp, err := c.DeleteObjectsBulk(ctx, []string{"p"}, true)
+	if err != nil || delAp.Deleted != 1 {
+		t.Fatalf("delete bulk apply %v %+v", err, delAp)
+	}
+
+	mvPrev, err := c.MoveObjectsBulk(ctx, []string{"p"}, "archive/", false)
+	if err != nil || !mvPrev.Preview || mvPrev.Destination != "archive/" {
+		t.Fatalf("move bulk preview %v %+v", err, mvPrev)
+	}
+	objIDs, _ := last.Args["object_ids"].([]any)
+	if last.Command != "move" || len(objIDs) != 1 || last.Args["destination"] != "archive/" {
+		t.Fatalf("move bulk args %+v", last.Args)
+	}
+	mvAp, err := c.MoveObjectsBulk(ctx, []string{"p"}, "archive/", true)
+	if err != nil || mvAp.Moved != 1 {
+		t.Fatalf("move bulk apply %v %+v", err, mvAp)
+	}
+
+	rcPrev, err := c.ReclassifyObjectsBulk(ctx, []string{"p"}, "note", nil, false, false)
+	if err != nil || !rcPrev.Preview || !rcPrev.Items[0].NeedsConfirm {
+		t.Fatalf("reclassify bulk preview %v %+v", err, rcPrev)
+	}
+	rcAp, err := c.ReclassifyObjectsBulk(ctx, []string{"p"}, "note", map[string]any{"title": "x"}, true, true)
+	if err != nil || rcAp.Reclassified != 1 {
+		t.Fatalf("reclassify bulk apply %v %+v", err, rcAp)
+	}
+	if last.Args["force"] != true || last.Args["confirm"] != true {
+		t.Fatalf("reclassify bulk args %+v", last.Args)
 	}
 }
 

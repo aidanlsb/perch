@@ -6,6 +6,33 @@ import (
 	"testing"
 )
 
+func TestBoundTemplateIDUsesDefaultOnly(t *testing.T) {
+	ts := TypeSchema{Templates: []string{"meeting", "plain"}, DefaultTemplate: "meeting"}
+	if ts.BoundTemplateID() != "meeting" {
+		t.Fatalf("got %q", ts.BoundTemplateID())
+	}
+	ts.DefaultTemplate = ""
+	if ts.BoundTemplateID() != "" {
+		t.Fatalf("must not pick among templates when default is unset: %q", ts.BoundTemplateID())
+	}
+}
+
+func TestTypeSchemaDecodesTemplateBinding(t *testing.T) {
+	raw := []byte(`{
+		"name": "item",
+		"templates": ["meeting", "plain"],
+		"default_template": "meeting",
+		"fields": {"title": {"type": "string"}}
+	}`)
+	var ts TypeSchema
+	if err := json.Unmarshal(raw, &ts); err != nil {
+		t.Fatal(err)
+	}
+	if ts.BoundTemplateID() != "meeting" || len(ts.Templates) != 2 {
+		t.Fatalf("%+v", ts)
+	}
+}
+
 func TestParseFieldType(t *testing.T) {
 	base, arr := ParseFieldType("ref[]")
 	if base != "ref" || !arr {

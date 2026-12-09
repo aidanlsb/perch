@@ -134,6 +134,13 @@ func (t *TypeSchema) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// BoundTemplateID is the type's declared default template ID from
+// GET /v1/schema (`default_template`). Empty when the type has no default
+// binding. It does not pick among `templates` when no default is set.
+func (t TypeSchema) BoundTemplateID() string {
+	return strings.TrimSpace(t.DefaultTemplate)
+}
+
 // FieldNames returns field names for list columns: name_field first (from
 // the schema), then the remaining fields in schema definition order.
 func (t TypeSchema) FieldNames() []string {
