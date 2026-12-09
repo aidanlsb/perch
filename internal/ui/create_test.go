@@ -452,6 +452,32 @@ func TestNewLeaderStaysOpenWithoutPins(t *testing.T) {
 	}
 }
 
+func TestBuildCreateFormUsesNameFieldOnly(t *testing.T) {
+	named := buildCreateForm(api.TypeSchema{
+		Name: "item", NameField: "label",
+		Fields: map[string]api.FieldSchema{"label": {Type: "string"}, "body": {Type: "string"}},
+	}, nil)
+	if named.rows[0].name != "label" || named.rows[0].synthetic || !named.rows[0].isTitle {
+		t.Fatalf("name_field row %+v", named.rows[0])
+	}
+
+	missingField := buildCreateForm(api.TypeSchema{Name: "item", NameField: "label"}, nil)
+	if missingField.rows[0].name != "label" || !missingField.rows[0].synthetic || missingField.rows[0].label != "label" {
+		t.Fatalf("name_field not in schema %+v", missingField.rows[0])
+	}
+
+	noName := buildCreateForm(api.TypeSchema{
+		Name:   "item",
+		Fields: map[string]api.FieldSchema{"body": {Type: "string"}},
+	}, nil)
+	if noName.rows[0].name != "" || !noName.rows[0].synthetic || noName.rows[0].label != "name" {
+		t.Fatalf("expected explicit name prompt, got %+v", noName.rows[0])
+	}
+	if noName.rows[0].name == "title" || noName.rows[0].label == "title" {
+		t.Fatal("must not synthesize a title field")
+	}
+}
+
 type errString string
 
 func (e errString) Error() string { return string(e) }

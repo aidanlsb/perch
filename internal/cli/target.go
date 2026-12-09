@@ -67,7 +67,7 @@ func ResolveTarget(cfg *config.File, schema *api.Schema, name string, extra []st
 		}
 		return Target{Kind: TargetQuery, Name: name, Inputs: inputs}, nil
 	}
-	if _, ok := schema.Types[name]; ok && name != "section" {
+	if _, ok := schema.Types[name]; ok && !cfg.OmitsType(name) {
 		if err := rejectExtra(extra); err != nil {
 			return Target{}, err
 		}

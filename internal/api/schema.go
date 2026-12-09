@@ -87,14 +87,11 @@ func (s Schema) SortedTraitNames() []string {
 	return names
 }
 
-// SortedTypeNames returns type names for the type picker. "section" is omitted
-// because Raven rejects type:section queries.
+// SortedTypeNames returns every type name, sorted. Callers that hide types
+// (Home, pickers, prefetch) filter with config [ui] omit_types.
 func (s Schema) SortedTypeNames() []string {
 	names := make([]string, 0, len(s.Types))
 	for name := range s.Types {
-		if name == "section" {
-			continue
-		}
 		names = append(names, name)
 	}
 	sort.Strings(names)

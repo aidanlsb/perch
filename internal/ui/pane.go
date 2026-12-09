@@ -91,6 +91,10 @@ func (m Model) typeSchemaFor(v *viewState) api.TypeSchema {
 	return m.schema.Types[v.typeName]
 }
 
+func (m Model) listedTypeNames() []string {
+	return m.cfg.FilterTypes(m.schema.SortedTypeNames())
+}
+
 func (v *viewState) applySpec(s layout.Spec, ts api.TypeSchema) {
 	s = s.Normalize()
 	v.spec = s
@@ -365,7 +369,7 @@ func applyViewSource(p *viewState, schema api.Schema, v config.View) {
 	p.savedQuery = nil
 	p.sourceIsQuery = false
 	p.sourceRQL = ""
-	p.typeName = ""
+	p.typeName = strings.TrimSpace(v.Type)
 	if qname := strings.TrimSpace(v.Query); qname != "" {
 		p.sourceIsQuery = true
 		p.sourceBase = qname
@@ -377,26 +381,12 @@ func applyViewSource(p *viewState, schema api.Schema, v config.View) {
 			p.savedQuery = &cp
 			p.sourceRQL = sq.Query
 			p.sourceBase = sq.Name
-			p.typeName = typeFromRQL(sq.Query)
 		}
 		return
 	}
-	t := strings.TrimSpace(v.Type)
-	p.sourceBase = "type:" + t
-	p.typeName = t
-}
-
-func typeFromRQL(q string) string {
-	body := strings.TrimSpace(q)
-	if !strings.HasPrefix(body, "type:") {
-		return ""
+	if p.typeName != "" {
+		p.sourceBase = "type:" + p.typeName
 	}
-	rest := strings.TrimPrefix(body, "type:")
-	fields := strings.Fields(rest)
-	if len(fields) == 0 {
-		return ""
-	}
-	return fields[0]
 }
 
 func treeFromLayout(l config.Layout) layoutTree {

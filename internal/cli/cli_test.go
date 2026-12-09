@@ -134,11 +134,19 @@ func TestViewsAddRejectsSource(t *testing.T) {
 	}
 }
 
-func TestViewsAddRejectsTypeAndQuery(t *testing.T) {
+func TestViewsAddTypeAndQuery(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "c.toml")
-	fail := runJSONErr(t, "views", "add", "x", "--type", "item", "--query", "inbox", "--config", path)
-	if fail.Error == nil || fail.Error.Code != CodeInvalidArgs {
-		t.Fatalf("%+v", fail)
+	env := runJSON(t, "views", "add", "x", "--type", "item", "--query", "inbox", "--config", path)
+	if !env.OK {
+		t.Fatalf("%+v", env)
+	}
+	data := asMap(t, env.Data)
+	if data["type"] != "item" || data["query"] != "inbox" {
+		t.Fatalf("%v", data)
+	}
+	body, _ := os.ReadFile(path)
+	if !strings.Contains(string(body), `type = "item"`) || !strings.Contains(string(body), `query = "inbox"`) {
+		t.Fatalf("%s", body)
 	}
 }
 

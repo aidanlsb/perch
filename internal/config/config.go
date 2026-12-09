@@ -37,9 +37,11 @@ panels = [
   { query = "inbox", id = "inbox", kind = "list" },
 ]
 
-A view requires exactly one of type (a schema type name) or query (a Raven saved query name).
+A view requires type (a schema type name) and/or query (a Raven saved query name).
+Query is the source when set; type names the schema used for columns and grouping.
+Query views that need a schema must set type. kind is required (list, board, or date).
 A layout panel is a named view, or that same type/query plus kind/group_by/fields/hide inline.
-Inline RQL is not allowed in config. kind is list, board, or date. See examples/config.toml.
+Inline RQL is not allowed in config. See examples/config.toml.
 layout exclusively means [layouts.<name>]; do not set a nested layout = { ... } on a view or panel.`
 
 const nestedLayoutRemoved = `views.*.layout was removed; set kind, group_by, fields, hide, sort, filter, and granularity directly on the view or panel`
@@ -68,9 +70,10 @@ type File struct {
 	Create      Create            `toml:"create"`
 	Views       map[string]View   `toml:"views"`
 	Layouts     map[string]Layout `toml:"layouts"`
+	UI          UI                `toml:"ui"`
 }
 
-// View is [views.<name>]: exactly one of type or query, plus a list/board/date presentation.
+// View is [views.<name>]: type and/or query, plus a list/board/date presentation.
 // Renderer keys (kind, group_by, fields, hide, sort, filter, granularity) sit on the view.
 // Optional [[views.<name>.actions]] declare per-view hotkeys.
 type View struct {
@@ -101,8 +104,8 @@ type Layout struct {
 	Panels []Panel `toml:"panels" json:"panels"`
 }
 
-// Panel is a leaf or a nested split ({ split, panels }). A leaf is exactly one of:
-// view (a [views.<name>]), type (schema type), or query (saved query).
+// Panel is a leaf or a nested split ({ split, panels }). A leaf is a named
+// view, or type and/or query (query is the source; type names the schema).
 type Panel struct {
 	View   string            `toml:"view" json:"view,omitempty"`
 	Type   string            `toml:"type" json:"type,omitempty"`
@@ -191,6 +194,7 @@ func Parse(path, src string) (*File, error) {
 	f.ASCII = decoded.ASCII
 	f.AfterCreate = decoded.AfterCreate
 	f.Create = decoded.Create
+	f.UI = decoded.UI
 	if f.Views == nil {
 		f.Views = map[string]View{}
 	}
@@ -200,6 +204,11 @@ func Parse(path, src string) (*File, error) {
 	if err := f.normalizeCreateConfig(); err != nil {
 		return nil, err
 	}
+	nu, err := f.UI.normalize()
+	if err != nil {
+		return nil, &Error{Path: path, Line: firstLine(src, "ui"), Msg: err.Error()}
+	}
+	f.UI = nu
 
 	for name, v := range f.Views {
 		if meta.IsDefined("views", name, "source") {
@@ -298,11 +307,8 @@ func (f *File) normalizeCreateConfig() error {
 }
 
 func (v View) typeQueryChoice() error {
-	if v.Type != "" && v.Query != "" {
-		return fmt.Errorf("type and query are mutually exclusive; set exactly one")
-	}
 	if v.Type == "" && v.Query == "" {
-		return fmt.Errorf("exactly one of type or query is required")
+		return fmt.Errorf("type or query is required")
 	}
 	return nil
 }
@@ -316,8 +322,7 @@ func isTypeQueryChoiceError(err error) bool {
 		return false
 	}
 	s := err.Error()
-	return strings.Contains(s, "type and query are mutually exclusive") ||
-		strings.Contains(s, "exactly one of type or query is required")
+	return strings.Contains(s, "type or query is required")
 }
 
 func (p Present) normalize() (Present, error) {
@@ -329,7 +334,7 @@ func (p Present) normalize() (Present, error) {
 	p.Fields = trimColumnNames(p.Fields)
 	p.Hide = trimColumnNames(p.Hide)
 	if p.Kind == "" {
-		p.Kind = KindList
+		return p, fmt.Errorf("kind is required (list, board, date)")
 	}
 	switch p.Kind {
 	case KindList, KindBoard, KindDate:
@@ -419,23 +424,13 @@ func (p Panel) normalize() (Panel, error) {
 	hasType := p.Type != ""
 	hasQuery := p.Query != ""
 	hasSplit := p.Split != "" || len(p.Panels) > 0
-	n := 0
-	if hasView {
-		n++
-	}
-	if hasType {
-		n++
-	}
-	if hasQuery {
-		n++
-	}
-	if hasSplit {
-		n++
-	}
-	if n > 1 {
+	if hasSplit && (hasView || hasType || hasQuery) {
 		return p, fmt.Errorf("panel cannot mix view, type, query, and split")
 	}
-	if n == 0 {
+	if hasView && (hasType || hasQuery || hasSplit) {
+		return p, fmt.Errorf("panel cannot mix view, type, query, and split")
+	}
+	if !hasView && !hasType && !hasQuery && !hasSplit {
 		return p, fmt.Errorf("panel needs view, type, query, or split")
 	}
 	if hasSplit {
@@ -504,11 +499,11 @@ func (p Panel) LeafID() string {
 	if p.View != "" {
 		return p.View
 	}
-	if p.Type != "" {
-		return "type:" + p.Type
-	}
 	if p.Query != "" {
 		return "query:" + p.Query
+	}
+	if p.Type != "" {
+		return "type:" + p.Type
 	}
 	return ""
 }
@@ -878,21 +873,28 @@ func (f *File) formatLayoutIssue(name, msg string) string {
 func validateView(prefix string, v View, schema api.Schema) []string {
 	var warns []string
 	var ts api.TypeSchema
-	switch {
-	case strings.TrimSpace(v.Type) != "":
+	hasType := strings.TrimSpace(v.Type) != ""
+	hasQuery := strings.TrimSpace(v.Query) != ""
+	if !hasType && !hasQuery {
+		return nil
+	}
+	typeFound := false
+	if hasType {
 		t, ok := schema.Types[v.Type]
 		if !ok {
-			return []string{fmt.Sprintf("%s: unknown type %q", prefix, v.Type)}
+			warns = append(warns, fmt.Sprintf("%s: unknown type %q", prefix, v.Type))
+		} else {
+			ts = t
+			typeFound = true
 		}
-		ts = t
-	case strings.TrimSpace(v.Query) != "":
-		q, ok := schema.Queries[v.Query]
-		if !ok {
-			return []string{fmt.Sprintf("%s: unknown query %q", prefix, v.Query)}
+	}
+	if hasQuery {
+		if _, ok := schema.Queries[v.Query]; !ok {
+			warns = append(warns, fmt.Sprintf("%s: unknown query %q", prefix, v.Query))
 		}
-		ts = typeSchemaOfSavedQuery(schema, q)
-	default:
-		return nil
+	}
+	if hasType && !typeFound {
+		return warns
 	}
 	spec := v.Spec(prefix)
 	check := func(kind, field string) {
@@ -955,18 +957,6 @@ func knownColumn(name string, ts api.TypeSchema) bool {
 	}
 	_, ok := ts.Fields[name]
 	return ok
-}
-
-func typeSchemaOfSavedQuery(schema api.Schema, q api.SavedQuery) api.TypeSchema {
-	body := strings.TrimSpace(q.Query)
-	if !strings.HasPrefix(body, "type:") {
-		return api.TypeSchema{}
-	}
-	rest := strings.Fields(strings.TrimPrefix(body, "type:"))
-	if len(rest) == 0 {
-		return api.TypeSchema{}
-	}
-	return schema.Types[rest[0]]
 }
 
 // DefaultPath is ~/.config/perch/config.toml (XDG).

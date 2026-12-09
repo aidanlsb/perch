@@ -42,7 +42,8 @@ func DefaultName(kind string) string {
 	}
 }
 
-// Normalize fills defaults and validates kind/granularity. Empty kind becomes list.
+// Normalize trims fields and fills date granularity. Kind is not inferred
+// from group_by; empty or unknown kind is left as-is so config can reject it.
 func (s Spec) Normalize() Spec {
 	s.Name = strings.TrimSpace(s.Name)
 	s.Kind = strings.ToLower(strings.TrimSpace(s.Kind))
@@ -50,20 +51,6 @@ func (s Spec) Normalize() Spec {
 	s.Granularity = strings.ToLower(strings.TrimSpace(s.Granularity))
 	s.Sort = strings.TrimSpace(s.Sort)
 	s.Filter = strings.TrimSpace(s.Filter)
-	if s.Kind == "" {
-		if s.GroupBy != "" && s.Granularity != "" {
-			s.Kind = KindDate
-		} else if s.GroupBy != "" {
-			s.Kind = KindBoard
-		} else {
-			s.Kind = KindList
-		}
-	}
-	switch s.Kind {
-	case KindList, KindBoard, KindDate:
-	default:
-		s.Kind = KindList
-	}
 	if s.Name == "" {
 		s.Name = DefaultName(s.Kind)
 	}

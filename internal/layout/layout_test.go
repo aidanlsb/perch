@@ -81,13 +81,17 @@ func TestApplyBoardGroups(t *testing.T) {
 	}
 }
 
-func TestNormalizeInfersKindFromGroupBy(t *testing.T) {
+func TestNormalizeDoesNotInferKind(t *testing.T) {
 	s := Spec{GroupBy: "xyz"}.Normalize()
-	if s.Kind != KindBoard {
-		t.Fatal(s.Kind)
+	if s.Kind != "" {
+		t.Fatalf("empty kind must stay empty, got %q", s.Kind)
 	}
 	s = Spec{GroupBy: "when", Granularity: GranWeek}.Normalize()
-	if s.Kind != KindDate {
-		t.Fatal(s.Kind)
+	if s.Kind != "" {
+		t.Fatalf("must not infer date from group_by, got %q", s.Kind)
+	}
+	s = Spec{Kind: "kanban"}.Normalize()
+	if s.Kind != "kanban" {
+		t.Fatalf("unknown kind must stay as written, got %q", s.Kind)
 	}
 }
