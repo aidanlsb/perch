@@ -11,7 +11,7 @@ daily ╭─ navigate  11/11 ─────────────────
 │     │   find notes                                 fuzzy notes picker  │   │  
 │     │   content search                               full-text search  │   │  
 │     │   new                               create object, pinned types  │   │  
-│     │   schema                          add/rename type, field, trait  │   │  
+│     │   schema                   add/rename/remove type, field, trait  │   │  
 │     │   actions            this view, trait, set, move, delete, trash  │   │  
 │     │   open config                                 edit perch config  │   │  
 │     ╰──────────────────────────────────────────────────────────────────╯   │  

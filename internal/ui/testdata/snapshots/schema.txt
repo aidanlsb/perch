@@ -2,13 +2,15 @@
 ╭─ ▸ project · list · 1/2 ─────────────────────────────────────────────────────╮
 │   title                                 id          due         owner  status│
 │▸  Alpha                                 projects/a  2026-10-01         active│
-│   Beta                                  projects/b  2026-09-01         idea  │
-│         ╭─ schema ─────────────────────────────────────────────────╮         │
+│   Beta  ╭─ schema ─────────────────────────────────────────────────╮   idea  │
 │         │T    new type                                     schema  │         │
 │         │f    add field                                    schema  │         │
 │         │A    add trait type                               schema  │         │
 │         │r    rename type                                  schema  │         │
 │         │F    rename field                                 schema  │         │
+│         │x    remove type                                  schema  │         │
+│         │d    remove field                                 schema  │         │
+│         │t    remove trait                                 schema  │         │
 │         ╰──────────────────────────────────────────────────────────╯         │
 │                                                                              │
 │                                                                              │
@@ -18,7 +20,5 @@
 │                                                                              │
 │                                                                              │
 │                                                                              │
-│                                                                              │
-│                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-T/f/A add  r/F rename  esc                                                      
+T/f/A add  r/F rename  x/d/t remove  esc                                        

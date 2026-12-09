@@ -313,7 +313,7 @@ view. `Space a` lists this view's actions first, then add trait / set
 field / move / reclassify / delete / trash. After delete, `u` restores
 the last trashed object (one-shot; Raven `restore`). Move does not go to
 trash. `Space n` is create.
-`Space S` is schema add/rename. `?` help and the footer list them too.
+`Space S` is schema add/rename/remove. `?` help and the footer list them too.
 
 Identity args are filled in when missing: `update` gets `ref` (the selected
 row identity: trait id, `file.md:N`, section, or object id),
@@ -489,13 +489,13 @@ the navigation menu (Home is the first item).
 | `Space h` / `gh` | Home dashboard |
 | `Space t` | Types from `GET /v1/schema` (fuzzy). Selecting fills the main pane with that type's objects as a plain list. |
 | `Space d` | Daily-note date picker, starting on today (`GET /v1/session` `daily.today_id` when present). `h`/`l` move a day, `j`/`k` a week, `t` today. Enter resolves or creates that day's daily note via `daily`. |
-| `Space q` | Saved queries (fuzzy). Bare `q` quits; `ctrl+c` always quits, including while a request is pending. |
+| `Space q` | Saved queries (fuzzy). `x` removes the selected query (`query_saved_remove`) after confirm. Bare `q` quits; `ctrl+c` always quits, including while a request is pending. |
 | `Space v` | Saved views and layouts |
 | `ctrl-p` / `Space f` | Notes: fuzzy over the `objects` corpus (paginated, cached, background), plus Raven `search` after two characters |
 | `Space s` | Full-text content search (`POST /v1/invoke` command `search`) |
 | `Space a` | Actions: this view's config actions, then add trait (`a`), set field (`s`), move, reclassify, delete, trash (`t`) |
 | `Space n` | New object (every screen): pinned types from `[create.keys]`, `n` type picker. Always the which-key group, even with no pins. |
-| `Space S` | Schema definition (every screen): `T`/`f`/`A` add type/field/trait, `r`/`F` rename type/field |
+| `Space S` | Schema definition (every screen): `T`/`f`/`A` add type/field/trait, `r`/`F` rename type/field, `x`/`d`/`t` remove type/field/trait |
 | `/` | Fuzzy search in the current view; `n` / `N` next/previous hit |
 | `:` | Ad-hoc RQL |
 | `,` / `Space ,` | Config at the current view's entry |
@@ -566,7 +566,7 @@ into a fuzzy picker; it does not close it). Bare `q` quits from browse, Home, an
 | `Space a t` | Trash listing (`trash_list`); enter restores with preview then confirm |
 | `u` | Restore the last trashed object (one-shot; `restore` with confirm) |
 | `Space n` | New object: pinned `[create.keys]`, `n` type picker |
-| `Space S` | Schema: add/rename type, field, trait |
+| `Space S` | Schema: add/rename/remove type, field, trait |
 | view keys | Config `[[views.*.actions]]` hotkeys; override builtins in that view. A `create` action binds that view's create key; with none, there is no create key. |
 | `v` | Toggle selection and move down |
 | `V` | Range-select (`j`/`k` extend; `v`/`V` commit) |

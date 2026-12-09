@@ -314,6 +314,14 @@ func handleMutInvoke(w http.ResponseWriter, req invokeCall) {
 	case "schema_rename_type", "schema_rename_field":
 		confirm, _ := req.Args["confirm"].(bool)
 		writeOK(w, map[string]any{"preview": !confirm, "total_changes": 2, "files_to_move": 1})
+	case "schema_remove_type":
+		writeOK(w, map[string]any{"removed": req.Args["name"], "name": req.Args["name"]})
+	case "schema_remove_field":
+		writeOK(w, map[string]any{"removed": req.Args["field_name"], "type": req.Args["type_name"], "field": req.Args["field_name"]})
+	case "schema_remove_trait":
+		writeOK(w, map[string]any{"removed": req.Args["name"], "name": req.Args["name"]})
+	case "query_saved_remove":
+		writeOK(w, map[string]any{"name": req.Args["name"], "removed": true})
 	case "trash_list":
 		writeOK(w, map[string]any{
 			"items": []any{map[string]any{
@@ -744,6 +752,72 @@ func TestSchemaFlows(t *testing.T) {
 	gotRF := log.last("schema_rename_field")
 	if gotRF.Args["old_field"] != "status" || gotRF.Args["new_field"] != "state" || gotRF.Args["confirm"] != true {
 		t.Fatalf("rename field %+v", gotRF.Args)
+	}
+}
+
+func TestSchemaRemoveFlows(t *testing.T) {
+	m, log := loadMutBrowse(t)
+	focusMain(&m)
+
+	m, _ = pressLeader(m, "S")
+	m, _ = m.update(key("x"))
+	pickByID(&m, "person")
+	m, _ = m.update(key("enter"))
+	if m.overlay != overlayConfirm {
+		t.Fatalf("remove type confirm %v %s", m.overlay, m.status)
+	}
+	m, cmd := m.update(key("enter"))
+	m = flushMut(t, m, cmd)
+	got := log.last("schema_remove_type")
+	if got.Args["name"] != "person" || got.Args["force"] != true {
+		t.Fatalf("remove type %+v", got.Args)
+	}
+
+	m, _ = pressLeader(m, "S")
+	m, _ = m.update(key("d"))
+	pickByID(&m, "due")
+	m, _ = m.update(key("enter"))
+	if m.overlay != overlayConfirm {
+		t.Fatalf("remove field confirm %v %s", m.overlay, m.status)
+	}
+	m, cmd = m.update(key("enter"))
+	m = flushMut(t, m, cmd)
+	gotF := log.last("schema_remove_field")
+	if gotF.Args["type_name"] != "project" || gotF.Args["field_name"] != "due" {
+		t.Fatalf("remove field %+v", gotF.Args)
+	}
+
+	m, _ = pressLeader(m, "S")
+	m, _ = m.update(key("t"))
+	pickByID(&m, "done")
+	m, _ = m.update(key("enter"))
+	if m.overlay != overlayConfirm {
+		t.Fatalf("remove trait confirm %v %s", m.overlay, m.status)
+	}
+	m, cmd = m.update(key("enter"))
+	m = flushMut(t, m, cmd)
+	gotT := log.last("schema_remove_trait")
+	if gotT.Args["name"] != "done" || gotT.Args["force"] != true {
+		t.Fatalf("remove trait %+v", gotT.Args)
+	}
+}
+
+func TestRemoveSavedQuery(t *testing.T) {
+	m, log := loadMutBrowse(t)
+	m, _ = pressLeader(m, "q")
+	if m.overlay != overlayPicker || m.pickerKind != pickerQueries {
+		t.Fatalf("queries overlay=%v kind=%v", m.overlay, m.pickerKind)
+	}
+	pickByID(&m, "open")
+	m, _ = m.update(key("x"))
+	if m.overlay != overlayConfirm {
+		t.Fatalf("remove query confirm %v %s", m.overlay, m.status)
+	}
+	m, cmd := m.update(key("enter"))
+	m = flushMut(t, m, cmd)
+	got := log.last("query_saved_remove")
+	if got.Args["name"] != "open" {
+		t.Fatalf("remove query %+v", got.Args)
 	}
 }
 

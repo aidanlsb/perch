@@ -202,6 +202,46 @@ func (m Model) invokeSchemaRenameField(confirm bool) (Model, tea.Cmd) {
 	})
 }
 
+func (m Model) invokeSchemaRemoveType() (Model, tea.Cmd) {
+	m.overlay = overlayNone
+	m.loading = true
+	name := m.mut.name
+	c := m.client
+	return m, runMut(c, mutSchemaRemoveType, func(ctx context.Context) (any, error) {
+		return c.SchemaRemoveType(ctx, name, true)
+	})
+}
+
+func (m Model) invokeSchemaRemoveField() (Model, tea.Cmd) {
+	m.overlay = overlayNone
+	m.loading = true
+	tn, field := m.mut.typeName, m.mut.field
+	c := m.client
+	return m, runMut(c, mutSchemaRemoveField, func(ctx context.Context) (any, error) {
+		return c.SchemaRemoveField(ctx, tn, field)
+	})
+}
+
+func (m Model) invokeSchemaRemoveTrait() (Model, tea.Cmd) {
+	m.overlay = overlayNone
+	m.loading = true
+	name := m.mut.traitName
+	c := m.client
+	return m, runMut(c, mutSchemaRemoveTrait, func(ctx context.Context) (any, error) {
+		return c.SchemaRemoveTrait(ctx, name, true)
+	})
+}
+
+func (m Model) invokeRemoveQuery() (Model, tea.Cmd) {
+	m.overlay = overlayNone
+	m.loading = true
+	name := m.mut.name
+	c := m.client
+	return m, runMut(c, mutRemoveQuery, func(ctx context.Context) (any, error) {
+		return c.RemoveQuery(ctx, name)
+	})
+}
+
 func fetchEnsureDaily(c *api.Client, gen int, date string) tea.Cmd {
 	return func() tea.Msg {
 		if c == nil {

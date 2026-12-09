@@ -75,6 +75,9 @@ func (m Model) schemaItems() []whichItem {
 		{Key: "A", Label: "add trait type", Sub: "schema", ID: "schema_add_trait"},
 		{Key: "r", Label: "rename type", Sub: "schema", ID: "schema_rename_type"},
 		{Key: "F", Label: "rename field", Sub: "schema", ID: "schema_rename_field"},
+		{Key: "x", Label: "remove type", Sub: "schema", ID: "schema_remove_type"},
+		{Key: "d", Label: "remove field", Sub: "schema", ID: "schema_remove_field"},
+		{Key: "t", Label: "remove trait", Sub: "schema", ID: "schema_remove_trait"},
 	}
 }
 
@@ -127,6 +130,12 @@ func (m Model) dispatchSchemaKey(key string) (Model, tea.Cmd) {
 		m, cmd = m.startSchemaRenameType()
 	case "F":
 		m, cmd = m.startSchemaRenameField()
+	case "x":
+		m, cmd = m.startSchemaRemoveType()
+	case "d":
+		m, cmd = m.startSchemaRemoveField()
+	case "t":
+		m, cmd = m.startSchemaRemoveTrait()
 	default:
 		return m, nil
 	}
@@ -222,6 +231,10 @@ func (m Model) openTraitPicker(names []string) (Model, tea.Cmd) {
 
 func (m Model) afterTraitPicked(name string) (Model, tea.Cmd) {
 	name = strings.TrimSpace(name)
+	if m.mut.kind == mutSchemaRemoveTrait {
+		m.mut.traitName = name
+		return m.openConfirm(fmt.Sprintf("Remove trait %s? [enter/esc]", name))
+	}
 	ts, ok := m.schema.Traits[name]
 	if !ok {
 		m.status = "unknown trait"

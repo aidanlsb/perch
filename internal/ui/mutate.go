@@ -24,7 +24,11 @@ const (
 	mutSchemaAddTrait    mutKind = "schema_add_trait"
 	mutSchemaRenameType  mutKind = "schema_rename_type"
 	mutSchemaRenameField mutKind = "schema_rename_field"
+	mutSchemaRemoveType  mutKind = "schema_remove_type"
+	mutSchemaRemoveField mutKind = "schema_remove_field"
+	mutSchemaRemoveTrait mutKind = "schema_remove_trait"
 	mutSaveQuery         mutKind = "save_query"
+	mutRemoveQuery       mutKind = "remove_query"
 	mutCustom            mutKind = "custom"
 	mutTraitAdd          mutKind = "trait_add"
 )
@@ -298,6 +302,14 @@ func (m Model) applyConfirmed() (Model, tea.Cmd) {
 		return m.invokeSchemaRenameType(true)
 	case mutSchemaRenameField:
 		return m.invokeSchemaRenameField(true)
+	case mutSchemaRemoveType:
+		return m.invokeSchemaRemoveType()
+	case mutSchemaRemoveField:
+		return m.invokeSchemaRemoveField()
+	case mutSchemaRemoveTrait:
+		return m.invokeSchemaRemoveTrait()
+	case mutRemoveQuery:
+		return m.invokeRemoveQuery()
 	case mutCustom:
 		m.mut.dryRun = false
 		return m.invokeCustom(nil)

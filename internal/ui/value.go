@@ -299,6 +299,10 @@ func (m Model) afterFieldPicked(name string) (Model, tea.Cmd) {
 		m.mut.step = stepNew
 		return m.openPrompt("new field name", "", false)
 	}
+	if m.mut.kind == mutSchemaRemoveField {
+		m.mut.field = name
+		return m.openConfirm(fmt.Sprintf("Remove field %s.%s? [enter/esc]", m.mut.typeName, name))
+	}
 	obj := m.mutObject()
 	if obj == nil {
 		m.status = "no object"
@@ -571,6 +575,12 @@ func (m Model) afterTypePicked(name string) (Model, tea.Cmd) {
 		m.mut.step = stepNew
 		return m.openPrompt("new type name", "", false)
 	case mutSchemaRenameField:
+		m.mut.typeName = name
+		return m.openRenameFieldPicker(name)
+	case mutSchemaRemoveType:
+		m.mut.name = name
+		return m.openConfirm(fmt.Sprintf("Remove type %s? [enter/esc]", name))
+	case mutSchemaRemoveField:
 		m.mut.typeName = name
 		return m.openRenameFieldPicker(name)
 	}
