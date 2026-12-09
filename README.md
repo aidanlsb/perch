@@ -371,6 +371,8 @@ perch layouts rm workspace
 
 perch config path
 perch config check
+perch config check --url http://127.0.0.1:7438
+perch config check --vault --no-start --url http://127.0.0.1:7438 --token "$RAVEN_API_TOKEN"
 perch config pin t=todo
 perch config unpin t
 perch config after-create select
@@ -412,8 +414,10 @@ process exits nonzero. `error.details` may add line numbers or names.
 
 `config check` prints `path:line: message` and, with `--json`, puts the same
 list in `error.details.errors` (warnings in `data.warnings` when `valid` is
-true). It does not talk to a vault. Invoke names are checked against the
-known `rvn api` command surface. Writes are temp-file + rename, keep
+true). Invoke names are checked against the snapshot `rvn api` command
+surface, or against live `GET /v1/commands` with `--url` (snapshot is the
+fallback if that fetch fails). `--vault` also runs live `Validate` and
+`ValidateCommands` against schema and commands. Writes are temp-file + rename, keep
 comments on untouched tables, and refuse to save anything the validator
 would reject.
 

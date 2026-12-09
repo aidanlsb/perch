@@ -354,6 +354,40 @@ func TestEncodeViewWritesActions(t *testing.T) {
 	}
 }
 
+func TestKnownInvokeCommandsIncludesLiveSurface(t *testing.T) {
+	for _, id := range []string{
+		"outlinks", "trash_list", "resolve", "check", "vault_stats",
+		"template_list", "template_write", "template_delete",
+		"schema_template_list", "schema_template_get",
+	} {
+		if _, ok := KnownInvokeCommands[id]; !ok {
+			t.Errorf("missing snapshot command %q", id)
+		}
+	}
+}
+
+func TestCheckKnownUsesLiveCatalog(t *testing.T) {
+	path := writeTOML(t, `
+[views.t]
+query = "q"
+kind = "list"
+[[views.t.actions]]
+key = "d"
+label = "out"
+invoke = "outlinks_custom"
+`)
+	issues := Check(path)
+	if len(issues) == 0 || !strings.Contains(issues[0].Message, `unknown command "outlinks_custom"`) {
+		t.Fatalf("snapshot: %v", issues)
+	}
+	issues = CheckKnown(path, map[string]struct{}{"outlinks_custom": {}})
+	for _, is := range issues {
+		if strings.Contains(is.Message, "unknown command") {
+			t.Fatalf("live catalog should accept outlinks_custom: %v", issues)
+		}
+	}
+}
+
 func TestValidateCommandsUsesLiveList(t *testing.T) {
 	path := writeTOML(t, `
 [views.t]

@@ -375,8 +375,25 @@ var nonInvokableCommands = map[string]struct{}{
 	"config": {}, "vault": {}, "template": {},
 }
 
-// KnownInvokeCommands is the rvn api command surface Perch can check without
-// a live GET /v1/commands. Names here match POST /v1/invoke command ids.
+// CommandSet is a set of rvn api command ids from GET /v1/commands, or from
+// KnownInvokeCommands when no live catalog is available.
+func CommandSet(ids []string) map[string]struct{} {
+	if len(ids) == 0 {
+		return nil
+	}
+	out := make(map[string]struct{}, len(ids))
+	for _, id := range ids {
+		id = strings.TrimSpace(id)
+		if id == "" {
+			continue
+		}
+		out[id] = struct{}{}
+	}
+	return out
+}
+
+// KnownInvokeCommands is the snapshot of the rvn api command surface Perch
+// uses when GET /v1/commands is unavailable. Names match POST /v1/invoke ids.
 var KnownInvokeCommands = map[string]struct{}{
 	"add": {}, "backlinks": {}, "daily": {}, "date": {}, "delete": {},
 	"edit": {}, "import": {}, "move": {}, "new": {}, "objects": {},
@@ -392,8 +409,11 @@ var KnownInvokeCommands = map[string]struct{}{
 	"schema_update_field": {}, "schema_update_trait": {}, "schema_update_type": {},
 	"search": {}, "section_create": {}, "section_delete": {},
 	"section_move": {}, "section_rename": {},
-	"set": {}, "trash_empty": {}, "unset": {}, "update": {}, "write": {},
-	"check_fix": {}, "reindex": {}, "skill_install": {}, "skill_remove": {},
+	"set": {}, "trash_empty": {}, "trash_list": {}, "unset": {}, "update": {}, "write": {},
+	"check": {}, "check_fix": {}, "reindex": {}, "skill_install": {}, "skill_remove": {},
+	"outlinks": {}, "resolve": {}, "vault_stats": {},
+	"template_list": {}, "template_write": {}, "template_delete": {},
+	"schema_template_list": {}, "schema_template_get": {},
 }
 
 // DestructiveCommands always use the dry-run / confirm path, even when

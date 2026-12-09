@@ -3,6 +3,8 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -416,6 +418,9 @@ kind = "list"
 	if !ok.OK || asMap(t, ok.Data)["valid"] != true {
 		t.Fatalf("%+v", ok)
 	}
+	if asMap(t, ok.Data)["catalog"] != "snapshot" {
+		t.Fatalf("catalog %v", ok.Data)
+	}
 	bad := writeCfg(t, `
 [views.board]
 type = "item"
@@ -470,6 +475,66 @@ invoke = "update"
 	fail := runJSONErr(t, "config", "check", "--config", bad)
 	if fail.OK || fail.Error == nil || fail.Error.Code != CodeValidationFailed {
 		t.Fatalf("%+v", fail)
+	}
+}
+
+func TestConfigCheckLiveCatalogAndVault(t *testing.T) {
+	path := writeCfg(t, `
+[views.t]
+type = "ghost"
+kind = "list"
+
+[[views.t.actions]]
+key = "d"
+label = "links"
+invoke = "outlinks_custom"
+`)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/v1/health":
+			_, _ = w.Write([]byte(`{"ok":true,"data":{"status":"ok"}}`))
+		case "/v1/commands":
+			_, _ = w.Write([]byte(`{"ok":true,"data":{"commands":[{"id":"outlinks_custom"},{"id":"update"}]}}`))
+		case "/v1/schema":
+			_, _ = w.Write([]byte(`{"ok":true,"data":{"version":1,"types":{"item":{"name":"item"}},"queries":{"q":{"name":"q","query":"type:item"}}}}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	snap := runJSONErr(t, "config", "check", "--config", path)
+	if snap.OK || snap.Error == nil {
+		t.Fatalf("snapshot should reject outlinks_custom: %+v", snap)
+	}
+
+	live := runJSON(t, "config", "check", "--url", srv.URL, "--token", "t", "--config", path)
+	if !live.OK {
+		t.Fatalf("live: %+v", live)
+	}
+	if asMap(t, live.Data)["catalog"] != "live" {
+		t.Fatalf("catalog %v", live.Data)
+	}
+
+	vault := runJSON(t, "config", "check", "--vault", "--url", srv.URL, "--token", "t", "--no-start", "--config", path)
+	if !vault.OK {
+		t.Fatalf("vault: %+v", vault)
+	}
+	warns := asSlice(t, asMap(t, vault.Data)["warnings"])
+	if len(warns) == 0 {
+		t.Fatalf("want schema warnings, got %v", vault.Data)
+	}
+	found := false
+	for _, w := range warns {
+		msg, _ := asMap(t, w)["message"].(string)
+		if strings.Contains(msg, "unknown type") || strings.Contains(msg, "ghost") {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("want unknown type warning, got %v", warns)
 	}
 }
 
