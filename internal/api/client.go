@@ -283,6 +283,22 @@ func (c *Client) Search(ctx context.Context, query string, limit int) (*SearchRe
 	return &out, nil
 }
 
+// Outlinks runs the outlinks command (wikilinks this object points at).
+func (c *Client) Outlinks(ctx context.Context, reference string) (*OutlinksResult, error) {
+	env, err := c.Invoke(ctx, "outlinks", map[string]any{"reference": reference})
+	if err != nil {
+		return nil, err
+	}
+	if err := envelopeErr(env); err != nil {
+		return nil, err
+	}
+	var out OutlinksResult
+	if err := json.Unmarshal(env.Data, &out); err != nil {
+		return nil, fmt.Errorf("decode outlinks: %w", err)
+	}
+	return &out, nil
+}
+
 // Backlinks runs the backlinks command.
 func (c *Client) Backlinks(ctx context.Context, reference string) ([]BacklinkGroup, error) {
 	env, err := c.Invoke(ctx, "backlinks", map[string]any{"reference": reference})

@@ -249,10 +249,19 @@ type CommandInfo struct {
 
 // Schema is GET /v1/schema / `schema` command data.
 type Schema struct {
-	Version int                    `json:"version"`
-	Types   map[string]TypeSchema  `json:"types"`
-	Traits  map[string]TraitSchema `json:"traits"`
-	Queries map[string]SavedQuery  `json:"queries"`
+	Version   int                       `json:"version"`
+	Types     map[string]TypeSchema     `json:"types"`
+	Traits    map[string]TraitSchema    `json:"traits"`
+	Queries   map[string]SavedQuery     `json:"queries"`
+	Templates map[string]SchemaTemplate `json:"templates,omitempty"`
+}
+
+// SchemaTemplate is one entry in GET /v1/schema data.templates
+// (the same catalog as schema_template_list).
+type SchemaTemplate struct {
+	ID          string `json:"id"`
+	File        string `json:"file"`
+	Description string `json:"description,omitempty"`
 }
 
 // TypeSchema is one vault type from GET /v1/schema.
@@ -262,7 +271,13 @@ type TypeSchema struct {
 	DefaultPath string                 `json:"default_path,omitempty"`
 	Description string                 `json:"description,omitempty"`
 	NameField   string                 `json:"name_field,omitempty"`
-	Fields      map[string]FieldSchema `json:"fields,omitempty"`
+	// Template is the legacy per-type file path. Prefer Templates + DefaultTemplate.
+	Template string `json:"template,omitempty"`
+	// Templates is the schema-declared template IDs bound to this type.
+	Templates []string `json:"templates,omitempty"`
+	// DefaultTemplate is the bound default template ID, if any.
+	DefaultTemplate string                 `json:"default_template,omitempty"`
+	Fields          map[string]FieldSchema `json:"fields,omitempty"`
 	// FieldOrder is the schema's field definition order (JSON object key
 	// order from GET /v1/schema). Empty when the value was not unmarshaled
 	// from JSON; callers then fall back to a deterministic alphabetical order.
@@ -554,6 +569,37 @@ const (
 	LinkUnresolved = "unresolved"
 	LinkAmbiguous  = "ambiguous"
 )
+
+// Outlink is one outgoing wikilink from `outlinks` (Raven model.Reference).
+type Outlink struct {
+	SourceID      string  `json:"source_id"`
+	SourceType    string  `json:"source_type"`
+	TargetRaw     string  `json:"target_raw"`
+	FilePath      string  `json:"file_path"`
+	Line          *int    `json:"line,omitempty"`
+	PositionStart *int    `json:"position_start,omitempty"`
+	PositionEnd   *int    `json:"position_end,omitempty"`
+	DisplayText   *string `json:"display_text,omitempty"`
+}
+
+// Target is the wikilink target as written.
+func (o Outlink) Target() string {
+	return strings.TrimSpace(o.TargetRaw)
+}
+
+// SourceLine is the 1-based line, or 0 when the payload omits it.
+func (o Outlink) SourceLine() int {
+	if o.Line == nil {
+		return 0
+	}
+	return *o.Line
+}
+
+// OutlinksResult is the single-target `outlinks` success payload.
+type OutlinksResult struct {
+	Items  []Outlink `json:"items"`
+	Source string    `json:"source"`
+}
 
 // SearchResult is the `search` success payload.
 type SearchResult struct {
