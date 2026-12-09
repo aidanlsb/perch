@@ -85,13 +85,13 @@ func TestKeymapHelpRenders(t *testing.T) {
 		t.Fatalf("keymap too small: %d", len(Keymap))
 	}
 	m := loadBrowse(t)
-	m.width, m.height = 100, 64
+	m.width, m.height = 100, 80
 	m, _ = m.update(key("?"))
 	if m.overlay != overlayHelp {
 		t.Fatal("help")
 	}
 	out := m.View()
-	for _, want := range []string{"ctrl+c", "ctrl-h/j/k/l", "space t", "type picker", "daily-note date picker", "full-text content search", "fuzzy search", "navigation menu", "space n", "space S", "schema"} {
+	for _, want := range []string{"ctrl+c", "ctrl-h/j/k/l", "space t", "type picker", "daily-note date picker", "full-text content search", "fuzzy search", "navigation menu", "space n", "space S", "schema", "u", "restore last trashed", "space a t", "space q x", "x / d / t"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("help missing %q in %s", want, out)
 		}

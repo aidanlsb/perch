@@ -42,7 +42,7 @@ func (m Model) openNavPicker() (Model, tea.Cmd) {
 		pickItem{Kind: pickerNav, Label: "find notes", Sub: "fuzzy notes picker", ID: "nav:notes"},
 		pickItem{Kind: pickerNav, Label: "content search", Sub: "full-text search", ID: "nav:search"},
 		pickItem{Kind: pickerNav, Label: "new", Sub: "create object, pinned types", ID: "nav:new"},
-		pickItem{Kind: pickerNav, Label: "schema", Sub: "add/rename type, field, trait", ID: "nav:schema"},
+		pickItem{Kind: pickerNav, Label: "schema", Sub: "add/rename/remove type, field, trait", ID: "nav:schema"},
 		pickItem{Kind: pickerNav, Label: "actions", Sub: "this view, trait, set, move, delete, trash", ID: "nav:actions"},
 		pickItem{Kind: pickerNav, Label: "open config", Sub: "edit perch config", ID: "nav:config"},
 	)
@@ -517,11 +517,33 @@ func (m Model) keysPicker(msg tea.KeyMsg) (Model, tea.Cmd) {
 			return m.runAction("trash")
 		}
 	}
+	if m.pickerKind == pickerQueries && key == "x" {
+		return m.startRemoveQuery()
+	}
 	if text := typedText(msg); text != "" {
 		m.pickerQ += text
 		return m.afterPickerQuery()
 	}
 	return m, nil
+}
+
+func (m Model) startRemoveQuery() (Model, tea.Cmd) {
+	if m.pickerCur < 0 || m.pickerCur >= len(m.pickerHit) {
+		m.status = "no query"
+		return m, nil
+	}
+	it := m.pickerHit[m.pickerCur]
+	name := it.ID
+	if name == "" && it.Query != nil {
+		name = it.Query.Name
+	}
+	if strings.TrimSpace(name) == "" {
+		m.status = "no query"
+		return m, nil
+	}
+	m.fromQueries = true
+	m.mut = mutState{kind: mutRemoveQuery, name: name}
+	return m.openConfirm("Remove saved query " + name + "? [enter/esc]")
 }
 
 func (m Model) afterPickerQuery() (Model, tea.Cmd) {

@@ -111,6 +111,14 @@ func (m Model) onMutate(msg mutateMsg) (Model, tea.Cmd) {
 		return m.afterApplied("added field " + m.mut.fieldName)
 	case mutSchemaAddTrait:
 		return m.afterApplied("added trait " + m.mut.traitName)
+	case mutSchemaRemoveType:
+		return m.afterApplied("removed type " + m.mut.name)
+	case mutSchemaRemoveField:
+		return m.afterApplied("removed field " + m.mut.field)
+	case mutSchemaRemoveTrait:
+		return m.afterApplied("removed trait " + m.mut.traitName)
+	case mutRemoveQuery:
+		return m.afterApplied("removed query " + m.mut.name)
 	case mutSet:
 		m.rememberSetOverlay(msg.data)
 		return m.afterApplied("set " + m.mut.field)
@@ -154,7 +162,9 @@ func (m Model) afterApplied(status string) (Model, tea.Cmd) {
 		m.form = createForm{}
 	}
 	reloadSchema := kind == mutSchemaAddType || kind == mutSchemaAddField || kind == mutSchemaAddTrait ||
-		kind == mutSchemaRenameType || kind == mutSchemaRenameField || kind == mutSaveQuery
+		kind == mutSchemaRenameType || kind == mutSchemaRenameField ||
+		kind == mutSchemaRemoveType || kind == mutSchemaRemoveField || kind == mutSchemaRemoveTrait ||
+		kind == mutSaveQuery || kind == mutRemoveQuery
 	if kind == mutSaveQuery {
 		if cfgPath == "" {
 			m.clearMut()

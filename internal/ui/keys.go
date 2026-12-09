@@ -102,7 +102,8 @@ var Keymap = []Binding{
 	k("browse", "space a s", "set a field on the cursor object", nil, cmdNone),
 	k("browse", "space a t", "open trash listing", nil, cmdNone),
 	kf("browse", "space n", "new object (pinned types, n type picker)", nil, cmdNone, "space n"),
-	k("browse", "space S", "schema (add/rename type, field, trait)", nil, cmdNone),
+	k("browse", "space S", "schema (add/rename/remove type, field, trait)", nil, cmdNone),
+	k("browse", "space q x", "remove the selected saved query", nil, cmdNone),
 	k("browse", "space ,", "open config at the current view", nil, cmdNone),
 	k("browse", "space h / gh", "home", nil, cmdNone),
 	k("browse", "space space", "navigation menu", nil, cmdNone),
@@ -180,6 +181,7 @@ var Keymap = []Binding{
 	kf("picker", "enter", "open selection", []string{"enter"}, cmdNone, "enter"),
 	kf("picker", "e", "open note in editor (notes picker)", []string{"e"}, cmdNone, "e edit"),
 	kf("picker", "t", "open trash listing (actions picker)", []string{"t"}, cmdNone, "t trash"),
+	kf("picker", "x", "remove selected saved query (query picker)", []string{"x"}, cmdNone, "x remove"),
 	kf("picker", "esc", "close / previous step", []string{"esc"}, cmdNone, "esc"),
 
 	kf("daily", "h/l", "previous / next day", []string{"h", "l", "left", "right"}, cmdNone, "h/l day"),
@@ -226,6 +228,7 @@ var Keymap = []Binding{
 
 	kf("schema", "T / f / A", "new type, add field, add trait type", []string{"T", "f", "A"}, cmdNone, "T/f/A add"),
 	kf("schema", "r / F", "rename type / field", []string{"r", "F"}, cmdNone, "r/F rename"),
+	kf("schema", "x / d / t", "remove type / field / trait", []string{"x", "d", "t"}, cmdNone, "x/d/t remove"),
 	kf("schema", "esc", "close", []string{"esc"}, cmdNone, "esc"),
 
 	kf("create", "tab / shift-tab", "next / previous field", []string{"tab", "shift+tab"}, cmdNone, ""),
@@ -463,6 +466,9 @@ func footerParts(m Model) []string {
 		parts := []string{chipOf("picker", "j/k / ctrl-n/p"), chipOf("picker", "enter")}
 		if m.pickerKind == pickerNav {
 			return append(parts, chipOf("picker", "esc"))
+		}
+		if m.pickerKind == pickerQueries {
+			return []string{chipOf("picker", "j/k / ctrl-n/p"), chipOf("picker", "enter"), chipOf("picker", "x"), chipOf("picker", "esc")}
 		}
 		if m.pickerKind == pickerActions {
 			return []string{chipOf("picker", "j/k / ctrl-n/p"), "a trait", "s set", chipOf("picker", "t"), chipOf("picker", "enter"), chipOf("picker", "esc")}

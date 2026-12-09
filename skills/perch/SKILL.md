@@ -52,7 +52,8 @@ daily, `Space q` saved queries, `Space v` views/layouts, `Space f` notes
 (`ctrl-p` stays), `Space s` full-text search, `Space a` actions
 (view actions, then add trait / set field / move / delete / trash),
 `Space n` new object (pinned `[create.keys]`, `n` type picker),
-`Space S` schema (add/rename type, field, trait),
+`Space S` schema (add/rename/remove type, field, trait; `x`/`d`/`t` remove),
+`Space q` then `x` removes a saved query,
 `Space Space` the navigation menu. `,` / `Space ,` opens config at the
 current view. Bare `t` `d` `f` `c` do nothing in normal mode (on Home,
 `d`/`f`/`s`/`a` are shortcuts; `Space n` is create, `Space S` is schema). Bare `v` toggles multi-select (`V`
@@ -231,7 +232,7 @@ perch views action rm todos --key d --json
 - Reserved keys (`j`/`k`/`q`/`esc`/`Space`/`enter`/`tab`/`v`/`?`/`a`/`s`/…) are
   errors (`a`/`s` are Space a add-trait and set-field). Overriding `x`/`n`/`H`/`L`/… warns. `Space a` lists this
   view's actions first, then add trait / set field / move / delete / trash.
-  Create is `Space n`. Schema is `Space S`.
+  Create is `Space n`. Schema is `Space S` (add/rename/remove). `Space q` then `x` removes a saved query.
 
 Discover real command names with `rvn api` / `GET /v1/commands`. Do not
 invent trait or field names. After CLI writes, `perch config check

@@ -371,3 +371,27 @@ func (m Model) openRenameFieldPicker(typeName string) (Model, tea.Cmd) {
 	m.mut.step = stepField
 	return m.openFieldPicker(obj, ts)
 }
+
+func (m Model) startSchemaRemoveType() (Model, tea.Cmd) {
+	m.mut = mutState{kind: mutSchemaRemoveType, step: stepType}
+	return m.openMutTypePicker()
+}
+
+func (m Model) startSchemaRemoveField() (Model, tea.Cmd) {
+	m.mut = mutState{kind: mutSchemaRemoveField, step: stepType}
+	if p := m.p(); p != nil && strings.TrimSpace(p.typeName) != "" {
+		m.mut.typeName = p.typeName
+		return m.openRenameFieldPicker(p.typeName)
+	}
+	return m.openMutTypePicker()
+}
+
+func (m Model) startSchemaRemoveTrait() (Model, tea.Cmd) {
+	names := m.schema.SortedTraitNames()
+	if len(names) == 0 {
+		m.status = "no traits in schema"
+		return m, nil
+	}
+	m.mut = mutState{kind: mutSchemaRemoveTrait, step: stepTrait}
+	return m.openTraitPicker(names)
+}

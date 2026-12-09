@@ -143,6 +143,24 @@ func (m Model) mutStepBack() (Model, tea.Cmd) {
 			return m.openMutTypePicker()
 		}
 		return m.abortMut()
+	case mutSchemaRemoveType, mutSchemaRemoveTrait:
+		return m.abortMut()
+	case mutRemoveQuery:
+		fromNav := m.fromNav
+		m.clearMut()
+		m.overlay = overlayNone
+		m2, cmd := m.openQueryPicker()
+		m2.fromNav = fromNav
+		return m2, cmd
+	case mutSchemaRemoveField:
+		if m.overlay == overlayConfirm {
+			return m.openRenameFieldPicker(m.mut.typeName)
+		}
+		if m.mut.step == stepField {
+			m.mut.step = stepType
+			return m.openMutTypePicker()
+		}
+		return m.abortMut()
 	case mutMove, mutDelete, mutRestore, mutSaveQuery:
 		return m.abortMut()
 	case mutCustom:
