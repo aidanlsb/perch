@@ -18,7 +18,7 @@
 │ctrl-p / space f            fuzzy notes picker                                │
 │space s                     full-text content search                          │
 │space a                     actions (this view, then add trait / set field /  │
-│                            capture / move / delete)                          │
+│                            move / delete)                                    │
 │space a a                   add a trait to the selected row                   │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 j/k scroll  q / esc close                                                       

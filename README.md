@@ -304,7 +304,7 @@ of `invoke`/`open`/`create`, bad templates, and unknown command names (checked
 against the known `rvn api` surface). Collisions with overridable
 builtins are warnings. Layout panels inherit actions from their named
 view. `Space a` lists this view's actions first, then add trait / set
-field / capture / move / reclassify / delete. `Space n` is create.
+field / move / reclassify / delete. `Space n` is create.
 `Space S` is schema add/rename. `?` help and the footer list them too.
 
 Identity args are filled in when missing: `update` gets `ref` (the selected
@@ -484,7 +484,7 @@ the navigation menu (Home is the first item).
 | `Space v` | Saved views and layouts |
 | `ctrl-p` / `Space f` | Notes: fuzzy over the `objects` corpus (paginated, cached, background), plus Raven `search` after two characters |
 | `Space s` | Full-text content search (`POST /v1/invoke` command `search`) |
-| `Space a` | Actions: this view's config actions, then add trait (`a`), set field (`s`), capture, move, reclassify, delete |
+| `Space a` | Actions: this view's config actions, then add trait (`a`), set field (`s`), move, reclassify, delete |
 | `Space n` | New object (every screen): pinned types from `[create.keys]`, `n` type picker. Always the which-key group, even with no pins. |
 | `Space S` | Schema definition (every screen): `T`/`f`/`A` add type/field/trait, `r`/`F` rename type/field |
 | `/` | Fuzzy search in the current view; `n` / `N` next/previous hit |
@@ -551,7 +551,7 @@ into a fuzzy picker; it does not close it). Bare `q` quits from browse, Home, an
 | `Space v` | Views and layouts |
 | `ctrl-p` / `Space f` | Notes picker |
 | `Space s` | Full-text content search |
-| `Space a` | Actions menu (this view first, then add trait / set field / capture / move / delete) |
+| `Space a` | Actions menu (this view first, then add trait / set field / move / delete) |
 | `Space a a` | Add a trait to the selected row (`update`) |
 | `Space a s` | Set a field on the cursor object |
 | `Space n` | New object: pinned `[create.keys]`, `n` type picker |

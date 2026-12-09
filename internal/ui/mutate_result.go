@@ -97,8 +97,6 @@ func (m Model) onMutate(msg mutateMsg) (Model, tea.Cmd) {
 	case mutTrait:
 		m.rememberTraitOverlay(msg.data)
 		return m.afterApplied("updated trait")
-	case mutCapture:
-		return m.afterApplied("captured")
 	case mutTraitAdd:
 		m.rememberTraitOverlay(msg.data)
 		return m.afterApplied("added trait " + m.mut.traitName)

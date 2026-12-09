@@ -12,7 +12,7 @@ daily ╭─ navigate  11/11 ─────────────────
 │     │   content search                               full-text search  │   │  
 │     │   new                               create object, pinned types  │   │  
 │     │   schema                          add/rename type, field, trait  │   │  
-│     │   actions          this view, trait, set, capture, move, delete  │   │  
+│     │   actions                   this view, trait, set, move, delete  │   │  
 │     │   open config                                 edit perch config  │   │  
 │     ╰──────────────────────────────────────────────────────────────────╯   │  
 │                        ││                        ││                        │  

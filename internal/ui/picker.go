@@ -43,7 +43,7 @@ func (m Model) openNavPicker() (Model, tea.Cmd) {
 		pickItem{Kind: pickerNav, Label: "content search", Sub: "full-text search", ID: "nav:search"},
 		pickItem{Kind: pickerNav, Label: "new", Sub: "create object, pinned types", ID: "nav:new"},
 		pickItem{Kind: pickerNav, Label: "schema", Sub: "add/rename type, field, trait", ID: "nav:schema"},
-		pickItem{Kind: pickerNav, Label: "actions", Sub: "this view, trait, set, capture, move, delete", ID: "nav:actions"},
+		pickItem{Kind: pickerNav, Label: "actions", Sub: "this view, trait, set, move, delete", ID: "nav:actions"},
 		pickItem{Kind: pickerNav, Label: "open config", Sub: "edit perch config", ID: "nav:config"},
 	)
 	m.pickerAll = items

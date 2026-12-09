@@ -743,24 +743,6 @@ func TestNoteModeSetField(t *testing.T) {
 	}
 }
 
-func TestCaptureFromNoteDefaultsToNote(t *testing.T) {
-	m, log := loadMutBrowse(t)
-	m.width, m.height = 80, 24
-	m, _ = m.update(readMsg{gen: m.gen, result: &api.ReadResult{ObjectID: "projects/a", Path: "projects/a.md", Content: "hi\n"}})
-	m, _ = pressLeader(m, "a")
-	pickByID(&m, "capture")
-	m, _ = m.update(key("enter"))
-	for _, r := range "hello" {
-		m, _ = m.update(runeKey(r))
-	}
-	m, cmd := m.update(key("enter"))
-	m = flushMut(t, m, cmd)
-	got := log.last("add")
-	if got.Args["text"] != "hello" || got.Args["to"] != "projects/a" {
-		t.Fatalf("add %+v", got.Args)
-	}
-}
-
 func TestActionsMenuOpens(t *testing.T) {
 	m := loadBrowse(t)
 	m, _ = pressLeader(m, "a")
@@ -773,6 +755,9 @@ func TestActionsMenuOpens(t *testing.T) {
 	for _, it := range m.pickerHit {
 		if strings.Contains(it.ID, "schema_") {
 			t.Fatalf("schema action still in Space a: %s", it.ID)
+		}
+		if it.ID == "capture" {
+			t.Fatal("capture still in Space a")
 		}
 	}
 }

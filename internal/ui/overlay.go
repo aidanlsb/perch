@@ -136,7 +136,7 @@ func (m Model) mutStepBack() (Model, tea.Cmd) {
 			return m.openMutTypePicker()
 		}
 		return m.abortMut()
-	case mutCapture, mutMove, mutDelete, mutSaveQuery:
+	case mutMove, mutDelete, mutSaveQuery:
 		return m.abortMut()
 	case mutCustom:
 		if m.collectingActionInput() && m.mut.inputIdx > 0 {

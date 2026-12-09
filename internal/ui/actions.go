@@ -45,7 +45,6 @@ func (m Model) openActionsPicker() (Model, tea.Cmd) {
 	items = append(items,
 		pickItem{Kind: pickerActions, Label: "Add trait to object…", ID: "add_trait", Sub: "a"},
 		pickItem{Kind: pickerActions, Label: "Set / edit field…", ID: "set", Sub: "s"},
-		pickItem{Kind: pickerActions, Label: "Quick capture (add)…", ID: "capture"},
 		pickItem{Kind: pickerActions, Label: "Move / rename object…", ID: "move"},
 		pickItem{Kind: pickerActions, Label: "Reclassify object…", ID: "reclassify"},
 		pickItem{Kind: pickerActions, Label: "Delete object to trash…", ID: "delete"},
@@ -63,8 +62,6 @@ func (m Model) runAction(id string) (Model, tea.Cmd) {
 		m, cmd = m.startAddTrait()
 	case "set":
 		m, cmd = m.startSet()
-	case "capture":
-		m, cmd = m.startCapture()
 	case "move":
 		m, cmd = m.startMove()
 	case "reclassify":
@@ -102,19 +99,6 @@ func requiredFieldsWithoutDefault(ts api.TypeSchema, have map[string]any) []stri
 		out = append(out, name)
 	}
 	return out
-}
-
-func (m Model) startCapture() (Model, tea.Cmd) {
-	to := ""
-	if m.screen == kindNote && m.note != nil {
-		to = m.note.ObjectID
-	}
-	m.mut = mutState{kind: mutCapture, captureTo: to, step: stepText}
-	label := "capture"
-	if to != "" {
-		label = "capture to " + to
-	}
-	return m.openPrompt(label, "", false)
 }
 
 func (m Model) startMove() (Model, tea.Cmd) {
