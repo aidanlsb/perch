@@ -234,17 +234,12 @@ func (m Model) invokeCustom(byID map[string]api.Object) (Model, tea.Cmd) {
 		if c == nil {
 			return mutateMsg{kind: kind, err: errNoClient}
 		}
-		ctx, cancel := context.WithTimeout(context.Background(), batchBudget(n))
+		ctx, cancel := context.WithTimeout(context.Background(), poolBudget(n))
 		defer cancel()
 		if strings.TrimSpace(act.Invoke) == "update" && api.AllTraitIDs(ids) && len(ids) > 1 {
 			return invokeCustomUpdateBulk(ctx, c, kind, act, ids, byID, m.mut.inputVals, dry)
 		}
-		items := make([]batchItem, 0, n)
-		for _, id := range ids {
-			if err := ctx.Err(); err != nil {
-				items = append(items, batchItem{ID: id, Err: err})
-				continue
-			}
+		items := poolItems(ctx, ids, func(ctx context.Context, id string) (any, error) {
 			obj, ok := byID[id]
 			if !ok {
 				obj = api.Object{ID: id}
@@ -253,17 +248,13 @@ func (m Model) invokeCustom(byID map[string]api.Object) (Model, tea.Cmd) {
 			row.Inputs = actInputs(act, m.mut.inputVals)
 			args, err := config.PrepareInvokeArgs(act.Invoke, act.ArgStrings(), row)
 			if err != nil {
-				items = append(items, batchItem{ID: id, Err: err})
-				continue
+				return nil, err
 			}
 			if dry && act.SupportsDryRun() {
 				args["dry-run"] = true
 			}
-			itemCtx, itemCancel := context.WithTimeout(ctx, perInvokeTimeout)
-			data, err := invokeCustomCommand(itemCtx, c, act.Invoke, args)
-			itemCancel()
-			items = append(items, batchItem{ID: id, Data: data, Err: err})
-		}
+			return invokeCustomCommand(ctx, c, act.Invoke, args)
+		})
 		return mutateMsg{kind: kind, batch: items}
 	}
 }

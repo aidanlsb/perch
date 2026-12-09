@@ -37,20 +37,31 @@ func (m Model) invokeBatch(kind mutKind, ids []string, fn func(ctx context.Conte
 		if c == nil {
 			return mutateMsg{kind: kind, err: errNoClient}
 		}
-		ctx, cancel := context.WithTimeout(context.Background(), batchBudget(n))
+		ctx, cancel := context.WithTimeout(context.Background(), poolBudget(n))
 		defer cancel()
-		items := make([]batchItem, 0, n)
-		for _, id := range ids {
-			if err := ctx.Err(); err != nil {
-				items = append(items, batchItem{ID: id, Err: err})
-				continue
-			}
-			itemCtx, itemCancel := context.WithTimeout(ctx, perInvokeTimeout)
-			data, err := fn(itemCtx, id)
-			itemCancel()
-			items = append(items, batchItem{ID: id, Data: data, Err: err})
+		return mutateMsg{kind: kind, batch: poolItems(ctx, ids, fn)}
+	}
+}
+
+func (m Model) invokeBulk(kind mutKind, ids []string, fn func(ctx context.Context) (*api.BulkResult, error)) (Model, tea.Cmd) {
+	m.overlay = overlayNone
+	m.loading = true
+	if p := m.focusedView(); p != nil && m.mut.restoreID == "" {
+		m.mut.restoreID = p.selectedRowID()
+	}
+	c := m.client
+	return m, func() tea.Msg {
+		defer finishSlow("batch", time.Now())
+		if c == nil {
+			return mutateMsg{kind: kind, err: errNoClient}
 		}
-		return mutateMsg{kind: kind, batch: items}
+		ctx, cancel := context.WithTimeout(context.Background(), poolBudget(len(ids)))
+		defer cancel()
+		res, err := fn(ctx)
+		if err != nil {
+			return mutateMsg{kind: kind, err: err}
+		}
+		return mutateMsg{kind: kind, batch: itemsFromBulk(ids, res)}
 	}
 }
 
@@ -141,8 +152,8 @@ func (m Model) invokeSetBatch() (Model, tea.Cmd) {
 		return m.invokeSet(id, fields)
 	}
 	c := m.client
-	return m.invokeBatch(mutSet, ids, func(ctx context.Context, id string) (any, error) {
-		return c.SetFields(ctx, id, fields)
+	return m.invokeBulk(mutSet, ids, func(ctx context.Context) (*api.BulkResult, error) {
+		return c.SetFieldsBulk(ctx, ids, fields, true)
 	})
 }
 
@@ -214,10 +225,10 @@ func (m Model) invokeDeleteBatch() (Model, tea.Cmd) {
 	if len(ids) <= 1 {
 		return m.invokeDelete()
 	}
-	dry := m.mut.dryRun
+	confirm := !m.mut.dryRun
 	c := m.client
-	return m.invokeBatch(mutDelete, ids, func(ctx context.Context, id string) (any, error) {
-		return c.DeleteObject(ctx, id, dry)
+	return m.invokeBulk(mutDelete, ids, func(ctx context.Context) (*api.BulkResult, error) {
+		return c.DeleteObjectsBulk(ctx, ids, confirm)
 	})
 }
 
@@ -226,12 +237,20 @@ func (m Model) invokeMoveBatch() (Model, tea.Cmd) {
 	if len(ids) <= 1 {
 		return m.invokeMove()
 	}
+	dest := strings.TrimSpace(m.mut.dest)
+	if strings.HasSuffix(dest, "/") {
+		confirm := !m.mut.dryRun
+		c := m.client
+		return m.invokeBulk(mutMove, ids, func(ctx context.Context) (*api.BulkResult, error) {
+			return c.MoveObjectsBulk(ctx, ids, dest, confirm)
+		})
+	}
 	dests := m.mut.dests
 	if dests == nil {
 		dests = map[string]string{}
 		multi := len(ids) > 1
 		for _, id := range ids {
-			dests[id] = moveDestFor(id, m.mut.dest, multi)
+			dests[id] = moveDestFor(id, dest, multi)
 		}
 		m.mut.dests = dests
 	}
@@ -249,8 +268,8 @@ func (m Model) invokeReclassifyBatch() (Model, tea.Cmd) {
 	}
 	nt, fields, force := m.mut.newType, m.mut.fields, m.mut.force
 	c := m.client
-	return m.invokeBatch(mutReclassify, ids, func(ctx context.Context, id string) (any, error) {
-		return c.ReclassifyObject(ctx, id, nt, fields, force)
+	return m.invokeBulk(mutReclassify, ids, func(ctx context.Context) (*api.BulkResult, error) {
+		return c.ReclassifyObjectsBulk(ctx, ids, nt, fields, force, force)
 	})
 }
 
@@ -270,6 +289,17 @@ func (m Model) invokeBoardOps() (Model, tea.Cmd) {
 		}
 		return m.invokeSet(op.ID, map[string]any{op.Field: op.Key})
 	}
+	if boardOpsUniform(ops) && ops[0].Key != "" {
+		ids := make([]string, 0, len(ops))
+		for _, op := range ops {
+			ids = append(ids, op.ID)
+		}
+		field, key := ops[0].Field, ops[0].Key
+		c := m.client
+		return m.invokeBulk(mutSet, ids, func(ctx context.Context) (*api.BulkResult, error) {
+			return c.SetFieldsBulk(ctx, ids, map[string]any{field: key}, true)
+		})
+	}
 	m.overlay = overlayNone
 	m.loading = true
 	c := m.client
@@ -279,27 +309,34 @@ func (m Model) invokeBoardOps() (Model, tea.Cmd) {
 		if c == nil {
 			return mutateMsg{kind: kind, err: errNoClient}
 		}
-		ctx, cancel := context.WithTimeout(context.Background(), batchBudget(len(ops)))
+		ctx, cancel := context.WithTimeout(context.Background(), poolBudget(len(ops)))
 		defer cancel()
-		items := make([]batchItem, 0, len(ops))
-		for _, op := range ops {
-			if err := ctx.Err(); err != nil {
-				items = append(items, batchItem{ID: op.ID, Err: err})
-				continue
-			}
-			itemCtx, itemCancel := context.WithTimeout(ctx, perInvokeTimeout)
+		items := poolN(ctx, len(ops), func(ctx context.Context, i int) batchItem {
+			op := ops[i]
 			var data any
 			var err error
 			if op.Key == "" {
-				data, err = c.UnsetFields(itemCtx, op.ID, []string{op.Field})
+				data, err = c.UnsetFields(ctx, op.ID, []string{op.Field})
 			} else {
-				data, err = c.SetFields(itemCtx, op.ID, map[string]any{op.Field: op.Key})
+				data, err = c.SetFields(ctx, op.ID, map[string]any{op.Field: op.Key})
 			}
-			itemCancel()
-			items = append(items, batchItem{ID: op.ID, Data: data, Err: err})
-		}
+			return batchItem{ID: op.ID, Data: data, Err: err}
+		})
 		return mutateMsg{kind: kind, batch: items}
 	}
+}
+
+func boardOpsUniform(ops []boardOp) bool {
+	if len(ops) == 0 {
+		return false
+	}
+	field, key := ops[0].Field, ops[0].Key
+	for _, op := range ops[1:] {
+		if op.Field != field || op.Key != key {
+			return false
+		}
+	}
+	return true
 }
 
 func (m Model) onMutateBatch(msg mutateMsg) (Model, tea.Cmd) {
@@ -372,6 +409,8 @@ func (m Model) confirmDeleteBatch(items []batchItem) (Model, tea.Cmd) {
 		}
 		if res, ok := it.Data.(*api.DeleteResult); ok {
 			backlinks += res.BacklinkCount()
+		} else if row, ok := bulkRowOf(it.Data); ok {
+			backlinks += bulkBacklinkCount(row)
 		}
 	}
 	text := fmt.Sprintf("Move %d objects to trash? (%d backlinks) [enter/esc]", len(items), backlinks)
@@ -390,12 +429,14 @@ func (m Model) confirmMoveBatch(items []batchItem) (Model, tea.Cmd) {
 			fails = append(fails, it.ID+": "+it.Err.Error())
 			continue
 		}
-		res, ok := it.Data.(*api.MoveResult)
-		if !ok {
+		if res, ok := it.Data.(*api.MoveResult); ok {
+			refs += res.UpdatedRefCount()
+			if res.NeedsConfirm {
+				needs = true
+			}
 			continue
 		}
-		refs += res.UpdatedRefCount()
-		if res.NeedsConfirm {
+		if row, ok := bulkRowOf(it.Data); ok && row.NeedsConfirm {
 			needs = true
 		}
 	}
@@ -418,22 +459,30 @@ func batchNeedsConfirm(items []batchItem) bool {
 		if res, ok := it.Data.(*api.ReclassifyResult); ok && res.NeedsConfirm {
 			return true
 		}
+		if row, ok := bulkRowOf(it.Data); ok && row.NeedsConfirm {
+			return true
+		}
 	}
 	return false
 }
 
 func reclassifyBatchText(items []batchItem) string {
 	dropped := map[string]struct{}{}
-	for _, it := range items {
-		res, ok := it.Data.(*api.ReclassifyResult)
-		if !ok {
-			continue
-		}
-		for _, f := range res.DroppedFields {
+	add := func(fields []string, reason string) {
+		for _, f := range fields {
 			dropped[f] = struct{}{}
 		}
-		if res.Reason != "" && len(res.DroppedFields) == 0 {
-			dropped[res.Reason] = struct{}{}
+		if reason != "" && len(fields) == 0 {
+			dropped[reason] = struct{}{}
+		}
+	}
+	for _, it := range items {
+		if res, ok := it.Data.(*api.ReclassifyResult); ok {
+			add(res.DroppedFields, res.Reason)
+			continue
+		}
+		if row, ok := bulkRowOf(it.Data); ok {
+			add(row.DroppedFields, row.Reason)
 		}
 	}
 	names := make([]string, 0, len(dropped))
