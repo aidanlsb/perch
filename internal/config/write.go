@@ -168,6 +168,243 @@ func RemoveLayout(path, name string) error {
 	return commit(path, stripTables(src, "layouts", name))
 }
 
+// AddViewAction appends one [[views.name.actions]] entry. Duplicate keys error.
+func AddViewAction(path, view string, a Action) error {
+	view = strings.TrimSpace(view)
+	if view == "" {
+		return fmt.Errorf("view name is required")
+	}
+	f, err := loadForWrite(path)
+	if err != nil {
+		return err
+	}
+	v, ok := f.Views[view]
+	if !ok {
+		return fmt.Errorf("view %q not found", view)
+	}
+	a.Key = strings.TrimSpace(a.Key)
+	for _, existing := range v.Actions {
+		if existing.Key == a.Key {
+			return fmt.Errorf("action key %q already exists", a.Key)
+		}
+	}
+	v.Actions = append(v.Actions, a)
+	return UpsertView(path, view, v)
+}
+
+// RemoveViewAction deletes the action with key from [views.name].
+func RemoveViewAction(path, view, key string) error {
+	view = strings.TrimSpace(view)
+	key = strings.TrimSpace(key)
+	if view == "" {
+		return fmt.Errorf("view name is required")
+	}
+	if key == "" {
+		return fmt.Errorf("action key is required")
+	}
+	f, err := loadForWrite(path)
+	if err != nil {
+		return err
+	}
+	v, ok := f.Views[view]
+	if !ok {
+		return fmt.Errorf("view %q not found", view)
+	}
+	next := make([]Action, 0, len(v.Actions))
+	found := false
+	for _, a := range v.Actions {
+		if a.Key == key {
+			found = true
+			continue
+		}
+		next = append(next, a)
+	}
+	if !found {
+		return fmt.Errorf("action %q not found", key)
+	}
+	v.Actions = next
+	return UpsertView(path, view, v)
+}
+
+// SetCreateKey writes one [create.keys] pin (key = type).
+func SetCreateKey(path, key, typeName string) error {
+	key = strings.TrimSpace(key)
+	typeName = strings.TrimSpace(typeName)
+	if key == "" {
+		return fmt.Errorf("create key is required")
+	}
+	if typeName == "" {
+		return fmt.Errorf("type is required")
+	}
+	f, err := loadForWrite(path)
+	if err != nil {
+		return err
+	}
+	keys := map[string]string{}
+	for k, v := range f.Create.Keys {
+		keys[k] = v
+	}
+	keys[key] = typeName
+	c, issues := normalizeCreate(Create{Keys: keys})
+	for _, is := range issues {
+		if is.Level != IssueWarning {
+			return fmt.Errorf("%s", is.Message)
+		}
+	}
+	return writeCreateKeys(path, c.Keys)
+}
+
+// RemoveCreateKey deletes one [create.keys] pin.
+func RemoveCreateKey(path, key string) error {
+	key = strings.TrimSpace(key)
+	if key == "" {
+		return fmt.Errorf("create key is required")
+	}
+	f, err := loadForWrite(path)
+	if err != nil {
+		return err
+	}
+	if _, ok := f.Create.Keys[key]; !ok {
+		return fmt.Errorf("create key %q not found", key)
+	}
+	keys := map[string]string{}
+	for k, v := range f.Create.Keys {
+		if k == key {
+			continue
+		}
+		keys[k] = v
+	}
+	return writeCreateKeys(path, keys)
+}
+
+func writeCreateKeys(path string, keys map[string]string) error {
+	src, err := readOrEmpty(path)
+	if err != nil {
+		return err
+	}
+	if len(keys) == 0 {
+		return commit(path, stripTables(src, "create", "keys"))
+	}
+	return commit(path, replaceOrAppend(src, "create", "keys", encodeCreateKeys(keys)))
+}
+
+// SetAfterCreate writes the top-level after_create key (select, open, edit).
+func SetAfterCreate(path, mode string) error {
+	n, err := NormalizeAfterCreate(mode)
+	if err != nil {
+		return err
+	}
+	src, err := readOrEmpty(path)
+	if err != nil {
+		return err
+	}
+	return commit(path, setTopLevelString(src, "after_create", n))
+}
+
+// SetViewAfterCreate writes views.name.after_create (select, open, edit).
+func SetViewAfterCreate(path, view, mode string) error {
+	view = strings.TrimSpace(view)
+	if view == "" {
+		return fmt.Errorf("view name is required")
+	}
+	n, err := NormalizeAfterCreate(mode)
+	if err != nil {
+		return err
+	}
+	f, err := loadForWrite(path)
+	if err != nil {
+		return err
+	}
+	v, ok := f.Views[view]
+	if !ok {
+		return fmt.Errorf("view %q not found", view)
+	}
+	v.AfterCreate = n
+	return UpsertView(path, view, v)
+}
+
+func encodeCreateKeys(keys map[string]string) string {
+	names := make([]string, 0, len(keys))
+	for k := range keys {
+		names = append(names, k)
+	}
+	sort.Strings(names)
+	var b strings.Builder
+	b.WriteString("[create.keys]\n")
+	for _, k := range names {
+		fmt.Fprintf(&b, "%s = %s\n", tomlKey(k), tomlString(keys[k]))
+	}
+	return b.String()
+}
+
+func setTopLevelString(src, key, value string) string {
+	line := key + " = " + tomlString(value)
+	if strings.TrimSpace(src) == "" {
+		return line + "\n"
+	}
+	lines := strings.Split(src, "\n")
+	inTable := false
+	found := false
+	out := make([]string, 0, len(lines)+1)
+	for _, l := range lines {
+		trim := strings.TrimSpace(l)
+		if strings.HasPrefix(trim, "[") {
+			inTable = true
+		}
+		if !inTable && isTopLevelAssign(trim, key) {
+			if !found {
+				out = append(out, line)
+				found = true
+			}
+			continue
+		}
+		out = append(out, l)
+	}
+	joined := strings.Join(out, "\n")
+	if found {
+		return joined
+	}
+	return insertBeforeFirstTable(joined, line)
+}
+
+func isTopLevelAssign(trim, key string) bool {
+	if trim == "" || strings.HasPrefix(trim, "#") {
+		return false
+	}
+	rest, ok := strings.CutPrefix(trim, key)
+	if !ok {
+		return false
+	}
+	rest = strings.TrimLeft(rest, " \t")
+	return strings.HasPrefix(rest, "=")
+}
+
+func insertBeforeFirstTable(src, line string) string {
+	lines := strings.Split(src, "\n")
+	idx := -1
+	for i, l := range lines {
+		if strings.HasPrefix(strings.TrimSpace(l), "[") {
+			idx = i
+			break
+		}
+	}
+	if idx < 0 {
+		body := strings.TrimRight(src, "\n")
+		if body == "" {
+			return line + "\n"
+		}
+		return body + "\n" + line + "\n"
+	}
+	var out []string
+	out = append(out, lines[:idx]...)
+	if idx > 0 && strings.TrimSpace(lines[idx-1]) != "" {
+		out = append(out, "")
+	}
+	out = append(out, line, "")
+	out = append(out, lines[idx:]...)
+	return strings.Join(out, "\n")
+}
+
 func loadForWrite(path string) (*File, error) {
 	path = strings.TrimSpace(path)
 	if path == "" {
@@ -271,7 +508,7 @@ func EncodeView(name string, v View) (string, error) {
 		}
 		b.WriteString(" }\n")
 	}
-	if nv.AfterCreate != "" && nv.AfterCreate != AfterCreateSelect {
+	if nv.AfterCreate != "" {
 		fmt.Fprintf(&b, "after_create = %s\n", tomlString(nv.AfterCreate))
 	}
 	for _, line := range presentKV(nv.Present) {

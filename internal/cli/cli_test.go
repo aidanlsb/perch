@@ -276,6 +276,132 @@ kind = "list"
 	}
 }
 
+func TestViewsActionAddAndRM(t *testing.T) {
+	path := writeCfg(t, `
+[views.todos]
+query = "open-todos"
+kind = "list"
+`)
+	env := runJSON(t, "views", "action", "add", "todos",
+		"--key", "d", "--label", "done", "--invoke", "update",
+		"--args", "trait=todo,value=done", "--after", "exit",
+		"--config", path)
+	if !env.OK {
+		t.Fatalf("%+v", env)
+	}
+	data := asMap(t, env.Data)
+	acts := asSlice(t, data["actions"])
+	if len(acts) != 1 {
+		t.Fatalf("%v", data)
+	}
+	body, _ := os.ReadFile(path)
+	s := string(body)
+	if !strings.Contains(s, `[[views.todos.actions]]`) || !strings.Contains(s, `after = "exit"`) {
+		t.Fatalf("%s", body)
+	}
+	dup := runJSONErr(t, "views", "action", "add", "todos",
+		"--key", "d", "--label", "done", "--invoke", "update", "--config", path)
+	if dup.Error == nil || dup.Error.Code != CodeDuplicateName {
+		t.Fatalf("%+v", dup)
+	}
+	open := runJSON(t, "views", "action", "add", "todos",
+		"--key", "t", "--label", "todos", "--open", "query=trait:todo refs:{{id}}",
+		"--config", path)
+	if !open.OK {
+		t.Fatalf("%+v", open)
+	}
+	create := runJSON(t, "views", "action", "add", "todos",
+		"--key", "n", "--label", "new todo", "--create", "type=todo",
+		"--fields", "project={{id}}", "--config", path)
+	if !create.OK {
+		t.Fatalf("%+v", create)
+	}
+	rm := runJSON(t, "views", "action", "rm", "todos", "--key", "d", "--config", path)
+	if !rm.OK {
+		t.Fatalf("%+v", rm)
+	}
+	f, err := config.Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(f.Views["todos"].Actions) != 2 {
+		t.Fatalf("%+v", f.Views["todos"].Actions)
+	}
+	missing := runJSONErr(t, "views", "action", "rm", "todos", "--key", "d", "--config", path)
+	if missing.Error == nil || missing.Error.Code != CodeNotFound {
+		t.Fatalf("%+v", missing)
+	}
+}
+
+func TestViewsActionAddInput(t *testing.T) {
+	path := writeCfg(t, `
+[views.todos]
+query = "open-todos"
+kind = "list"
+`)
+	env := runJSON(t, "views", "action", "add", "todos",
+		"--key", "D", "--label", "due", "--invoke", "update",
+		"--args", "trait=due,value={{input.date}}",
+		"--input", "name=date,schema=trait:due,prompt=Due date",
+		"--config", path)
+	if !env.OK {
+		t.Fatalf("%+v", env)
+	}
+	f, err := config.Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := f.Views["todos"].Actions[0]
+	if len(a.Inputs) != 1 || a.Inputs[0].Name != "date" || a.Inputs[0].Schema != "trait:due" {
+		t.Fatalf("%+v", a.Inputs)
+	}
+}
+
+func TestConfigPinUnpinAfterCreate(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.toml")
+	pin := runJSON(t, "config", "pin", "t=todo", "--config", path)
+	if !pin.OK {
+		t.Fatalf("%+v", pin)
+	}
+	if asMap(t, pin.Data)["type"] != "todo" {
+		t.Fatalf("%v", pin.Data)
+	}
+	after := runJSON(t, "config", "after-create", "open", "--config", path)
+	if !after.OK || asMap(t, after.Data)["after_create"] != "open" {
+		t.Fatalf("%+v", after)
+	}
+	view := runJSON(t, "views", "add", "todos", "--query", "open-todos",
+		"--after-create", "edit", "--config", path)
+	if !view.OK {
+		t.Fatalf("%+v", view)
+	}
+	setView := runJSON(t, "views", "after-create", "todos", "select", "--config", path)
+	if !setView.OK {
+		t.Fatalf("%+v", setView)
+	}
+	f, err := config.Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f.AfterCreateMode() != config.AfterCreateOpen {
+		t.Fatalf("global %q", f.AfterCreateMode())
+	}
+	if f.Views["todos"].AfterCreate != config.AfterCreateSelect {
+		t.Fatalf("view %q", f.Views["todos"].AfterCreate)
+	}
+	unpin := runJSON(t, "config", "unpin", "t", "--config", path)
+	if !unpin.OK {
+		t.Fatalf("%+v", unpin)
+	}
+	f, err = config.Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(f.CreateKeys()) != 0 {
+		t.Fatalf("%v", f.CreateKeys())
+	}
+}
+
 func TestConfigPathAndCheck(t *testing.T) {
 	path := writeCfg(t, `
 [views.a]

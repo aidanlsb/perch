@@ -1,6 +1,6 @@
 ---
 name: perch
-description: "Manage Perch views, panel layouts, and per-view actions through the perch CLI and config.toml. Use when listing, adding, showing, or removing views/layouts, declaring [[views.name.actions]] hotkeys, validating config.toml, opening a named view, layout, saved query, type, or Home (`perch <target>`), or wiring {{selected}} bindings. Do not assume a vault schema."
+description: "Manage Perch views, panel layouts, and per-view actions through the perch CLI. Use when listing, adding, showing, or removing views/layouts, adding or removing [[views.name.actions]] hotkeys, pinning [create.keys], setting after_create, validating config.toml, opening a named view, layout, saved query, type, or Home (`perch <target>`), or wiring {{selected}} bindings. Do not assume a vault schema. Never hand-edit TOML."
 version: 1
 ---
 
@@ -12,9 +12,10 @@ itself; `set` / `unset` / `new` / `daily` / `schema_*` and the rest go
 through `POST /v1/invoke`.
 
 Use this skill whenever the user wants Perch views, layouts, or per-view
-actions created, listed, changed, validated, or opened. Drive structure
-through the CLI. Append `[[views.<name>.actions]]` tables for custom
-hotkeys (the CLI cannot add those yet). Do not operate the TUI.
+actions created, listed, changed, validated, or opened. Drive every
+config write through the CLI (`views`, `layouts`, `config pin` /
+`after-create`, `views action add/rm`). Never hand-edit TOML. Do not
+operate the TUI.
 
 ## Operating rules
 
@@ -23,9 +24,9 @@ hotkeys (the CLI cannot add those yet). Do not operate the TUI.
   `{ "ok": false, "error": { "code": "...", "message": "..." } }` with a
   nonzero exit. `error.details` may add line numbers or names.
 - Prefer `perch views` / `perch layouts` / `perch config` over rewriting
-  `~/.config/perch/config.toml` or driving the TUI. Per-view actions are
-  `[[views.<name>.actions]]` tables; add those after `views add`, then
-  `perch config check --json`.
+  `~/.config/perch/config.toml` or driving the TUI. Per-view actions go
+  through `perch views action add|rm --json`. Pins are
+  `perch config pin t=todo --json`. Then `perch config check --json`.
 - `perch config check --json` is structural only. It does not talk to a vault
   and does not consult `GET /v1/schema`. It does check invoke names against
   the known `rvn api` command surface, templates, and action keys.
@@ -90,8 +91,10 @@ perch views show projects --json
 perch views add projects --type item --layout kind=board,group_by=state,fields=state,when --json
 perch views add tasks --type task --inputs item='{{selected}}' --layout kind=list --json
 perch views add inbox --query inbox --layout kind=list --json
+perch views add todos --query open-todos --after-create select --json
 perch views rm projects --json
 perch views rm projects --force --json
+perch views after-create todos open --json
 ```
 
 `--layout` is `kind=board,group_by=state,fields=title,state,hide=id`. Commas
@@ -150,56 +153,29 @@ not name.
 ## View actions
 
 Perch does not know any vault's types, traits, or fields. Custom workflows
-are `[[views.<name>.actions]]` on a view. Layout panels inherit from that
-view. Each action has `key`, `label`, and exactly one of `invoke`,
-`open`, or `create`. No shell.
+are `[[views.<name>.actions]]` on a view, written only through
+`perch views action add|rm`. Layout panels inherit from that view. Each
+action has `key`, `label`, and exactly one of `invoke`, `open`, or
+`create`. No shell. Pins and global `after_create` go through
+`perch config pin|unpin` and `perch config after-create`.
 
-```toml
-after_create = "select"
+```bash
+perch config after-create select --json
+perch config pin t=todo --json
+perch config pin p=project --json
 
-[create.keys]
-t = "todo"
-p = "project"
-
-[views.todos]
-query = "open-todos"
-kind = "list"
-hide = ["trait", "value"]
-
-[[views.todos.actions]]
-key = "d"
-label = "done"
-invoke = "update"
-args = { trait = "todo", value = "done" }
-after = "exit"
-
-[[views.todos.actions]]
-key = "D"
-label = "due"
-invoke = "update"
-args = { trait = "due", value = "{{input.date}}" }
-inputs = [ { name = "date", schema = "trait:due", prompt = "Due date" } ]
-
-[views.projects]
-type = "item"
-kind = "board"
-group_by = "state"
-
-[[views.projects.actions]]
-key = "n"
-label = "new todo"
-create = { type = "todo", fields = { project = "{{id}}" } }
-
-[[views.projects.actions]]
-key = "o"
-label = "open"
-invoke = "set"
-args = { state = "open" }
-
-[[views.projects.actions]]
-key = "t"
-label = "open todos"
-open = { query = "trait:todo refs:{{id}}" }
+perch views action add todos --key d --label done --invoke update \
+  --args trait=todo,value=done --after exit --json
+perch views action add todos --key D --label due --invoke update \
+  --args trait=due,value='{{input.date}}' \
+  --input name=date,schema=trait:due,prompt=Due date --json
+perch views action add projects --key n --label 'new todo' --create type=todo \
+  --fields project='{{id}}' --json
+perch views action add projects --key o --label open --invoke set \
+  --args state=open --json
+perch views action add projects --key t --label 'open todos' \
+  --open 'query=trait:todo refs:{{id}}' --json
+perch views action rm todos --key d --json
 ```
 
 - `invoke` is a `POST /v1/invoke` command (`update`, `set`, `unset`,
@@ -240,7 +216,7 @@ open = { query = "trait:todo refs:{{id}}" }
   Create is `Space n`. Schema is `Space S`.
 
 Discover real command names with `rvn api` / `GET /v1/commands`. Do not
-invent trait or field names. After writing actions, `perch config check
+invent trait or field names. After CLI writes, `perch config check
 --json`. `valid` is true when only warnings remain (`data.warnings`).
 
 ## Config
@@ -248,6 +224,9 @@ invent trait or field names. After writing actions, `perch config check
 ```bash
 perch config path --json
 perch config check --json
+perch config pin t=todo --json
+perch config unpin t --json
+perch config after-create select --json
 ```
 
 Default path is `~/.config/perch/config.toml` (`--config` or `PERCH_CONFIG`
@@ -259,7 +238,7 @@ entries (empty or invalid names; reserved column names are always valid).
 It does not call Raven.
 
 After writes, run `perch config check --json`. If it fails, fix through the
-CLI; do not patch the TOML.
+CLI; never patch the TOML.
 
 ## Open
 
@@ -309,7 +288,7 @@ is not a terminal editor, so `auto` does not suspend the TUI.
 | `FILE_WRITE_ERROR` | Atomic write failed |
 | `CONFIRMATION_REQUIRED` | `views rm` while a layout still references the view; pass `--force` |
 | `COMMAND_NOT_FOUND` | Unknown subcommand |
-| `INVALID_INPUT` | Bad `--layout`, `--inputs`, `--panel`, `--from`, or `--scope` |
+| `INVALID_INPUT` | Bad `--layout`, `--inputs`, `--panel`, `--open`, `--create`, `--input`, `--from`, or `--scope` |
 | `INVALID_JSON` | `--from` JSON did not parse |
 | `SKILL_NOT_FOUND` | Unknown shipped skill name |
 | `SKILL_NOT_INSTALLED` | `skill remove` of a skill that is not installed |
@@ -342,13 +321,14 @@ that receipt are left alone.
 2. Discover real type/query/field/trait names with Raven if the user did not give them.
    Do not reuse example names from this skill unless they exist in the vault.
 3. `perch views add … --json` and `perch layouts add … --json`.
-4. If the user wants per-view hotkeys, append `[[views.<name>.actions]]`
-   tables (do not rewrite the rest of the file). Then `perch config check --json`.
+4. If the user wants per-view hotkeys, `perch views action add … --json`.
+   Pins: `perch config pin t=todo --json`. Then `perch config check --json`.
 5. `perch <target>` (or `perch open <target>`) only if the user wants the TUI.
 
 ## Safety
 
-- Do not `sed`, `awk`, or overwrite `config.toml`. Append action tables only.
+- Do not `sed`, `awk`, or overwrite `config.toml`. Never hand-edit TOML.
+  Use `perch views`, `perch layouts`, `perch views action`, and `perch config`.
 - Do not write to the Raven vault from Perch.
 - Do not assume `type:section` or any other type exists.
 - Do not create board or date views unless the user named a `group_by` field

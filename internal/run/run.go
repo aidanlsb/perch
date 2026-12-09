@@ -27,9 +27,11 @@ Usage:
   perch [flags]                         Launch the TUI
   perch <target> [args] [flags]         Launch the TUI at a target
   perch open <target> [args] [flags]    Same as perch <target>
-  perch views list|show|add|rm          Manage named views
+  perch views list|show|add|rm|action   Manage named views and per-view actions
   perch layouts list|show|add|rm        Manage named layouts
-  perch config path|check               Print the config path or validate it
+  perch config path|check|pin|unpin|after-create
+                                        Print the config path, validate it,
+                                        or write [create.keys] / after_create
   perch skill list|install|remove|doctor
                                         Manage the shipped agent skill
                                         (perch skills is an alias)
