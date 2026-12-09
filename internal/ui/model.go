@@ -273,7 +273,7 @@ func NewModel(opts Options) Model {
 	if cfg == nil {
 		cfg = &config.File{}
 	}
-	poll := opts.PollInterval
+	var poll time.Duration
 	switch {
 	case opts.PollInterval < 0:
 		poll = 0
