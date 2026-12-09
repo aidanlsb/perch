@@ -348,7 +348,33 @@ func (m Model) onMutateBatch(msg mutateMsg) (Model, tea.Cmd) {
 		if m.mut.dryRun {
 			return m.confirmDeleteBatch(msg.batch)
 		}
-		return m.finishBatch(msg, "trashed")
+		var ok []string
+		for _, it := range msg.batch {
+			if it.Err == nil {
+				ok = append(ok, it.ID)
+			}
+		}
+		m.rememberLastTrash(ok)
+		m, cmd := m.finishBatch(msg, "trashed")
+		failed := 0
+		for _, it := range msg.batch {
+			if it.Err != nil {
+				failed++
+			}
+		}
+		if failed == 0 && len(ok) > 0 {
+			status := trashAppliedStatus(ok)
+			m.status = status
+			m.pendingStatus = status
+			m.flash(toastOK, status)
+		}
+		return m, cmd
+	case mutRestore:
+		if m.mut.dryRun {
+			return m.confirmRestoreBatch(msg.batch)
+		}
+		m.lastTrash = nil
+		return m.finishBatch(msg, "restored")
 	case mutMove:
 		if m.mut.dryRun {
 			return m.confirmMoveBatch(msg.batch)
@@ -414,6 +440,24 @@ func (m Model) confirmDeleteBatch(items []batchItem) (Model, tea.Cmd) {
 		}
 	}
 	text := fmt.Sprintf("Move %d objects to trash? (%d backlinks) [enter/esc]", len(items), backlinks)
+	if len(fails) > 0 {
+		text += "\n" + strings.Join(fails, "\n")
+	}
+	return m.openConfirm(text)
+}
+
+func (m Model) confirmRestoreBatch(items []batchItem) (Model, tea.Cmd) {
+	m.mut.dryRun = false
+	var fails []string
+	ok := 0
+	for _, it := range items {
+		if it.Err != nil {
+			fails = append(fails, it.ID+": "+it.Err.Error())
+			continue
+		}
+		ok++
+	}
+	text := fmt.Sprintf("Restore %d objects from trash? [enter/esc]", ok)
 	if len(fails) > 0 {
 		text += "\n" + strings.Join(fails, "\n")
 	}

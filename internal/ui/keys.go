@@ -90,15 +90,17 @@ var Keymap = []Binding{
 	kf("browse", "s", "set / edit field or trait (selection if any)", []string{"s"}, cmdSet, "s set"),
 	kf("browse", "x", "toggle / cycle trait value (selection if any)", []string{"x"}, cmdTraitFast, "x"),
 	kf("browse", "H / L", "move board card(s) to previous / next column", []string{"H", "L"}, cmdBoardLeft, "H/L card"),
+	kf("browse", "u", "restore last trashed object (one-shot)", []string{"u"}, cmdRestoreLast, "u restore"),
 	k("browse", "space t", "type picker (schema types)", nil, cmdNone),
 	k("browse", "space d", "daily-note date picker", nil, cmdNone),
 	k("browse", "space q", "saved query picker", nil, cmdNone),
 	k("browse", "space v / space l", "views and layouts picker", nil, cmdNone),
 	kf("browse", "ctrl-p / space f", "fuzzy notes picker", []string{"ctrl+p"}, cmdNotesPicker, ""),
 	k("browse", "space s", "full-text content search", nil, cmdNone),
-	kf("browse", "space a", "actions (this view, then add trait / set field / move / delete)", nil, cmdNone, "space a"),
+	kf("browse", "space a", "actions (this view, then add trait / set field / move / delete / trash)", nil, cmdNone, "space a"),
 	k("browse", "space a a", "add a trait to the selected row", nil, cmdNone),
 	k("browse", "space a s", "set a field on the cursor object", nil, cmdNone),
+	k("browse", "space a t", "open trash listing", nil, cmdNone),
 	kf("browse", "space n", "new object (pinned types, n type picker)", nil, cmdNone, "space n"),
 	k("browse", "space S", "schema (add/rename type, field, trait)", nil, cmdNone),
 	k("browse", "space ,", "open config at the current view", nil, cmdNone),
@@ -151,6 +153,7 @@ var Keymap = []Binding{
 	kf("note", "enter", "follow link / open backlink", []string{"enter"}, cmdNoteEnter, "enter follow"),
 	kf("note", "[d / ]d", "previous / next daily note", nil, cmdNone, "[d ]d day"),
 	k("note", "s", "set / edit field", []string{"s"}, cmdSet),
+	k("note", "u", "restore last trashed object (one-shot)", []string{"u"}, cmdRestoreLast),
 	k("note", "e", "open in editor", []string{"e"}, cmdEditor),
 	k("note", "r", "refresh", []string{"r"}, cmdRefresh),
 	k("note", "space t", "type picker", nil, cmdNone),
@@ -176,6 +179,7 @@ var Keymap = []Binding{
 	kf("picker", "j/k / ctrl-n/p", "move", []string{"j", "k", "down", "up", "ctrl+n", "ctrl+p"}, cmdNone, "j/k"),
 	kf("picker", "enter", "open selection", []string{"enter"}, cmdNone, "enter"),
 	kf("picker", "e", "open note in editor (notes picker)", []string{"e"}, cmdNone, "e edit"),
+	kf("picker", "t", "open trash listing (actions picker)", []string{"t"}, cmdNone, "t trash"),
 	kf("picker", "esc", "close / previous step", []string{"esc"}, cmdNone, "esc"),
 
 	kf("daily", "h/l", "previous / next day", []string{"h", "l", "left", "right"}, cmdNone, "h/l day"),
@@ -202,6 +206,7 @@ var Keymap = []Binding{
 	kf("home", "s / /", "content search", []string{"s", "/", "slash", "alt+/"}, cmdSearchPicker, "s search"),
 	kf("home", ":", "run RQL", []string{":"}, cmdRQL, ": rql"),
 	kf("home", "a", "actions", []string{"a"}, cmdActionsPicker, "a actions"),
+	k("home", "u", "restore last trashed object (one-shot)", []string{"u"}, cmdRestoreLast),
 	kf("home", "space n", "new object", nil, cmdNone, "space n"),
 	k("home", "space S", "schema", nil, cmdNone),
 	k("home", ",", "edit config", []string{","}, cmdConfig),
@@ -460,7 +465,10 @@ func footerParts(m Model) []string {
 			return append(parts, chipOf("picker", "esc"))
 		}
 		if m.pickerKind == pickerActions {
-			return []string{chipOf("picker", "j/k / ctrl-n/p"), "a trait", "s set", chipOf("picker", "enter"), chipOf("picker", "esc")}
+			return []string{chipOf("picker", "j/k / ctrl-n/p"), "a trait", "s set", chipOf("picker", "t"), chipOf("picker", "enter"), chipOf("picker", "esc")}
+		}
+		if m.pickerKind == pickerTrash {
+			return []string{chipOf("picker", "j/k / ctrl-n/p"), "enter restore", chipOf("picker", "esc")}
 		}
 		if m.mut.optional && (m.pickerKind == pickerValues || m.pickerKind == pickerRefs) {
 			return append(parts, chipOf("mutate", "ctrl-d"), chipOf("picker", "esc"))

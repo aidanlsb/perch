@@ -43,7 +43,7 @@ func (m Model) openNavPicker() (Model, tea.Cmd) {
 		pickItem{Kind: pickerNav, Label: "content search", Sub: "full-text search", ID: "nav:search"},
 		pickItem{Kind: pickerNav, Label: "new", Sub: "create object, pinned types", ID: "nav:new"},
 		pickItem{Kind: pickerNav, Label: "schema", Sub: "add/rename type, field, trait", ID: "nav:schema"},
-		pickItem{Kind: pickerNav, Label: "actions", Sub: "this view, trait, set, move, delete", ID: "nav:actions"},
+		pickItem{Kind: pickerNav, Label: "actions", Sub: "this view, trait, set, move, delete, trash", ID: "nav:actions"},
 		pickItem{Kind: pickerNav, Label: "open config", Sub: "edit perch config", ID: "nav:config"},
 	)
 	m.pickerAll = items
@@ -275,6 +275,8 @@ func (m Model) confirmPicker() (Model, tea.Cmd) {
 	case pickerActions:
 		m.overlay = overlayNone
 		return m.runAction(it.ID)
+	case pickerTrash:
+		return m.startRestore(it.ID)
 	case pickerTypes:
 		m.overlay = overlayNone
 		return m.loadType(it.Type)
@@ -511,6 +513,8 @@ func (m Model) keysPicker(msg tea.KeyMsg) (Model, tea.Cmd) {
 			return m.runAction("add_trait")
 		case "s":
 			return m.runAction("set")
+		case "t":
+			return m.runAction("trash")
 		}
 	}
 	if text := typedText(msg); text != "" {

@@ -11,6 +11,7 @@
 │s                           set / edit field or trait (selection if any)      │
 │x                           toggle / cycle trait value (selection if any)     │
 │H / L                       move board card(s) to previous / next column      │
+│u                           restore last trashed object (one-shot)            │
 │space t                     type picker (schema types)                        │
 │space d                     daily-note date picker                            │
 │space q                     saved query picker                                │
@@ -18,7 +19,6 @@
 │ctrl-p / space f            fuzzy notes picker                                │
 │space s                     full-text content search                          │
 │space a                     actions (this view, then add trait / set field /  │
-│                            move / delete)                                    │
-│space a a                   add a trait to the selected row                   │
+│                            move / delete / trash)                            │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 j/k scroll  q / esc close                                                       

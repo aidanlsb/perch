@@ -6,7 +6,14 @@ func (m Model) pickerEscape() (Model, tea.Cmd) {
 	if m.mut.kind != mutNone && m.pickerKind != pickerNav {
 		return m.mutStepBack()
 	}
-	if m.fromNav && (m.pickerKind == pickerViews || m.pickerKind == pickerTypes || m.pickerKind == pickerQueries || m.pickerKind == pickerNotes || m.pickerKind == pickerSearch || m.pickerKind == pickerActions) {
+	if m.pickerKind == pickerTrash && m.mut.fromActions {
+		fromNav := m.fromNav
+		m.mut.fromActions = false
+		m2, cmd := m.openActionsPicker()
+		m2.fromNav = fromNav
+		return m2, cmd
+	}
+	if m.fromNav && (m.pickerKind == pickerViews || m.pickerKind == pickerTypes || m.pickerKind == pickerQueries || m.pickerKind == pickerNotes || m.pickerKind == pickerSearch || m.pickerKind == pickerActions || m.pickerKind == pickerTrash) {
 		m.fromNav = false
 		m.clearMut()
 		return m.openNavPicker()
@@ -136,7 +143,7 @@ func (m Model) mutStepBack() (Model, tea.Cmd) {
 			return m.openMutTypePicker()
 		}
 		return m.abortMut()
-	case mutMove, mutDelete, mutSaveQuery:
+	case mutMove, mutDelete, mutRestore, mutSaveQuery:
 		return m.abortMut()
 	case mutCustom:
 		if m.collectingActionInput() && m.mut.inputIdx > 0 {

@@ -50,7 +50,7 @@ Prefer the CLI. There is no sidebar. `--ascii` / `PERCH_ASCII=1` /
 navigation keys use `Space` as a leader: `Space h` Home, `Space t` types, `Space d`
 daily, `Space q` saved queries, `Space v` views/layouts, `Space f` notes
 (`ctrl-p` stays), `Space s` full-text search, `Space a` actions
-(view actions, then add trait / set field / move / delete),
+(view actions, then add trait / set field / move / delete / trash),
 `Space n` new object (pinned `[create.keys]`, `n` type picker),
 `Space S` schema (add/rename type, field, trait),
 `Space Space` the navigation menu. `,` / `Space ,` opens config at the
@@ -68,7 +68,9 @@ Pinned types are `[create.keys]` (e.g. `t = "todo"` → `Space n t`).
 `after_create` is `select` (default), `open`, or `edit`. With a non-empty selection those
 mutations (and `Space a` add trait / set field / move / reclassify / delete, and
 invoke actions) apply to every selected row after one confirmation;
-create and `open` actions stay single-target (cursor row). `x` on several traits uses the first item's toggled
+create and `open` actions stay single-target (cursor row). After delete, `u`
+restores the last trashed object (Raven `restore`, confirm). `Space a t` lists
+trash. `x` on several traits uses the first item's toggled
 value (bool: all true or all false; two-value enum: the other value;
 larger enums: one picker). Bare `q` quits from browse, Home, and note
 (`Space q` is still saved queries). `ctrl+c` always quits, even while a
@@ -228,7 +230,7 @@ perch views action rm todos --key d --json
   loop is `perch todos` then `d`), or `none`.
 - Reserved keys (`j`/`k`/`q`/`esc`/`Space`/`enter`/`tab`/`v`/`?`/`a`/`s`/…) are
   errors (`a`/`s` are Space a add-trait and set-field). Overriding `x`/`n`/`H`/`L`/… warns. `Space a` lists this
-  view's actions first, then add trait / set field / move / delete.
+  view's actions first, then add trait / set field / move / delete / trash.
   Create is `Space n`. Schema is `Space S`.
 
 Discover real command names with `rvn api` / `GET /v1/commands`. Do not

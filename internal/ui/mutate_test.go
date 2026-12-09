@@ -314,6 +314,25 @@ func handleMutInvoke(w http.ResponseWriter, req invokeCall) {
 	case "schema_rename_type", "schema_rename_field":
 		confirm, _ := req.Args["confirm"].(bool)
 		writeOK(w, map[string]any{"preview": !confirm, "total_changes": 2, "files_to_move": 1})
+	case "trash_list":
+		writeOK(w, map[string]any{
+			"items": []any{map[string]any{
+				"reference": "projects/a", "trash_path": ".trash/a.md",
+				"restore_path": "projects/a.md", "kind": "markdown",
+			}},
+			"total": 1, "trash_dir": ".trash", "deletion_behavior": "trash",
+		})
+	case "restore":
+		confirm, _ := req.Args["confirm"].(bool)
+		ref, _ := req.Args["reference"].(string)
+		out := map[string]any{
+			"preview": !confirm, "reference": ref,
+			"trash_path": ".trash/a.md", "restore_path": "projects/a.md", "kind": "markdown",
+		}
+		if confirm {
+			out["restored"] = "projects/a.md"
+		}
+		writeOK(w, out)
 	default:
 		writeErr(w, "NO", req.Command)
 	}
@@ -585,6 +604,12 @@ func TestDeletePreviewThenConfirm(t *testing.T) {
 	if log.last("delete").Args["dry-run"] != false {
 		t.Fatalf("apply args %+v", log.last("delete").Args)
 	}
+	if len(m.lastTrash) != 1 {
+		t.Fatalf("lastTrash %+v", m.lastTrash)
+	}
+	if !strings.Contains(m.status, "u restore") && !strings.Contains(m.toastText, "u restore") {
+		t.Fatalf("restore offer status=%q toast=%q", m.status, m.toastText)
+	}
 }
 
 func TestMovePreviewThenConfirm(t *testing.T) {
@@ -752,6 +777,7 @@ func TestActionsMenuOpens(t *testing.T) {
 	if len(m.pickerHit) < 4 {
 		t.Fatalf("actions %v", labelsOf(m.pickerHit))
 	}
+	sawTrash := false
 	for _, it := range m.pickerHit {
 		if strings.Contains(it.ID, "schema_") {
 			t.Fatalf("schema action still in Space a: %s", it.ID)
@@ -759,6 +785,12 @@ func TestActionsMenuOpens(t *testing.T) {
 		if it.ID == "capture" {
 			t.Fatal("capture still in Space a")
 		}
+		if it.ID == "trash" {
+			sawTrash = true
+		}
+	}
+	if !sawTrash {
+		t.Fatalf("trash missing from Space a: %v", labelsOf(m.pickerHit))
 	}
 }
 
@@ -965,6 +997,9 @@ func TestMultiDeleteUsesBulk(t *testing.T) {
 	got = log.last("delete")
 	if log.count("delete") != 2 || got.Args["confirm"] != true {
 		t.Fatalf("apply %+v calls %d", got.Args, log.count("delete"))
+	}
+	if len(m.lastTrash) != 2 {
+		t.Fatalf("lastTrash %+v", m.lastTrash)
 	}
 }
 
@@ -1268,5 +1303,67 @@ func TestTraitExistsAndInvalidLineStatus(t *testing.T) {
 	m, _ = m.update(mutateMsg{kind: mutTraitAdd, err: line})
 	if !strings.Contains(m.errMsg, "INVALID_LINE") || !strings.Contains(m.errMsg, "fenced") {
 		t.Fatalf("INVALID_LINE errMsg %q", m.errMsg)
+	}
+}
+
+func TestRestoreLastTrashUndo(t *testing.T) {
+	m, log := loadMutBrowse(t)
+	focusMain(&m)
+	m, _ = pressLeader(m, "a")
+	pickByID(&m, "delete")
+	m, cmd := m.update(key("enter"))
+	m = flushMut(t, m, cmd)
+	m, cmd = m.update(key("enter"))
+	m = flushMut(t, m, cmd)
+	if len(m.lastTrash) != 1 {
+		t.Fatalf("lastTrash %+v", m.lastTrash)
+	}
+	ref := m.lastTrash[0]
+	m, cmd = m.update(key("u"))
+	m = flushMut(t, m, cmd)
+	got := log.last("restore")
+	if got.Args["reference"] != ref || got.Args["confirm"] != true {
+		t.Fatalf("restore %+v", got.Args)
+	}
+	if len(m.lastTrash) != 0 {
+		t.Fatalf("one-shot lastTrash %+v", m.lastTrash)
+	}
+}
+
+func TestRestoreKeyEmpty(t *testing.T) {
+	m := loadBrowse(t)
+	m, _ = m.update(key("u"))
+	if m.status != "nothing to restore" {
+		t.Fatalf("status %q", m.status)
+	}
+}
+
+func TestTrashViewListsAndRestores(t *testing.T) {
+	m, log := loadMutBrowse(t)
+	m, _ = pressLeader(m, "a")
+	pickByID(&m, "trash")
+	m, cmd := m.update(key("enter"))
+	m = flushMut(t, m, cmd)
+	if m.overlay != overlayPicker || m.pickerKind != pickerTrash {
+		t.Fatalf("overlay=%v kind=%v status=%s", m.overlay, m.pickerKind, m.status)
+	}
+	if log.count("trash_list") != 1 {
+		t.Fatalf("trash_list calls %d", log.count("trash_list"))
+	}
+	pickByID(&m, "projects/a")
+	m, cmd = m.update(key("enter"))
+	m = flushMut(t, m, cmd)
+	if m.overlay != overlayConfirm {
+		t.Fatalf("preview overlay=%v status=%s", m.overlay, m.status)
+	}
+	got := log.last("restore")
+	if got.Args["reference"] != "projects/a" || got.Args["confirm"] != false {
+		t.Fatalf("preview restore %+v", got.Args)
+	}
+	m, cmd = m.update(key("enter"))
+	m = flushMut(t, m, cmd)
+	got = log.last("restore")
+	if log.count("restore") != 2 || got.Args["confirm"] != true {
+		t.Fatalf("apply restore %+v calls %d", got.Args, log.count("restore"))
 	}
 }
