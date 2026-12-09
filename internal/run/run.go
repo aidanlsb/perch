@@ -32,6 +32,7 @@ Usage:
   perch config path|check|pin|unpin|after-create
                                         Print the config path, validate it,
                                         or write [create.keys] / after_create
+                                        check --url / --vault talks to rvn api
   perch skill list|install|remove|doctor
                                         Manage the shipped agent skill
                                         (perch skills is an alias)

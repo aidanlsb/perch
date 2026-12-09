@@ -27,9 +27,9 @@ operate the TUI.
   `~/.config/perch/config.toml` or driving the TUI. Per-view actions go
   through `perch views action add|rm --json`. Pins are
   `perch config pin t=todo --json`. Then `perch config check --json`.
-- `perch config check --json` is structural only. It does not talk to a vault
-  and does not consult `GET /v1/schema`. It does check invoke names against
-  the known `rvn api` command surface, templates, and action keys.
+- `perch config check --json` is structural. Invoke names use the snapshot
+  catalog unless you pass `--url` (live `GET /v1/commands`, snapshot on
+  fetch failure) or `--vault` (live schema Validate + ValidateCommands).
 - Do not assume a vault schema. Type, query, field, and trait names in
   examples (`item`, `task`, `state`, `when`, `todo`) are not reserved.
   Discover names with `rvn schema --json` or `rvn query` if the user has
@@ -224,6 +224,8 @@ invent trait or field names. After CLI writes, `perch config check
 ```bash
 perch config path --json
 perch config check --json
+perch config check --url http://127.0.0.1:7438 --json
+perch config check --vault --url http://127.0.0.1:7438 --token "$RAVEN_API_TOKEN" --no-start --json
 perch config pin t=todo --json
 perch config unpin t --json
 perch config after-create select --json
@@ -235,7 +237,9 @@ list in `error.details.errors` (warnings in `data.warnings`). It validates
 kinds, `group_by`, layout trees, unknown view references, view actions
 (keys, templates, invoke vs open, known command names), and `fields`/`hide`
 entries (empty or invalid names; reserved column names are always valid).
-It does not call Raven.
+Without `--url`/`--vault` it does not call Raven. `--url` types invoke
+names against `GET /v1/commands` (snapshot fallback). `--vault` also runs
+live schema Validate and ValidateCommands.
 
 After writes, run `perch config check --json`. If it fails, fix through the
 CLI; never patch the TOML.

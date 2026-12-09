@@ -120,7 +120,7 @@ func peekCommand(args []string) (string, int) {
 
 func isGlobalBool(name string) bool {
 	switch name {
-	case "json", "force", "help", "h", "version", "no-start", "confirm", "installed", "ascii":
+	case "json", "force", "help", "h", "version", "no-start", "confirm", "installed", "ascii", "vault":
 		return true
 	default:
 		return false

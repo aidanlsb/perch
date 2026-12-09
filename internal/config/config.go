@@ -842,8 +842,8 @@ func (f *File) Validate(schema api.Schema) []string {
 }
 
 // ValidateCommands reports invoke names that are not in the live rvn api
-// command list (GET /v1/commands). perch config check uses KnownInvokeCommands
-// instead; this is the TUI path.
+// command list (GET /v1/commands). perch config check uses this when --url
+// or --vault supplies a live catalog, and KnownInvokeCommands as fallback.
 func (f *File) ValidateCommands(known map[string]struct{}) []string {
 	if f == nil || len(known) == 0 {
 		return nil
@@ -1093,6 +1093,12 @@ type Issue struct {
 
 // Check reads path and returns every structural problem. A missing file is valid.
 func Check(path string) []Issue {
+	return CheckKnown(path, KnownInvokeCommands)
+}
+
+// CheckKnown is Check using known invoke command ids (live GET /v1/commands
+// or KnownInvokeCommands as fallback).
+func CheckKnown(path string, known map[string]struct{}) []Issue {
 	path = strings.TrimSpace(path)
 	if path == "" {
 		return nil
@@ -1104,12 +1110,17 @@ func Check(path string) []Issue {
 		}
 		return []Issue{{Path: path, Message: err.Error()}}
 	}
-	return CheckSource(path, string(data))
+	return CheckSourceKnown(path, string(data), known)
 }
 
 // CheckSource validates src without writing. Decode/legacy failures are one
 // issue. After a successful decode it reports every view and layout problem.
 func CheckSource(path, src string) []Issue {
+	return CheckSourceKnown(path, src, KnownInvokeCommands)
+}
+
+// CheckSourceKnown is CheckSource typed against known command ids.
+func CheckSourceKnown(path, src string, known map[string]struct{}) []Issue {
 	lines := tableLines(src)
 	var probe struct {
 		Views   any `toml:"views"`
@@ -1148,6 +1159,9 @@ func CheckSource(path, src string) []Issue {
 	if decoded.Layouts == nil {
 		decoded.Layouts = map[string]Layout{}
 	}
+	if len(known) == 0 {
+		known = KnownInvokeCommands
+	}
 	var issues []Issue
 	for _, is := range afterCreateIssue("", decoded.AfterCreate) {
 		is.Line = firstLine(src, "after_create")
@@ -1180,7 +1194,7 @@ func CheckSource(path, src string) []Issue {
 			is.Path = path
 			issues = append(issues, is)
 		}
-		for _, is := range actionCommandIssues(name, raw, KnownInvokeCommands) {
+		for _, is := range actionCommandIssues(name, raw, known) {
 			is.Line = line
 			is.Path = path
 			issues = append(issues, is)
