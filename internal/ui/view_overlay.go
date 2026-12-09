@@ -222,6 +222,9 @@ func (m Model) viewCreateForm() string {
 	if m.form.typeName != "" {
 		title += " · " + m.form.typeName
 	}
+	if m.form.templateID != "" {
+		title += " · template " + m.form.templateID
+	}
 	maxRows := max(6, min(14, m.height-10))
 	off := m.form.off
 	if m.form.cursor >= off+maxRows {

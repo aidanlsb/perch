@@ -245,6 +245,9 @@ Pinned create shortcuts live under `[create.keys]` (single characters
 that are not already `Space n` bindings: `n` is the type picker). Example:
 `t = "todo"` so `Space n t` opens the todo form. If no keys are pinned,
 `Space n` still opens the which-key group (`Space n n` is the picker).
+`new` passes the type's declared `default_template` when the schema binds
+one; it does not pick among `templates` when no default is set. The create
+form shows that template id when bound.
 `after_create` is
 `select` (default), `open`, or `edit`, globally or per view. After
 create, matching visible views (same pane type name) overlay the new
@@ -494,7 +497,7 @@ the navigation menu (Home is the first item).
 | `ctrl-p` / `Space f` | Notes: fuzzy over the `objects` corpus (paginated, cached, background), plus Raven `search` after two characters |
 | `Space s` | Full-text content search (`POST /v1/invoke` command `search`) |
 | `Space a` | Actions: this view's config actions, then add trait (`a`), set field (`s`), move, reclassify, delete, trash (`t`) |
-| `Space n` | New object (every screen): pinned types from `[create.keys]`, `n` type picker. Always the which-key group, even with no pins. |
+| `Space n` | New object (every screen): pinned types from `[create.keys]`, `n` type picker. Always the which-key group, even with no pins. Applies the type's declared `default_template` when the schema binds one. |
 | `Space S` | Schema definition (every screen): `T`/`f`/`A` add type/field/trait, `r`/`F` rename type/field, `x`/`d`/`t` remove type/field/trait |
 | `/` | Fuzzy search in the current view; `n` / `N` next/previous hit |
 | `:` | Ad-hoc RQL |
