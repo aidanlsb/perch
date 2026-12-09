@@ -15,7 +15,6 @@ const (
 	mutSet               mutKind = "set"
 	mutTrait             mutKind = "trait"
 	mutNew               mutKind = "new"
-	mutCapture           mutKind = "capture"
 	mutMove              mutKind = "move"
 	mutReclassify        mutKind = "reclassify"
 	mutDelete            mutKind = "delete"
@@ -52,7 +51,6 @@ const (
 	stepRequired    mutStep = "required"
 	stepTrait       mutStep = "trait"
 	stepTraitType   mutStep = "trait-type"
-	stepText        mutStep = "text"
 	stepDest        mutStep = "dest"
 )
 
@@ -82,7 +80,6 @@ type mutState struct {
 	confirmText   string
 	promptLabel   string
 	promptBuf     string
-	captureTo     string
 	name          string
 	nameField     string
 	defaultPath   string
@@ -222,8 +219,6 @@ func (m Model) commitPrompt() (Model, tea.Cmd) {
 			return m.commitFormField(val)
 		}
 		return m, nil
-	case mutCapture:
-		return m.invokeAdd(val, m.mut.captureTo)
 	case mutMove:
 		m.mut.dest = val
 		m.mut.dryRun = true

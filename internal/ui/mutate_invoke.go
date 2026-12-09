@@ -96,16 +96,6 @@ func (m Model) invokeNew(typeName, title string, fields map[string]any) (Model, 
 	})
 }
 
-func (m Model) invokeAdd(text, to string) (Model, tea.Cmd) {
-	m.overlay = overlayNone
-	m.loading = true
-	m.mut.kind = mutCapture
-	c := m.client
-	return m, runMut(c, mutCapture, func(ctx context.Context) (any, error) {
-		return c.AddCapture(ctx, text, to)
-	})
-}
-
 func (m Model) invokeDelete() (Model, tea.Cmd) {
 	m.overlay = overlayNone
 	m.loading = true

@@ -264,14 +264,14 @@ func TestActionsEscReturnsToActions(t *testing.T) {
 	m := loadBrowse(t)
 	m, _ = pressLeader(m, "a")
 	for i, it := range m.pickerHit {
-		if it.ID == "capture" {
+		if it.ID == "move" {
 			m.pickerCur = i
 			break
 		}
 	}
 	m, _ = m.update(key("enter"))
 	if m.overlay != overlayPrompt {
-		t.Fatalf("capture prompt %v", m.overlay)
+		t.Fatalf("move prompt %v", m.overlay)
 	}
 	if !m.mut.fromActions {
 		t.Fatal("fromActions")

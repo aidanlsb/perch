@@ -96,7 +96,7 @@ var Keymap = []Binding{
 	k("browse", "space v / space l", "views and layouts picker", nil, cmdNone),
 	kf("browse", "ctrl-p / space f", "fuzzy notes picker", []string{"ctrl+p"}, cmdNotesPicker, ""),
 	k("browse", "space s", "full-text content search", nil, cmdNone),
-	kf("browse", "space a", "actions (this view, then add trait / set field / capture / move / delete)", nil, cmdNone, "space a"),
+	kf("browse", "space a", "actions (this view, then add trait / set field / move / delete)", nil, cmdNone, "space a"),
 	k("browse", "space a a", "add a trait to the selected row", nil, cmdNone),
 	k("browse", "space a s", "set a field on the cursor object", nil, cmdNone),
 	kf("browse", "space n", "new object (pinned types, n type picker)", nil, cmdNone, "space n"),

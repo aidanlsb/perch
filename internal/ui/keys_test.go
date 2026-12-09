@@ -46,7 +46,7 @@ func TestHelpUsesFullWidthAndWraps(t *testing.T) {
 	m.width, m.height = 120, 40
 	m, _ = m.update(key("?"))
 	plain := ansi.Strip(m.View())
-	if !strings.Contains(plain, "capture /") || !strings.Contains(plain, "move / delete") {
+	if !strings.Contains(plain, "set field") || !strings.Contains(plain, "delete") {
 		t.Fatalf("long help line should wrap, not cap at 80:\n%s", plain)
 	}
 	if strings.Contains(plain, "set field / …") {
@@ -96,7 +96,7 @@ func TestKeymapHelpRenders(t *testing.T) {
 			t.Fatalf("help missing %q in %s", want, out)
 		}
 	}
-	for _, old := range []string{"ctrl-b", "ctrl-e", "space st", "space sd", "space sg", "space c"} {
+	for _, old := range []string{"ctrl-b", "ctrl-e", "space st", "space sd", "space sg", "space c", "capture"} {
 		if strings.Contains(out, old) {
 			t.Fatalf("help still lists removed key %q", old)
 		}
