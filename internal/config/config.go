@@ -482,7 +482,7 @@ func (p Panel) normalize() (Panel, error) {
 			return p, fmt.Errorf("view panel cannot set inputs (set them on the view)")
 		}
 		if !p.isZero() {
-			ov, err := p.Present.normalizeOverlay()
+			ov, err := p.normalizeOverlay()
 			if err != nil {
 				return p, err
 			}

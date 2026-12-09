@@ -136,7 +136,7 @@ func TestParseSortAndDesc(t *testing.T) {
 	sorted := SortObjects(sampleProjects(), "due desc")
 	order := ids(sorted)
 	ia, ib, ic := indexOf(order, "a"), indexOf(order, "b"), indexOf(order, "c")
-	if ia < 0 || !(ia < ib && ib < ic) {
+	if ia < 0 || ia >= ib || ib >= ic {
 		t.Fatalf("due desc want a then b then c, got %+v", order)
 	}
 	asc := SortObjects(sampleProjects(), "due")
