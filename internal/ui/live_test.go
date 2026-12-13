@@ -18,17 +18,20 @@ import (
 )
 
 type liveFake struct {
-	mu       sync.Mutex
-	gen      string
-	counter  int64
-	items    []map[string]any
-	reads    map[string]string
-	types    map[string]any
-	schemaN  int
-	queryN   int
-	readN    int
-	revN     int
-	failPoll bool
+	mu        sync.Mutex
+	gen       string
+	counter   int64
+	items     []map[string]any
+	reads     map[string]string
+	types     map[string]any
+	schemaN   int
+	queryN    int
+	readN     int
+	revN      int
+	failPoll  bool
+	refreshes []string
+	statsN    int
+	objectsN  int
 }
 
 func newLiveFake() *liveFake {
@@ -87,12 +90,22 @@ func (f *liveFake) handler() http.Handler {
 			}
 			_ = json.Unmarshal(body, &req)
 			switch req.Command {
+			case "query", "objects", "vault_stats":
+				if req.Args["no-refresh"] != true {
+					f.refreshes = append(f.refreshes, req.Command)
+				}
+			}
+			switch req.Command {
 			case "query_saved_list":
 				writeJSON(w, map[string]any{"ok": true, "data": map[string]any{"queries": []any{}}})
 			case "objects":
+				f.objectsN++
 				writeJSON(w, map[string]any{"ok": true, "data": map[string]any{
 					"items": []any{}, "total": 0, "returned": 0, "offset": 0, "has_more": false,
 				}})
+			case "vault_stats":
+				f.statsN++
+				writeJSON(w, map[string]any{"ok": true, "data": map[string]any{"object_count": len(f.items)}})
 			case "query":
 				f.queryN++
 				q, _ := req.Args["query_string"].(string)
@@ -245,6 +258,42 @@ func TestLiveCounterPreservesSelectionByID(t *testing.T) {
 	}
 }
 
+func TestBrowseRefreshesOnceUntilManualRefreshOrRebuild(t *testing.T) {
+	f := newLiveFake()
+	m, _ := startLive(t, f)
+	m, cmd := m.loadType("project")
+	m = execCmds(t, m, cmd)
+	m, cmd = m.update(revisionMsg{rev: &api.Revision{Generation: f.gen, Counter: 2}})
+	m = execCmds(t, m, cmd)
+	if f.queryN != 3 || f.objectsN != 1 || f.statsN != 1 || strings.Join(f.refreshes, ",") != "query" {
+		t.Fatalf("queries=%d objects=%d stats=%d refreshes=%v", f.queryN, f.objectsN, f.statsN, f.refreshes)
+	}
+	m, cmd = m.refresh()
+	m = execCmds(t, m, cmd)
+	if f.queryN != 4 || len(f.refreshes) != 2 || f.statsN != 2 {
+		t.Fatalf("manual refresh: queries=%d stats=%d refreshes=%v", f.queryN, f.statsN, f.refreshes)
+	}
+	f.setRevision("gen-b", 0)
+	m, cmd = m.update(revisionMsg{rev: &api.Revision{Generation: "gen-b"}})
+	m = execCmds(t, m, cmd)
+	if len(f.refreshes) != 3 || f.objectsN != 2 || f.statsN != 3 || !m.corpusDone {
+		t.Fatalf("rebuild: refreshes=%v objects=%d stats=%d", f.refreshes, f.objectsN, f.statsN)
+	}
+}
+
+func TestHomeFirstPageRefreshesBeforeViewSwitch(t *testing.T) {
+	f := newLiveFake()
+	srv := httptest.NewServer(f.handler())
+	t.Cleanup(srv.Close)
+	m := NewModel(Options{Client: api.NewClient(srv.URL, "t"), PollInterval: -1})
+	m = execCmds(t, m, m.Init())
+	m, cmd := m.loadType("project")
+	m = execCmds(t, m, cmd)
+	if !m.corpusDone || f.objectsN != 1 || f.statsN != 1 || f.queryN != 1 || strings.Join(f.refreshes, ",") != "objects" {
+		t.Fatalf("queries=%d objects=%d stats=%d refreshes=%v", f.queryN, f.objectsN, f.statsN, f.refreshes)
+	}
+}
+
 func TestLiveGenerationDropsCacheAndRefetchesSchema(t *testing.T) {
 	f := newLiveFake()
 	m, _ := startLive(t, f)
@@ -369,14 +418,17 @@ func TestLiveNotePreservesScroll(t *testing.T) {
 	}
 	m.noteScroll = 4
 	reads := f.readN
+	f.mu.Lock()
+	f.reads[m.note.ObjectID] = "# Updated\n"
+	f.mu.Unlock()
 	f.setRevision("gen-a", 4)
 	m, cmd = m.update(revisionMsg{rev: &api.Revision{Generation: "gen-a", Counter: 4}})
 	m = execCmds(t, m, cmd)
 	if m.noteScroll != 4 {
 		t.Fatalf("scroll %d", m.noteScroll)
 	}
-	if f.readN <= reads {
-		t.Fatal("expected note refetch")
+	if f.readN <= reads || m.note.Content != "# Updated\n" {
+		t.Fatal("expected updated note above the refetched view")
 	}
 }
 

@@ -243,7 +243,7 @@ func (m Model) historyGo(delta int) (Model, tea.Cmd) {
 			m.hist = append([]histFrame{{Screen: kindHome}}, m.hist...)
 			m.histPtr = 0
 			m.applyHome()
-			return m, m.ensureCorpus()
+			return m.ensureCorpus()
 		}
 		return m, nil
 	}
@@ -261,20 +261,20 @@ func (m Model) goHome() (Model, tea.Cmd) {
 	m.fromNav = false
 	if m.screen == kindHome {
 		m.status = "home"
-		return m, m.ensureCorpus()
+		return m.ensureCorpus()
 	}
 	m.beginNav()
 	m.applyHome()
 	m.commitNav()
-	return m, m.ensureCorpus()
+	return m.ensureCorpus()
 }
 
-func (m Model) ensureCorpus() tea.Cmd {
+func (m Model) ensureCorpus() (Model, tea.Cmd) {
 	if m.corpusDone || m.corpusLoading {
-		return nil
+		return m, nil
 	}
 	m.corpusLoading = true
-	return m.corpusCmd()
+	return m, m.corpusCmd()
 }
 
 func cloneViewState(p *viewState) *viewState {

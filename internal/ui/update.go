@@ -118,12 +118,15 @@ func (m Model) onSchema(msg schemaMsg) (Model, tea.Cmd) {
 			m.status = "config: " + m.cfgWarnings[0]
 		}
 	}
+	// Let the first view (or Home's first objects page) refresh Raven
+	// before requesting background stats against the same index.
+	var cmd tea.Cmd
 	if m.open != "" {
-		m, cmd := m.openNamed(m.open)
-		return m, batchCmds([]tea.Cmd{cmd, m.pollCmd(), fetchVaultStats(m.client)})
+		m, cmd = m.openNamed(m.open)
+	} else {
+		m, cmd = m.openInitial()
 	}
-	m, cmd := m.openInitial()
-	return m, batchCmds([]tea.Cmd{cmd, m.pollCmd(), fetchVaultStats(m.client)})
+	return m, batchCmds([]tea.Cmd{cmd, m.pollCmd()})
 }
 
 func (m Model) onVaultStats(msg vaultStatsMsg) (Model, tea.Cmd) {
@@ -140,7 +143,7 @@ func (m Model) onVaultStats(msg vaultStatsMsg) (Model, tea.Cmd) {
 func (m Model) openNamed(name string) (Model, tea.Cmd) {
 	m.seedHomeUnder()
 	if name == kindHome {
-		return m, m.ensureCorpus()
+		return m.ensureCorpus()
 	}
 	if m.cfg != nil {
 		if _, ok := m.cfg.Views[name]; ok {
@@ -177,7 +180,7 @@ func (m Model) openInitial() (Model, tea.Cmd) {
 			return m.loadNamedView(names[0])
 		}
 	}
-	return m, m.ensureCorpus()
+	return m.ensureCorpus()
 }
 
 func (m Model) isEmpty() bool {
@@ -215,10 +218,15 @@ func (m Model) prefetchCmd() tea.Cmd {
 }
 
 func (m Model) onObjects(msg objectsMsg) (Model, tea.Cmd) {
+	var stats tea.Cmd
+	if m.needPrefetch {
+		m.needPrefetch = false
+		stats = fetchVaultStats(m.client)
+	}
 	if msg.fallback || (msg.err != nil && len(msg.objects) == 0) {
 		m.corpusDone = true
 		m.corpusLoading = false
-		return m, m.prefetchCmd()
+		return m, batchCmds([]tea.Cmd{stats, m.prefetchCmd()})
 	}
 	m.mergeNotes(msg.objects)
 	m.refreshTraitTitles()
@@ -227,11 +235,11 @@ func (m Model) onObjects(msg objectsMsg) (Model, tea.Cmd) {
 		m.refilterPicker()
 	}
 	if msg.hasMore && msg.nextOffset > msg.offset {
-		return m, fetchObjectsPage(m.client, msg.nextOffset, objectsPageSize)
+		return m, batchCmds([]tea.Cmd{stats, fetchObjectsPage(m.client, msg.nextOffset, objectsPageSize)})
 	}
 	m.corpusDone = true
 	m.corpusLoading = false
-	return m, nil
+	return m, stats
 }
 
 func (m Model) onPrefetch(msg prefetchMsg) (Model, tea.Cmd) {
@@ -337,10 +345,9 @@ func (m Model) onQuery(msg queryMsg) (Model, tea.Cmd) {
 	}
 	if m.needPrefetch {
 		m.needPrefetch = false
-		m.corpusLoading = true
-		if c := m.corpusCmd(); c != nil {
-			cmds = append(cmds, c)
-		}
+		var corpus tea.Cmd
+		m, corpus = m.ensureCorpus()
+		cmds = append(cmds, fetchVaultStats(m.client), corpus)
 	}
 	if p.bind == "" {
 		m2, bound := m.refreshBoundOpts(p.id, keep, live)
@@ -489,32 +496,11 @@ func (m Model) refresh() (Model, tea.Cmd) {
 			m.status = "config error; keeping last good"
 		}
 	}
-	if m.screen == kindNote && m.note != nil {
-		if m.readCache != nil {
-			delete(m.readCache, m.note.ObjectID)
-		}
-		gen := m.nextGen()
-		m.loading = true
-		return m, batchCmds([]tea.Cmd{fetchStartup(m.client, true), fetchRead(m.client, gen, m.note.ObjectID, "note")})
-	}
-	if len(m.panes) == 0 {
-		return m, fetchStartup(m.client, true)
-	}
+	// reloadFromSchema already refetches the note and visible panes,
+	// including bound panels once their driving selections are known.
+	m.client = m.client.WithIndexSession()
 	m.dropQueryCache()
-	var cmds []tea.Cmd
-	cmds = append(cmds, fetchStartup(m.client, true))
-	for _, p := range m.panes {
-		sel := ""
-		if p.bind != "" {
-			if d := m.viewByID(p.bind); d != nil {
-				sel = d.selectedID()
-			}
-		}
-		var cmd tea.Cmd
-		m, cmd = m.startPaneQuery(p, sel)
-		cmds = append(cmds, cmd)
-	}
-	return m, batchCmds(cmds)
+	return m, fetchStartup(m.client, true)
 }
 
 func (m *Model) applySession(sess *api.Session) {

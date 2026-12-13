@@ -288,7 +288,7 @@ func NewModel(opts Options) Model {
 		cfgASCII = cfg.ASCII
 	}
 	return Model{
-		client:          opts.Client,
+		client:          opts.Client.WithIndexSession(),
 		cfg:             cfg,
 		cfgPath:         opts.ConfigPath,
 		vaultPath:       opts.VaultPath,

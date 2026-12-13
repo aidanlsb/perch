@@ -683,7 +683,16 @@ hardcode vault field, type, or trait names. `r` refresh re-fetches schema.
 
 Query, `read`, and `objects` rows are cached in memory. The notes picker is
 backed by paginated `objects` loaded in the background. Older `rvn` without
-`objects` falls back to per-type query prefetch. Daily notes use Raven's
+`objects` falls back to per-type query prefetch.
+
+The first view query (or the first `objects` page on Home) lets Raven
+check the vault for changes. Subsequent views, picker pages, and vault
+stats use `no-refresh` to read the index maintained by the API's file
+watcher. Switching views still runs the query. If a file change hasn't
+shown up, press `r` to repeat the initial check and reload visible panels.
+Perch also repeats the check when the index generation changes.
+
+Daily notes use Raven's
 `date` hub, then `daily` to create a missing note. The picker anchors
 "today" on `session.daily.today_id` when present. Perch never guesses a
 type or directory. After an applied mutation it refetches visible panes

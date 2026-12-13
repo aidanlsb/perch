@@ -189,11 +189,7 @@ func (m Model) openNotesPicker() (Model, tea.Cmd) {
 	m.pickerCur = 0
 	m.rebuildNotePicks()
 	m.refilterPicker()
-	if !m.corpusDone && !m.corpusLoading {
-		m.corpusLoading = true
-		return m, m.corpusCmd()
-	}
-	return m, nil
+	return m.ensureCorpus()
 }
 
 func (m *Model) rebuildNotePicks() {

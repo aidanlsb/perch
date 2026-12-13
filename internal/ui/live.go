@@ -108,6 +108,7 @@ func (m Model) onDebounce(msg debounceMsg) (Model, tea.Cmd) {
 }
 
 func (m *Model) dropCaches() {
+	m.client = m.client.WithIndexSession()
 	m.dropQueryCache()
 	m.readCache = map[string]*api.ReadResult{}
 	m.noteIndex = map[string]api.Object{}
@@ -180,14 +181,6 @@ func (m *Model) restoreLiveChrome(s liveChrome) {
 func (m Model) liveRefetch(keep bool) (Model, tea.Cmd) {
 	snap := m.snapshotLiveChrome()
 	var cmds []tea.Cmd
-	if m.screen == kindNote && m.note != nil && m.note.ObjectID != "" {
-		id := m.note.ObjectID
-		if m.readCache != nil {
-			delete(m.readCache, id)
-		}
-		gen := m.nextGen()
-		cmds = append(cmds, fetchReadFull(m.client, gen, id, "note", keep, true))
-	}
 	if m.previewOn && m.previewID != "" {
 		if m.readCache != nil {
 			delete(m.readCache, m.previewID)
@@ -206,6 +199,14 @@ func (m Model) liveRefetch(keep bool) (Model, tea.Cmd) {
 		var cmd tea.Cmd
 		m, cmd = m.queryPane(p, "", keep, true)
 		cmds = append(cmds, cmd)
+	}
+	// Pane queries advance m.gen. Allocate the note generation last so
+	// onRead accepts this result even with a view behind the note.
+	if m.screen == kindNote && m.note != nil && m.note.ObjectID != "" {
+		id := m.note.ObjectID
+		delete(m.readCache, id)
+		gen := m.nextGen()
+		cmds = append(cmds, fetchReadFull(m.client, gen, id, "note", keep, true))
 	}
 	m.restoreLiveChrome(snap)
 	return m, batchCmds(cmds)
@@ -264,5 +265,14 @@ func (m Model) reloadFromSchema(msg schemaMsg) (Model, tea.Cmd) {
 	}
 	m, cmd := m.liveRefetch(false)
 	m.restoreLiveChrome(snap)
+	if m.needPrefetch {
+		// The first result after an index rebuild will also request stats.
+		if len(m.panes) == 0 {
+			var corpus tea.Cmd
+			m, corpus = m.ensureCorpus()
+			cmd = batchCmds([]tea.Cmd{cmd, corpus})
+		}
+		return m, cmd
+	}
 	return m, batchCmds([]tea.Cmd{cmd, fetchVaultStats(m.client)})
 }

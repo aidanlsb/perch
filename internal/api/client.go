@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -79,6 +80,45 @@ type Client struct {
 	Token      string
 	HTTPClient *http.Client
 	UserAgent  string
+	index      *indexSession
+}
+
+// An indexSession lets concurrent panes share the first Raven freshness
+// check. After that, the API's vault watcher maintains the index.
+type indexSession struct {
+	mu    sync.Mutex
+	ready bool
+}
+
+// WithIndexSession starts a new browsing session without changing the
+// original client or any requests still running against the old index.
+func (c *Client) WithIndexSession() *Client {
+	if c == nil {
+		return nil
+	}
+	next := *c
+	next.index = &indexSession{}
+	return &next
+}
+
+// invokeIndexed takes a new args map owned by the caller. Only the initial
+// read runs under the lock. A failed request leaves the next read eligible
+// to refresh, including the per-type fallback on servers without objects.
+func (c *Client) invokeIndexed(ctx context.Context, command string, args map[string]any) (*Envelope, error) {
+	s := c.index
+	if s == nil {
+		return c.Invoke(ctx, command, args)
+	}
+	s.mu.Lock()
+	if s.ready {
+		s.mu.Unlock()
+		args["no-refresh"] = true
+		return c.Invoke(ctx, command, args)
+	}
+	defer s.mu.Unlock()
+	env, err := c.Invoke(ctx, command, args)
+	s.ready = err == nil && env.OK
+	return env, err
 }
 
 // NewClient returns a client for a loopback Raven API.
@@ -193,7 +233,7 @@ func (c *Client) QueryInputs(ctx context.Context, queryString string, limit, off
 		}
 		args["inputs"] = in
 	}
-	env, err := c.Invoke(ctx, "query", args)
+	env, err := c.invokeIndexed(ctx, "query", args)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -216,7 +256,7 @@ func (c *Client) Objects(ctx context.Context, limit, offset int) (*ObjectsResult
 	if offset > 0 {
 		args["offset"] = offset
 	}
-	env, err := c.Invoke(ctx, "objects", args)
+	env, err := c.invokeIndexed(ctx, "objects", args)
 	if err != nil {
 		return nil, err
 	}
@@ -289,7 +329,7 @@ func (c *Client) Search(ctx context.Context, query string, limit int) (*SearchRe
 
 // VaultStats runs the vault_stats command (index file/object/trait/ref counts).
 func (c *Client) VaultStats(ctx context.Context) (*VaultStats, error) {
-	env, err := c.Invoke(ctx, "vault_stats", nil)
+	env, err := c.invokeIndexed(ctx, "vault_stats", map[string]any{})
 	if err != nil {
 		return nil, err
 	}
