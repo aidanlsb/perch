@@ -1021,7 +1021,7 @@ type = "item"
 kind = "list"
 sort = "when sideways"
 `))
-	if err == nil || !strings.Contains(err.Error(), "sort direction") {
+	if err == nil || !strings.Contains(err.Error(), `sort key "when sideways"`) {
 		t.Fatalf("%v", err)
 	}
 	_, err = Load(writeTOML(t, `

@@ -2,6 +2,7 @@ package group
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -176,74 +177,124 @@ func parseDate(s string) (time.Time, bool) {
 	return time.Time{}, false
 }
 
-// ParseSort reads `when`, `when asc`, or `when desc`. Empty s is unsorted
-// (title/id). Direction defaults to asc.
-func ParseSort(s string) (field string, desc bool, err error) {
-	s = strings.TrimSpace(s)
-	if s == "" {
-		return "", false, nil
-	}
-	parts := strings.Fields(s)
-	switch len(parts) {
-	case 1:
-		return parts[0], false, nil
-	case 2:
-		dir := strings.ToLower(parts[1])
-		switch dir {
-		case "asc":
-			return parts[0], false, nil
-		case "desc":
-			return parts[0], true, nil
-		default:
-			return "", false, fmt.Errorf("sort direction must be asc or desc, got %q", parts[1])
-		}
-	default:
-		return "", false, fmt.Errorf("sort is \"field\" or \"field desc\", got %q", s)
-	}
+type SortTerm struct {
+	Field string
+	Desc  bool
+	Order []string
 }
 
-// CanonicalSort is `field` (asc) or `field desc`. Empty stays empty.
+// ParseSort reads comma-separated keys, each with an optional direction or value order.
+func ParseSort(s string) ([]SortTerm, error) {
+	if strings.TrimSpace(s) == "" {
+		return nil, nil
+	}
+	var terms []SortTerm
+	for _, clause := range strings.Split(s, ",") {
+		parts := strings.Fields(clause)
+		if len(parts) == 0 {
+			return nil, fmt.Errorf("sort contains an empty key")
+		}
+		term := SortTerm{Field: parts[0]}
+		if len(parts) > 1 {
+			switch dir := strings.ToLower(parts[1]); {
+			case len(parts) == 2 && (dir == "asc" || dir == "desc"):
+				term.Desc = dir == "desc"
+			case len(parts) >= 3 && dir == "order":
+				for _, value := range parts[2:] {
+					value = strings.ToLower(value)
+					if slices.Contains(term.Order, value) {
+						return nil, fmt.Errorf("sort key %q repeats value %q", term.Field, value)
+					}
+					term.Order = append(term.Order, value)
+				}
+			default:
+				return nil, fmt.Errorf("sort key %q must use asc, desc, or order followed by values", clause)
+			}
+		}
+		terms = append(terms, term)
+	}
+	return terms, nil
+}
+
 func CanonicalSort(s string) (string, error) {
-	field, desc, err := ParseSort(s)
+	terms, err := ParseSort(s)
 	if err != nil {
 		return "", err
 	}
-	if field == "" {
-		return "", nil
+	keys := make([]string, 0, len(terms))
+	for _, term := range terms {
+		key := term.Field
+		if term.Desc {
+			key += " desc"
+		} else if len(term.Order) > 0 {
+			key += " order " + strings.Join(term.Order, " ")
+		}
+		keys = append(keys, key)
 	}
-	if desc {
-		return field + " desc", nil
-	}
-	return field, nil
+	return strings.Join(keys, ", "), nil
 }
 
-// SortObjects sorts a copy of objects by a field. `field` may be `when desc`.
-// Empty field sorts by title/id. Ties break on id ascending. Rows with no value
-// for a projection sort last in either direction.
-func SortObjects(objects []api.Object, field string) []api.Object {
-	name, desc, err := ParseSort(field)
+// SortObjects sorts a copy of the loaded rows by each key in turn.
+func SortObjects(objects []api.Object, spec string) []api.Object {
+	terms, err := ParseSort(spec)
 	if err != nil {
-		name, desc = field, false
+		terms = []SortTerm{{Field: spec}}
+	}
+	if len(terms) == 0 {
+		terms = []SortTerm{{Field: "id"}}
 	}
 	out := append([]api.Object(nil), objects...)
 	sort.SliceStable(out, func(i, j int) bool {
-		if mi, mj := missingProjected(out[i], name), missingProjected(out[j], name); mi != mj {
-			return mj
-		}
-		a := sortKey(out[i], name)
-		b := sortKey(out[j], name)
-		if a == b {
-			if desc {
-				return out[i].ID > out[j].ID
+		a, b := out[i], out[j]
+		for _, term := range terms {
+			if cmp := compareSortTerm(a, b, term); cmp != 0 {
+				return cmp < 0
 			}
-			return out[i].ID < out[j].ID
 		}
-		if desc {
-			return a > b
+		if len(terms) == 1 && terms[0].Desc {
+			return a.ID > b.ID
 		}
-		return a < b
+		return a.ID < b.ID
 	})
 	return out
+}
+
+func compareSortTerm(a, b api.Object, term SortTerm) int {
+	ma, mb := missingProjected(a, term.Field), missingProjected(b, term.Field)
+	var va, vb string
+	if len(term.Order) > 0 {
+		va = strings.ToLower(api.ScalarString(a.Value(term.Field)))
+		vb = strings.ToLower(api.ScalarString(b.Value(term.Field)))
+		ma, mb = va == "", vb == ""
+	}
+	if ma && mb {
+		return 0
+	}
+	if ma {
+		return 1
+	}
+	if mb {
+		return -1
+	}
+	if len(term.Order) > 0 {
+		ra, rb := valueRank(term.Order, va), valueRank(term.Order, vb)
+		if ra != rb {
+			return ra - rb
+		}
+		return strings.Compare(va, vb)
+	}
+	va, vb = sortKey(a, term.Field), sortKey(b, term.Field)
+	if term.Desc {
+		return strings.Compare(vb, va)
+	}
+	return strings.Compare(va, vb)
+}
+
+func valueRank(order []string, value string) int {
+	if i := slices.Index(order, value); i >= 0 {
+		return i
+	}
+	return len(order)
 }
 
 func missingProjected(o api.Object, name string) bool {

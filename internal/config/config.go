@@ -1089,8 +1089,10 @@ func validateView(prefix string, v View, schema api.Schema) []string {
 		}
 	}
 	check("group_by", spec.GroupBy)
-	sortField, _, _ := group.ParseSort(spec.Sort)
-	check("sort", sortField)
+	sortTerms, _ := group.ParseSort(spec.Sort)
+	for _, term := range sortTerms {
+		check("sort", term.Field)
+	}
 	for _, field := range spec.Fields {
 		field = strings.TrimSpace(field)
 		if field == "" {

@@ -2,23 +2,23 @@
 aidan  /vaults/aidan                                                            
 0 objects · 3 types · 0 traits · 2 saved queries                                
 daily 2026-10-28 will be created on open                                        
-╭─ ▸ views & layouts ·… ─╮╭─ types · 3 ────────────╮╭─ saved queries · 2 ────╮  
-│▸ open type proj… [list]││▸ person 0       [type] ││▸ need args x ·… [query]│  
-│  people type pe… [list]││  project 0      [type] ││  open type:pro… [query]│  
-│  projects      [board] ││  section 0      [type] ││                        │  
-│  week type proj… [date]││                        ││                        │  
-│                        ││                        ││                        │  
-│                        ││                        ││                        │  
-│                        ││                        ││                        │  
-│                        ││                        ││                        │  
-│                        ││                        ││                        │  
-│                        ││                        ││                        │  
-│                        ││                        ││                        │  
-│                        ││                        ││                        │  
-│                        ││                        ││                        │  
-│                        ││                        ││                        │  
-│                        ││                        ││                        │  
-│                        ││                        ││                        │  
-│                        ││                        ││                        │  
-╰────────────────────────╯╰────────────────────────╯╰────────────────────────╯  
-h/l  jk  enter  d today  f find  s search  : rql  space n  a actions  ? help    
+╭─ ▸ views & layouts · 4 ──────────────╮╭─ types · 3 ──────────────────────────╮
+│▸ open type project            [list] ││▸ person 0                     [type] │
+│  people type person           [list] ││  project 0                    [type] │
+│  projects type project       [board] ││  section 0                    [type] │
+│  week type project            [date] ││                                      │
+│                                      ││                                      │
+│                                      ││                                      │
+│                                      ││                                      │
+│                                      ││                                      │
+│                                      ││                                      │
+│                                      ││                                      │
+│                                      ││                                      │
+│                                      ││                                      │
+│                                      ││                                      │
+│                                      ││                                      │
+│                                      ││                                      │
+│                                      ││                                      │
+│                                      ││                                      │
+╰──────────────────────────────────────╯╰──────────────────────────────────────╯
+h/l  jk  enter  space q queries  d today  f find  s search  : rql  space n      

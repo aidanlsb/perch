@@ -27,8 +27,9 @@
 # A view opens on its own as a one-panel layout; you do not need a
 # [layouts.*] table just to look at a [views.*].
 #
-# sort is "field" or "field desc". [ui] limit is the query page size
-# (0 or omitted = 500); a view or panel may set limit to override.
+# sort accepts comma-separated keys: "due, name desc". Set a custom value
+# order with "due, priority order high medium low". Perch sorts loaded rows.
+# [ui] limit is the query page size (0 or omitted = 500); a view or panel may override it.
 # ctrl-f loads the next page.
 #
 # Space t lists every schema type as a plain list unless omit_types names

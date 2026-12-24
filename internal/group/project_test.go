@@ -1,6 +1,7 @@
 package group
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/aidanlsb/perch/internal/api"
@@ -22,6 +23,33 @@ func TestProjectedSortPutsMissingLast(t *testing.T) {
 				t.Fatalf("%s: row %d = %s, want %s", spec, i, got[i].ID, id)
 			}
 		}
+	}
+}
+
+func TestProjectedSortBreaksDueDateTiesByPriority(t *testing.T) {
+	row := func(id, due, priority string) api.Object {
+		o := dueRow(id, due)
+		o.Projected["priority"] = []any{priority}
+		return o
+	}
+	rows := []api.Object{
+		row("a-low", "2026-12-02", "low"),
+		row("b-medium", "2026-12-02", "medium"),
+		row("c-high", "2026-12-02", "high"),
+		row("d-unranked", "2026-12-02", "other"),
+		row("e-no-priority", "2026-12-02", ""),
+		row("f-early", "2026-12-01", "low"),
+		row("g-undated-low", "", "low"),
+		row("h-undated-high", "", "high"),
+	}
+	spec, err := CanonicalSort("due ASC, priority order HIGH medium low")
+	if err != nil || spec != "due, priority order high medium low" {
+		t.Fatalf("%q %v", spec, err)
+	}
+	got := ids(SortObjects(rows, spec))
+	want := []string{"f-early", "c-high", "b-medium", "a-low", "d-unranked", "e-no-priority", "h-undated-high", "g-undated-low"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("got %v, want %v", got, want)
 	}
 }
 

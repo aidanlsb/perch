@@ -2,23 +2,23 @@
 aidan  /vaults/aidan                                                            
 0 objects · 3 types · 0 traits · 2 saved queries                                
 daily ╭─ navigate  11/11 ────────────────────────────────────────────────╮      
-╭─ ▸ v│▸ █                                                               │───╮  
-│▸ ope│ ▸ home                                          vault dashboard  │ry]│  
-│  peo│   views & layouts                 saved views and panel layouts  │ry]│  
-│  pro│   types                                  schema types as a list  │   │  
-│  wee│   saved queries                                        from rvn  │   │  
-│     │   daily note                                today / pick a date  │   │  
-│     │   find notes                                 fuzzy notes picker  │   │  
-│     │   content search                               full-text search  │   │  
-│     │   new                               create object, pinned types  │   │  
-│     │   schema                   add/rename/remove type, field, trait  │   │  
-│     │   actions            this view, trait, set, move, delete, trash  │   │  
-│     │   open config                                 edit perch config  │   │  
-│     ╰──────────────────────────────────────────────────────────────────╯   │  
-│                        ││                        ││                        │  
-│                        ││                        ││                        │  
-│                        ││                        ││                        │  
-│                        ││                        ││                        │  
-│                        ││                        ││                        │  
-╰────────────────────────╯╰────────────────────────╯╰────────────────────────╯  
+╭─ ▸ v│▸ █                                                               │─────╮
+│▸ ope│ ▸ home                                          vault dashboard  │ype] │
+│  peo│   views & layouts                 saved views and panel layouts  │ype] │
+│  pro│   types                                  schema types as a list  │ype] │
+│  wee│   saved queries                                        from rvn  │     │
+│     │   daily note                                today / pick a date  │     │
+│     │   find notes                                 fuzzy notes picker  │     │
+│     │   content search                               full-text search  │     │
+│     │   new                               create object, pinned types  │     │
+│     │   schema                   add/rename/remove type, field, trait  │     │
+│     │   actions            this view, trait, set, move, delete, trash  │     │
+│     │   open config                                 edit perch config  │     │
+│     ╰──────────────────────────────────────────────────────────────────╯     │
+│                                      ││                                      │
+│                                      ││                                      │
+│                                      ││                                      │
+│                                      ││                                      │
+│                                      ││                                      │
+╰──────────────────────────────────────╯╰──────────────────────────────────────╯
 j/k  enter  esc                                                                 

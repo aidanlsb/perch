@@ -68,8 +68,8 @@ func TestHomeSectionNavAndEnter(t *testing.T) {
 		t.Fatalf("l -> types, sec=%d", m.homeSec)
 	}
 	m, _ = m.update(key("tab"))
-	if m.homeSec != int(homeQueries) {
-		t.Fatalf("tab -> queries, sec=%d", m.homeSec)
+	if m.homeSec != int(homeViews) {
+		t.Fatalf("tab wraps to views, sec=%d", m.homeSec)
 	}
 	m, _ = m.update(key("h"))
 	if m.homeSec != int(homeTypes) {
@@ -149,35 +149,27 @@ panels = [ { view = "zebra" } ]
 	}
 }
 
-func TestHomeEnterQueryAndView(t *testing.T) {
+func TestHomeQueryPickerAndEnterView(t *testing.T) {
 	m := NewModel(Options{Config: namedViewCfg()})
+	m.width, m.height = 100, 28
 	m, _ = m.update(schemaMsg{schema: ptrSchema(sampleSchema())})
 	m, _ = m.goHome()
-	m.homeSec = int(homeQueries)
-	m.homeCur[homeQueries] = 0
-	items := m.homeItems(homeQueries)
-	if len(items) == 0 {
-		t.Fatal("queries")
+	out := m.View()
+	if strings.Contains(out, "saved queries ·") || !strings.Contains(out, "space q queries") {
+		t.Fatalf("Home should advertise the picker without a query panel:\n%s", out)
 	}
-	m, cmd := m.update(key("enter"))
-	if items[0].ID == "need" {
-		if m.overlay != overlayArgs {
-			t.Fatalf("need should prompt args, overlay=%v cmd=%v", m.overlay, cmd)
-		}
-	} else if cmd == nil && m.overlay == overlayNone {
-		if m.p().sourceBase != items[0].ID && m.p().sourceLabel != items[0].ID {
-			t.Fatalf("query pane %+v item=%+v", m.p(), items[0])
-		}
+	m, _ = pressLeader(m, "q")
+	if m.overlay != overlayPicker || m.pickerKind != pickerQueries || len(m.pickerHit) == 0 {
+		t.Fatalf("space q should open the populated query picker, overlay=%v kind=%v", m.overlay, m.pickerKind)
 	}
-
-	m, _ = m.goHome()
+	m, _ = m.update(key("esc"))
 	m.homeSec = int(homeViews)
 	m.homeCur[homeViews] = 0
 	views := m.homeItems(homeViews)
 	if len(views) == 0 {
 		t.Fatal("views")
 	}
-	m, cmd = m.update(key("enter"))
+	m, cmd := m.update(key("enter"))
 	if cmd == nil && m.currentView == "" && m.currentLayout == "" {
 		t.Fatalf("enter view did nothing, item=%+v", views[0])
 	}

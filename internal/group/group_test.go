@@ -113,16 +113,18 @@ func TestSortByArbitraryFieldName(t *testing.T) {
 }
 
 func TestParseSortAndDesc(t *testing.T) {
-	field, desc, err := ParseSort("when desc")
-	if err != nil || field != "when" || !desc {
-		t.Fatalf("%s %v %v", field, desc, err)
+	terms, err := ParseSort("when desc")
+	if err != nil || len(terms) != 1 || terms[0].Field != "when" || !terms[0].Desc {
+		t.Fatalf("%+v %v", terms, err)
 	}
-	field, desc, err = ParseSort("when")
-	if err != nil || field != "when" || desc {
-		t.Fatalf("%s %v %v", field, desc, err)
+	terms, err = ParseSort("when")
+	if err != nil || len(terms) != 1 || terms[0].Field != "when" || terms[0].Desc {
+		t.Fatalf("%+v %v", terms, err)
 	}
-	if _, _, err := ParseSort("when sideways"); err == nil {
-		t.Fatal("expected direction error")
+	for _, invalid := range []string{"when sideways", "when,", "priority order", "priority order high HIGH"} {
+		if _, err := ParseSort(invalid); err == nil {
+			t.Errorf("expected error for %q", invalid)
+		}
 	}
 	got, err := CanonicalSort("due ASC")
 	if err != nil || got != "due" {

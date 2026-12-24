@@ -14,7 +14,6 @@ import (
 const (
 	homeViews homeSection = iota
 	homeTypes
-	homeQueries
 	homeSectionCount
 )
 
@@ -55,15 +54,6 @@ func (m Model) enterHome() (Model, tea.Cmd) {
 		return m.loadNamedLayout(it.ID)
 	case "type":
 		return m.loadType(it.ID)
-	case "query":
-		if q, ok := m.schema.Queries[it.ID]; ok {
-			if q.Name == "" {
-				q.Name = it.ID
-			}
-			cp := q
-			return m.loadQuery(&cp)
-		}
-		return m, nil
 	}
 	return m, nil
 }
@@ -74,8 +64,6 @@ func (m Model) homeItems(sec homeSection) []homeItem {
 		return m.homeViewItems()
 	case homeTypes:
 		return m.homeTypeItems()
-	case homeQueries:
-		return m.homeQueryItems()
 	}
 	return nil
 }
@@ -180,30 +168,6 @@ func (m Model) typeObjectCount(typeName string) int {
 	return n
 }
 
-func (m Model) homeQueryItems() []homeItem {
-	var out []homeItem
-	for _, q := range m.schema.SortedSavedQueries() {
-		sub := strings.TrimSpace(q.Description)
-		if sub == "" {
-			sub = q.Query
-			if len(q.Args) > 0 {
-				sub = "args " + strings.Join(q.Args, ", ")
-				if q.Query != "" {
-					sub += " · " + q.Query
-				}
-			}
-		}
-		out = append(out, homeItem{
-			Kind:  "query",
-			ID:    q.Name,
-			Label: q.Name,
-			Badge: "query",
-			Sub:   sub,
-		})
-	}
-	return out
-}
-
 func (m Model) viewHome(height int) string {
 	banner := m.viewHomeBanner()
 	used := lipgloss.Height(banner)
@@ -268,9 +232,9 @@ func (m Model) homeDailyStatus() string {
 }
 
 func (m Model) viewHomeColumns(width, height int) string {
-	titles := []string{"views & layouts", "types", "saved queries"}
-	n := int(homeSectionCount)
-	if width < 72 {
+	titles := [homeSectionCount]string{"views & layouts", "types"}
+	n := len(titles)
+	if width < 60 {
 		i := m.homeSec
 		if i < 0 || i >= n {
 			i = 0
@@ -288,14 +252,11 @@ func (m Model) viewHomeColumns(width, height int) string {
 		body := m.viewHomeSection(homeSection(i), titles[i], width, max(4, height-1), true)
 		return lipgloss.JoinVertical(lipgloss.Left, strip, body)
 	}
-	colW := max(18, (width-n+1)/n)
-	if colW*n > width {
-		colW = max(12, width/n)
-	}
 	parts := make([]string, 0, n)
-	for i := 0; i < n; i++ {
+	for i, title := range titles {
+		colW := (i+1)*width/n - i*width/n
 		focused := m.homeSec == i
-		parts = append(parts, m.viewHomeSection(homeSection(i), titles[i], colW, height, focused))
+		parts = append(parts, m.viewHomeSection(homeSection(i), title, colW, height, focused))
 	}
 	return lipgloss.JoinHorizontal(lipgloss.Top, parts...)
 }
@@ -377,8 +338,6 @@ func (m Model) homeEmptyHint(sec homeSection) string {
 		return "no views yet — S saves a query, or perch views add"
 	case homeTypes:
 		return "no types in schema"
-	case homeQueries:
-		return "no saved queries"
 	}
 	return "empty"
 }

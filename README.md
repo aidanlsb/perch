@@ -164,9 +164,13 @@ driving selection moves. Enter in the driving panel moves focus to the
 bound panel. A view opens on its own as a one-panel layout; you do not
 need a `[layouts.*]` table just to look at a `[views.*]`.
 
-`sort` is `"field"` (ascending) or `"field desc"`. `[ui] limit` is the
-query page size (0 or omitted = 500). A view or panel may set `limit` to
-override. `ctrl-f` loads the next page.
+`sort` accepts comma-separated keys, such as `"due, name desc"`. Later
+keys break ties. Each key defaults to ascending. Set an explicit value
+order with `"due, priority order high medium low"`. Unlisted values sort
+after listed values, and missing values for projections sort last.
+Perch sorts loaded rows. `[ui] limit` is the query page size
+(0 or omitted = 500). A view or panel may override it with `limit`.
+`ctrl-f` loads the next page.
 
 List, board, and date presentations work the same whether the source is
 a schema type or a saved query.
@@ -189,8 +193,9 @@ trait rows.
 Bare `perch` opens the first `[layouts.*]` in config file order. With no
 layouts, the first `[views.*]` as a one-panel layout. Home is seeded
 under that first screen, so backing out lands on Home. If neither is
-configured, Perch starts on **Home**, a dashboard of views, layouts,
-types, and saved queries. Enter on Home opens any of them. `Space v`
+configured, Perch starts on **Home**, with panels for views and layouts
+and for vault types. Enter opens the selected item. `Space q` opens the
+saved query picker. `Space v`
 (and `Space l`) lists views and layouts. It does not pick a schema type
 on its own. `Space h` / `gh` jump to Home from anywhere.
 `perch <target>` (or `perch open <target>`) opens Home, a named view,

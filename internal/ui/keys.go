@@ -507,7 +507,7 @@ func footerParts(m Model) []string {
 	if m.screen == kindHome {
 		return compactFooter([]string{
 			chipOf("home", "h/l / tab"), chipOf("home", "j/k"), chipOf("home", "enter"),
-			chipOf("home", "d"), chipOf("home", "f / ctrl-p"), chipOf("home", "s / /"),
+			"space " + chipOf("leader", "space q"), chipOf("home", "d"), chipOf("home", "f / ctrl-p"), chipOf("home", "s / /"),
 			chipOf("home", ":"), chipOf("home", "space n"), chipOf("home", "a"),
 			chipOf("global", "?"),
 		})
