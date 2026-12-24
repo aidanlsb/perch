@@ -128,12 +128,12 @@ an RQL query and the field to select from it.
 [views.todos]
 query = "todos"      # trait:todo as $t .value==true
 kind = "list"
-fields = ["content", "due", "project"]
+fields = ["content", "due", "priority"]
 sort = "due"
 
 [views.todos.project]
 due = { query = "trait:due at($t)", select = "value" }
-project = { query = "type:project contains($t)", select = "name" }
+priority = { query = "trait:priority at($t)", select = "value" }
 ```
 
 - Each projection query must use the source's row binding. A saved query
@@ -146,6 +146,8 @@ project = { query = "type:project contains($t)", select = "name" }
   board columns. Rows with no match sort last in either direction.
 - Projected values are read-only: `H` / `L` do not move cards on a board
   grouped by one.
+- Perch gives a query 20 seconds. `contains($t)` on a todo query can take
+  longer than that in a large vault; `at($t)` is fast.
 - Reserved column names are rejected. `perch config check --vault` warns when
   the saved query declares no binding.
 - `project` on a `{ view = "…" }` panel replaces the view's whole table.
