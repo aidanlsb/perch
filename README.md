@@ -146,8 +146,9 @@ priority = { query = "trait:priority at($t)", select = "value" }
   board columns. Rows with no match sort last in either direction.
 - Projected values are read-only: `H` / `L` do not move cards on a board
   grouped by one.
-- Perch gives a query 20 seconds. `contains($t)` on a todo query can take
-  longer than that in a large vault; `at($t)` is fast.
+- Use Raven 0.3.1 or later for relationship projections such as
+  `type:project contains($t)`. On 0.3.0 they can exceed Perch's 20-second query
+  limit in a large vault.
 - Reserved column names are rejected. `perch config check --vault` warns when
   the saved query declares no binding.
 - `project` on a `{ view = "…" }` panel replaces the view's whole table.
