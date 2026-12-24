@@ -145,6 +145,18 @@ invoke = "update"
 args = { trait = "due", value = "{{input.date}}" }
 inputs = [ { name = "date", schema = "trait:due", prompt = "Due date" } ]
 
+# project adds columns from related rows (Raven 0.3.0). The saved query names
+# its row, e.g. trait:todo as $t .value==true, and each projection uses it.
+# On a type source the row is $row. Names work in fields, sort, and group_by.
+[views.todos-due]
+query = "open-todos"
+kind = "list"
+fields = ["content", "due"]
+sort = "due"
+
+[views.todos-due.project]
+due = { query = "trait:due at($t)", select = "value" }
+
 [views.tasks]
 type = "task"
 inputs = { item = "{{selected}}" }

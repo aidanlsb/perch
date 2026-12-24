@@ -50,7 +50,7 @@ columns. The footer packs the most relevant keys into the terminal width.
 
 Perch requires an `rvn api` that reports an index revision (`GET /v1/revision`,
 Raven PR 312). Trait writes use Raven's create-or-replace `update` (PR 344),
-which needs Raven newer than the 0.2.0 release (not yet tagged). Older servers
+which needs Raven 0.3.0, as do projections (`project` on a view). Older servers
 are a startup error when revision is missing; `update` against 0.2.0 fails
 because the old two-arg form is gone. The TUI polls that endpoint
 about once a second (`--poll-interval`, or `PERCH_POLL_INTERVAL`) and refreshes
@@ -116,6 +116,42 @@ Vault field names (`due`, `state`, …) are extra columns, not reserved.
 `hide = ["trait", "value"]` is enough for a single-trait todos query.
 Narrow terminals still drop secondary columns from the right; the
 selected-row highlight still spans the full pane width.
+
+### Columns from related rows
+
+`project` adds values from related rows, such as the due date on the same
+line as a todo. Each entry names a column and gives a Raven
+[projection](https://github.com/aidanlsb/raven/blob/main/docs/querying/query-language.md#projections):
+an RQL query and the field to select from it.
+
+```toml
+[views.todos]
+query = "todos"      # trait:todo as $t .value==true
+kind = "list"
+fields = ["content", "due", "priority"]
+sort = "due"
+
+[views.todos.project]
+due = { query = "trait:due at($t)", select = "value" }
+priority = { query = "trait:priority at($t)", select = "value" }
+```
+
+- Each projection query must use the source's row binding. A saved query
+  declares its own (`as $t` after the root). For a `type` source, Perch names
+  the row `$row`.
+- A projected name works in `fields`, `hide`, `sort`, and `group_by`. With
+  `fields` unset, projected columns are added to the source default. If a vault
+  field has the same name, the projection is shown.
+- Several matches are joined with commas in a cell, and put the row in several
+  board columns. Rows with no match sort last in either direction.
+- Projected values are read-only: `H` / `L` do not move cards on a board
+  grouped by one.
+- Use Raven 0.3.1 or later for relationship projections such as
+  `type:project contains($t)`. On 0.3.0 they can exceed Perch's 20-second query
+  limit in a large vault.
+- Reserved column names are rejected. `perch config check --vault` warns when
+  the saved query declares no binding.
+- `project` on a `{ view = "…" }` panel replaces the view's whole table.
 
 A **layout** is a nested split of panels. Each leaf is a named `view`, or
 a `type` / `query` inline (with optional `inputs`, `kind` / `group_by` /
@@ -334,7 +370,8 @@ multi-select `move` uses `object_ids` when the destination ends in `/`.
 Other per-row invokes run concurrently (bounded worker pool).
 
 Exactly one of `type` or `query` is required on a view. Renderer keys
-(`kind`, `group_by`, `fields`, `hide`, `sort`, `filter`, `granularity`) sit
+(`kind`, `group_by`, `fields`, `hide`, `sort`, `filter`, `granularity`,
+`limit`, `project`) sit
 directly on the view or inline panel. A layout panel is a named `view`,
 or that same `type` / `query` plus those keys inline. A `source` key is a
 startup error. `kind` is `list`, `board`, or `date`. Board `group_by` is
@@ -725,7 +762,10 @@ Closed by Raven PR 344 (consumed here): `update` is create-or-replace
 Space a add-trait, `x`/`s` on trait rows, and the todos done/due examples
 all use `update`. `TRAIT_EXISTS` (`details.existing_trait_ids`) and
 `INVALID_LINE` (`details.reason`) surface as status messages. Needs Raven
-newer than 0.2.0.
+0.3.0.
+
+Closed by Raven PR 354 (consumed here): `query` `project`, for columns from
+related rows. Needs Raven 0.3.0.
 
 Closed by Raven PR 308 (consumed here): `GET /v1/session` `daily`, `query`
 `inputs` for saved-query args, and the paginated `objects` corpus.

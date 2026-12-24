@@ -1,7 +1,7 @@
 ---
 name: perch
 description: "Manage Perch views, panel layouts, and per-view actions through the perch CLI. Use when listing, adding, showing, or removing views/layouts, adding or removing [[views.name.actions]] hotkeys, pinning [create.keys], setting after_create, validating config.toml, opening a named view, layout, saved query, type, or Home (`perch <target>`), or wiring {{selected}} bindings. Do not assume a vault schema. Never hand-edit TOML."
-version: 1
+version: 2
 ---
 
 # Perch
@@ -124,6 +124,20 @@ Unknown empty or invalid names fail `config check`. Against a live schema,
 names that are neither reserved nor a field the source can return are
 warnings. Layout panels inherit `fields` and `hide` from the view.
 
+`--project` adds columns from related rows. It takes the same JSON object as
+`rvn query --project` and needs Raven 0.3.0:
+
+```bash
+perch views add todos --query open-todos --present 'kind=list,fields=content,due,sort=due' \
+  --project '{"due":{"query":"trait:due at($t)","select":"value"}}' --json
+```
+
+The saved query must name its row after the root (`trait:todo as $t ...`), and
+every projection must use that name. For a `--type` view the name is `$row`.
+Projected names work in `fields`, `hide`, `sort`, and `group_by`; they cannot be
+reserved column names. They are read-only, so board cards grouped by one do not
+move. Inline layout panels take `project` through `--from`.
+
 `views rm` of a view a layout still names is `CONFIRMATION_REQUIRED`. Pass
 `--force` to drop those panels (and any layout left with no leaves).
 
@@ -208,7 +222,7 @@ perch views action rm todos --key d --json
   `delete` / `reclassify` use Raven bulk (`references` + `confirm`);
   `move` uses `object_ids` when the destination is a directory ending
   in `/`. `unset` and mixed board `H`/`L` targets have no bulk form and
-  run concurrently. Needs Raven newer than 0.2.0 (PR 344).
+  run concurrently. Needs Raven 0.3.0.
   `TRAIT_EXISTS` and `INVALID_LINE` are status errors.
 - `create = { type, fields }` opens the create form with templated
   prefills. It binds only the declared key. `Space n` is still available.

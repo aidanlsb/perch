@@ -352,6 +352,8 @@ type Object struct {
 	Type     string
 	Title    string
 	Fields   map[string]any
+	// Projected holds view projection values by name; nil without projections.
+	Projected map[string]any
 	FilePath string
 	Kind     string // object, type, trait, section, link
 	Line     int    // 1-based source line when the payload includes one

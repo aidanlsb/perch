@@ -1,8 +1,10 @@
 package cli
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
+	"sort"
 	"strings"
 
 	"github.com/aidanlsb/perch/internal/config"
@@ -25,6 +27,8 @@ add flags:
   --present spec       kind=board,group_by=state,fields=title,state,hide=id
                        or a kind word (list, board, date). May include
                        sort=when desc and limit=N
+  --project json       Columns from related rows, as in rvn query --project:
+                       {"due":{"query":"trait:due at($t)","select":"value"}}
   --after-create mode  select (default), open, or edit
 
 action add flags:
@@ -49,7 +53,7 @@ rm of a view referenced by a layout fails unless --force (drops those panels).
 func runViews(args []string, stdout, stderr io.Writer) error {
 	p, err := parseArgs(args, argSpec{
 		bools:   []string{"json", "force", "help", "h", "confirm"},
-		vals:    []string{"config", "type", "query", "source", "layout", "present", "key", "label", "invoke", "open", "create", "after", "after-create"},
+		vals:    []string{"config", "type", "query", "source", "layout", "present", "key", "label", "invoke", "open", "create", "after", "after-create", "project"},
 		repeats: []string{"inputs", "input", "args", "fields"},
 	})
 	jsonOut := p.Bool["json"]
@@ -157,6 +161,11 @@ func viewsAdd(path, name string, p parsedArgs) (any, string, error) {
 	if ref != "" {
 		return nil, "", fail(CodeInvalidInput, "view --present is an inline spec (kind=board,group_by=...), not a layout name")
 	}
+	if raw := strings.TrimSpace(p.Val["project"]); raw != "" {
+		if err := json.Unmarshal([]byte(raw), &present.Project); err != nil {
+			return nil, "", fail(CodeInvalidJSON, "--project: "+err.Error())
+		}
+	}
 	v := config.View{Type: typeName, Query: queryName, Inputs: inputs, Present: present}
 	if after := strings.TrimSpace(p.Val["after-create"]); after != "" {
 		n, err := config.NormalizeAfterCreate(after)
@@ -208,6 +217,9 @@ func viewData(name string, v config.View, line int) map[string]any {
 	}
 	if v.Limit > 0 {
 		out["limit"] = v.Limit
+	}
+	if len(v.Project) > 0 {
+		out["project"] = v.Project
 	}
 	if v.Type != "" {
 		out["type"] = v.Type
@@ -357,6 +369,14 @@ func formatView(name string, v config.View) string {
 	}
 	if v.Limit > 0 {
 		fmt.Fprintf(&b, "\nlimit: %d", v.Limit)
+	}
+	names := make([]string, 0, len(v.Project))
+	for name := range v.Project {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		fmt.Fprintf(&b, "\nproject %s: %s from %s", name, v.Project[name].Select, v.Project[name].Query)
 	}
 	if v.AfterCreate != "" {
 		fmt.Fprintf(&b, "\nafter_create: %s", v.AfterCreate)

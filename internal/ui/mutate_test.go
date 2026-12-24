@@ -944,7 +944,7 @@ func TestSetFieldRefreshesTypeViewDespiteStaleQuery(t *testing.T) {
 	if obj == nil || api.ScalarString(obj.Fields["status"]) != "active" {
 		t.Fatalf("setup %+v", obj)
 	}
-	m.queryCache[cacheKey(m.p().sourceQuery, m.p().sourceInputs)] = queryCacheEntry{
+	m.queryCache[cacheKey(m.p().sourceQuery, m.p().sourceInputs, nil)] = queryCacheEntry{
 		objects:  m.p().objects,
 		typeName: "project",
 		total:    2,

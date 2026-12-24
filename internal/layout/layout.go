@@ -31,6 +31,7 @@ type Spec struct {
 	Sort        string
 	Filter      string // RQL predicate appended to the type source
 	Limit       int    // query page size; 0 means the caller uses File.QueryLimit
+	Project     map[string]api.Projection
 }
 
 // DefaultName is the synthesized name for a kind.
@@ -212,6 +213,11 @@ func objectFuzzy(o api.Object, q string) bool {
 		return true
 	}
 	for _, v := range o.Fields {
+		if ScoreParts(q, api.ScalarString(v)) >= 0 {
+			return true
+		}
+	}
+	for _, v := range o.Projected {
 		if ScoreParts(q, api.ScalarString(v)) >= 0 {
 			return true
 		}

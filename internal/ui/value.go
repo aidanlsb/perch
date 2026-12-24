@@ -669,6 +669,10 @@ func (m Model) moveBoardCard(delta int) (Model, tea.Cmd) {
 		m.status = "no group_by"
 		return m, nil
 	}
+	if _, ok := p.spec.Project[field]; ok {
+		m.status = field + " is a projection; cards can't be moved"
+		return m, nil
+	}
 	colOf := func(id string) int {
 		for c := range p.board {
 			for _, it := range p.board[c].Items {

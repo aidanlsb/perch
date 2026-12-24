@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 
@@ -81,7 +82,10 @@ func listColumns(objects []api.Object, fields, hide []string, ts api.TypeSchema)
 		cols = append([]string{}, fields...)
 		flex = flexColumnIndex(cols)
 	case traitRows(objects):
-		cols = append([]string{}, api.TraitListColumns...)
+		last := len(api.TraitListColumns) - 1
+		cols = append([]string{}, api.TraitListColumns[:last]...)
+		cols = append(cols, api.ProjectedNames(objects)...)
+		cols = append(cols, api.TraitListColumns[last])
 		flex = flexColumnIndex(cols)
 	default:
 		extras := defaultFields(ts)
@@ -98,6 +102,11 @@ func listColumns(objects []api.Object, fields, hide []string, ts api.TypeSchema)
 				cols = append(cols, f)
 			}
 			flex = 0
+		}
+		for _, name := range api.ProjectedNames(objects) {
+			if !slices.Contains(cols, name) {
+				cols = append(cols, name)
+			}
 		}
 	}
 	cols = api.ApplyHide(cols, hide)
@@ -224,7 +233,7 @@ func rowCell(obj api.Object, col string) string {
 	case api.ColSource:
 		return api.TraitSource(obj)
 	default:
-		return api.ScalarString(obj.Fields[col])
+		return api.ScalarString(obj.Value(col))
 	}
 }
 

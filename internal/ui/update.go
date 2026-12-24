@@ -313,7 +313,7 @@ func (m Model) onQuery(msg queryMsg) (Model, tea.Cmd) {
 	p.live = false
 	m.mergeNotes(p.objects)
 	if m.queryCache != nil {
-		m.queryCache[cacheKey(p.sourceQuery, p.sourceInputs)] = queryCacheEntry{
+		m.queryCache[cacheKey(p.sourceQuery, p.sourceInputs, p.spec.Project)] = queryCacheEntry{
 			objects:    p.objects,
 			typeName:   p.typeName,
 			hasMore:    p.hasMore,
