@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"encoding/json"
 	"sort"
 	"strings"
 	"time"
@@ -340,7 +341,11 @@ func (m *Model) applyPaneFilter(p *viewState) {
 	p.applyFilterAndGroupQ(m.typeSchemaFor(p), q)
 }
 
-func cacheKey(query string, inputs map[string]string) string {
+func cacheKey(query string, inputs map[string]string, project map[string]api.Projection) string {
+	if len(project) > 0 {
+		b, _ := json.Marshal(project)
+		query += " " + string(b)
+	}
 	if len(inputs) == 0 {
 		return query
 	}

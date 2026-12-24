@@ -233,6 +233,9 @@ func (v *viewState) moveToEnd() {
 func (v *viewState) resolveWithSelected(selected string) (query string, inputs map[string]string) {
 	sub := func(s string) string { return config.SubstituteSelected(s, selected) }
 	base := sub(v.sourceBase)
+	if len(v.spec.Project) > 0 && !v.sourceIsQuery {
+		base += " as " + api.RowBinding
+	}
 	rql := sub(v.sourceRQL)
 	filter := sub(v.spec.Filter)
 	if strings.TrimSpace(filter) == "" {
@@ -399,7 +402,7 @@ func (m Model) queryPane(p *viewState, selected string, keep, live bool) (Model,
 	p.sourceInputs = inputs
 	ts := m.typeSchemaFor(p)
 	if !live {
-		if ent, ok := m.queryCache[cacheKey(query, inputs)]; ok {
+		if ent, ok := m.queryCache[cacheKey(query, inputs, p.spec.Project)]; ok {
 			p.objects = m.applyCreatedOverlays(p, ent.objects)
 			if p.typeName == "" {
 				p.typeName = ent.typeName
@@ -420,7 +423,7 @@ func (m Model) queryPane(p *viewState, selected string, keep, live bool) (Model,
 		p.offset = 0
 		p.nextOffset = 0
 	}
-	return m, fetchQuery(m.client, p.id, p.gen, query, p.typeName, m.queryPageSize(p), 0, ts, inputs)
+	return m, fetchQuery(m.client, p.id, p.gen, query, p.typeName, m.queryPageSize(p), 0, ts, inputs, p.spec.Project)
 }
 
 func (m Model) loadMore() (Model, tea.Cmd) {
@@ -439,7 +442,7 @@ func (m Model) loadMore() (Model, tea.Cmd) {
 	p.loading = true
 	m.status = "loading more…"
 	ts := m.typeSchemaFor(p)
-	return m, fetchQuery(m.client, p.id, p.gen, p.sourceQuery, p.typeName, m.queryPageSize(p), off, ts, p.sourceInputs)
+	return m, fetchQuery(m.client, p.id, p.gen, p.sourceQuery, p.typeName, m.queryPageSize(p), off, ts, p.sourceInputs, p.spec.Project)
 }
 
 func (m Model) refreshBound(driver string) (Model, tea.Cmd) {

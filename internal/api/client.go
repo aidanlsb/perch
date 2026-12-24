@@ -213,12 +213,13 @@ func (c *Client) Invoke(ctx context.Context, command string, args map[string]any
 
 // Query runs the query command and returns a typed payload.
 func (c *Client) Query(ctx context.Context, queryString string, limit int) (*QueryResult, *Meta, error) {
-	return c.QueryInputs(ctx, queryString, limit, 0, nil)
+	return c.QueryInputs(ctx, queryString, limit, 0, nil, nil)
 }
 
 // QueryInputs is Query plus a saved-query `inputs` map bound to {{args.*}}.
-// offset is sent as `offset` when > 0; page size is `limit`.
-func (c *Client) QueryInputs(ctx context.Context, queryString string, limit, offset int, inputs map[string]string) (*QueryResult, *Meta, error) {
+// offset is sent as `offset` when > 0; page size is `limit`. project is sent as
+// `project` when set and needs Raven 0.3.0.
+func (c *Client) QueryInputs(ctx context.Context, queryString string, limit, offset int, inputs map[string]string, project map[string]Projection) (*QueryResult, *Meta, error) {
 	args := map[string]any{"query_string": queryString}
 	if limit > 0 {
 		args["limit"] = limit
@@ -232,6 +233,9 @@ func (c *Client) QueryInputs(ctx context.Context, queryString string, limit, off
 			in[k] = v
 		}
 		args["inputs"] = in
+	}
+	if len(project) > 0 {
+		args["project"] = project
 	}
 	env, err := c.invokeIndexed(ctx, "query", args)
 	if err != nil {

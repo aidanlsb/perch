@@ -323,7 +323,7 @@ func TestLiveRefetchIgnoresStaleQueryCache(t *testing.T) {
 	f := newLiveFake()
 	m, _ := startLive(t, f)
 	focusMain(&m)
-	key := cacheKey(m.p().sourceQuery, m.p().sourceInputs)
+	key := cacheKey(m.p().sourceQuery, m.p().sourceInputs, nil)
 	stale := []api.Object{{
 		ID: "projects/stale", Title: "Stale", Type: "project",
 		Fields: map[string]any{"name": "Stale"},

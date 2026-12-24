@@ -65,13 +65,16 @@ func objectFromItem(raw map[string]any, kind, typeName string) Object {
 	if obj.Line == 0 {
 		obj.Line = intFromAny(raw["line_start"])
 	}
+	if projected, ok := raw["projected"].(map[string]any); ok {
+		obj.Projected = projected
+	}
 	if fields, ok := raw["fields"].(map[string]any); ok {
 		obj.Fields = fields
 	} else {
 		for k, v := range raw {
 			switch k {
 			case "id", "num", "type", "file_path", "line", "line_start", "fields",
-				"object_id", "file_object_id", "source_id":
+				"object_id", "file_object_id", "source_id", "projected":
 				continue
 			default:
 				obj.Fields[k] = v

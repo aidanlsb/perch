@@ -170,7 +170,7 @@ func fetchRevision(c *api.Client, timeout time.Duration) tea.Cmd {
 	}
 }
 
-func fetchQuery(c *api.Client, pane string, gen int, query, typeName string, limit, offset int, ts api.TypeSchema, inputs map[string]string) tea.Cmd {
+func fetchQuery(c *api.Client, pane string, gen int, query, typeName string, limit, offset int, ts api.TypeSchema, inputs map[string]string, project map[string]api.Projection) tea.Cmd {
 	return func() tea.Msg {
 		defer finishSlow("query", time.Now())
 		if c == nil {
@@ -178,7 +178,7 @@ func fetchQuery(c *api.Client, pane string, gen int, query, typeName string, lim
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
-		qr, meta, err := c.QueryInputs(ctx, query, limit, offset, inputs)
+		qr, meta, err := c.QueryInputs(ctx, query, limit, offset, inputs, project)
 		if err != nil {
 			return queryMsg{gen: gen, pane: pane, offset: offset, err: err}
 		}

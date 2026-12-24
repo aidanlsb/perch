@@ -287,7 +287,7 @@ func TestClientHealthSchemaInvoke(t *testing.T) {
 		t.Fatalf("saved %v %+v", err, qs)
 	}
 
-	_, _, err = c.QueryInputs(ctx, "project-todos", 20, 0, map[string]string{"project": "projects/raven"})
+	_, _, err = c.QueryInputs(ctx, "project-todos", 20, 0, map[string]string{"project": "projects/raven"}, nil)
 	if err != nil {
 		t.Fatalf("query inputs: %v", err)
 	}
@@ -302,7 +302,7 @@ func TestClientHealthSchemaInvoke(t *testing.T) {
 		t.Fatalf("offset on first page %+v", lastInvoke.Args)
 	}
 
-	_, _, err = c.QueryInputs(ctx, "project-todos", 20, 20, map[string]string{"project": "projects/raven"})
+	_, _, err = c.QueryInputs(ctx, "project-todos", 20, 20, map[string]string{"project": "projects/raven"}, nil)
 	if err != nil {
 		t.Fatalf("query page: %v", err)
 	}

@@ -101,6 +101,8 @@ type Present struct {
 	Filter      string   `toml:"filter" json:"filter,omitempty"`
 	Granularity string   `toml:"granularity" json:"granularity,omitempty"`
 	Limit       int      `toml:"limit" json:"limit,omitempty"`
+	// Project maps a column name to a Raven query projection.
+	Project map[string]api.Projection `toml:"project" json:"project,omitempty"`
 }
 
 // Layout is [layouts.<name>]: a nested split of panels. Each leaf is a named
@@ -342,6 +344,11 @@ func (p Present) normalize() (Present, error) {
 	p.Filter = strings.TrimSpace(p.Filter)
 	p.Fields = trimColumnNames(p.Fields)
 	p.Hide = trimColumnNames(p.Hide)
+	project, err := normalizeProject(p.Project)
+	if err != nil {
+		return p, err
+	}
+	p.Project = project
 	if p.Limit < 0 {
 		return p, fmt.Errorf("limit must be a non-negative integer")
 	}
@@ -464,7 +471,7 @@ func (p Panel) normalize() (Panel, error) {
 			return p, fmt.Errorf("id/name is only valid on a leaf panel")
 		}
 		if len(p.Inputs) > 0 || !p.isZero() {
-			return p, fmt.Errorf("split panel cannot set inputs, kind, group_by, fields, hide, sort, filter, granularity, or limit")
+			return p, fmt.Errorf("split panel cannot set inputs, kind, group_by, fields, hide, sort, filter, granularity, limit, or project")
 		}
 		if p.Split == "" {
 			p.Split = SplitRow
@@ -506,7 +513,7 @@ func (p Panel) normalize() (Panel, error) {
 }
 
 func (p Present) isZero() bool {
-	return p.Kind == "" && p.GroupBy == "" && len(p.Fields) == 0 && len(p.Hide) == 0 && p.Sort == "" && p.Filter == "" && p.Granularity == "" && p.Limit == 0
+	return p.Kind == "" && p.GroupBy == "" && len(p.Fields) == 0 && len(p.Hide) == 0 && p.Sort == "" && p.Filter == "" && p.Granularity == "" && p.Limit == 0 && len(p.Project) == 0
 }
 
 // normalizeOverlay validates present keys used as a panel override. Kind is
@@ -519,6 +526,11 @@ func (p Present) normalizeOverlay() (Present, error) {
 	p.Filter = strings.TrimSpace(p.Filter)
 	p.Fields = trimColumnNames(p.Fields)
 	p.Hide = trimColumnNames(p.Hide)
+	project, err := normalizeProject(p.Project)
+	if err != nil {
+		return p, err
+	}
+	p.Project = project
 	if p.Limit < 0 {
 		return p, fmt.Errorf("limit must be a non-negative integer")
 	}
@@ -569,6 +581,9 @@ func OverlayPresent(base, over Present) Present {
 	}
 	if over.Limit > 0 {
 		base.Limit = over.Limit
+	}
+	if len(over.Project) > 0 {
+		base.Project = over.Project
 	}
 	return base
 }
@@ -743,6 +758,7 @@ func (p Present) Spec(name string) layout.Spec {
 		Sort:        p.Sort,
 		Filter:      p.Filter,
 		Limit:       p.Limit,
+		Project:     p.Project,
 	}.Normalize()
 }
 
@@ -757,6 +773,7 @@ func (p Present) FromSpec(s layout.Spec) Present {
 		Sort:        s.Sort,
 		Filter:      s.Filter,
 		Limit:       s.Limit,
+		Project:     s.Project,
 	}
 }
 
@@ -769,6 +786,32 @@ func (f *File) QueryLimit(p Present) int {
 		return f.UI.Limit
 	}
 	return DefaultLimit
+}
+
+// normalizeProject trims projections and rejects names Raven would refuse or
+// that would hide a built-in column. The RQL itself is checked by Raven.
+func normalizeProject(in map[string]api.Projection) (map[string]api.Projection, error) {
+	if len(in) == 0 {
+		return nil, nil
+	}
+	out := make(map[string]api.Projection, len(in))
+	for _, name := range sortedKeys(in) {
+		if !api.ValidProjectionName(name) {
+			return nil, fmt.Errorf("invalid project name %q (letters, digits, _ and -, not starting with a digit or -)", name)
+		}
+		if api.IsReservedColumn(name) {
+			return nil, fmt.Errorf("project name %q is a reserved column", name)
+		}
+		p := api.Projection{
+			Query:  strings.TrimSpace(in[name].Query),
+			Select: strings.TrimSpace(in[name].Select),
+		}
+		if p.Query == "" || p.Select == "" {
+			return nil, fmt.Errorf("project.%s needs query and select", name)
+		}
+		out[name] = p
+	}
+	return out, nil
 }
 
 func trimColumnNames(in []string) []string {
@@ -984,6 +1027,9 @@ func (f *File) formatLayoutIssue(name, msg string) string {
 	return e.Error()
 }
 
+// declaresBinding matches a query whose root is named, as in `trait:todo as $t`.
+var declaresBinding = regexp.MustCompile(`^\s*[^\s]+\s+as\s+\$`)
+
 func validateView(prefix string, v View, schema api.Schema) []string {
 	var warns []string
 	var ts api.TypeSchema
@@ -1003,8 +1049,10 @@ func validateView(prefix string, v View, schema api.Schema) []string {
 		}
 	}
 	if hasQuery {
-		if _, ok := schema.Queries[v.Query]; !ok {
+		if q, ok := schema.Queries[v.Query]; !ok {
 			warns = append(warns, fmt.Sprintf("%s: unknown query %q", prefix, v.Query))
+		} else if len(v.Project) > 0 && !declaresBinding.MatchString(q.Query) {
+			warns = append(warns, fmt.Sprintf("%s: project needs a binding in saved query %q; name its row after the root, for example trait:todo as $t", prefix, v.Query))
 		}
 	}
 	if hasType && !typeFound {
@@ -1016,6 +1064,9 @@ func validateView(prefix string, v View, schema api.Schema) []string {
 			return
 		}
 		if api.IsReservedColumn(field) {
+			return
+		}
+		if _, ok := spec.Project[field]; ok {
 			return
 		}
 		f, ok := ts.Fields[field]
@@ -1045,7 +1096,7 @@ func validateView(prefix string, v View, schema api.Schema) []string {
 		if field == "" {
 			continue
 		}
-		if knownColumn(field, ts) {
+		if knownColumn(field, ts, spec.Project) {
 			continue
 		}
 		warns = append(warns, fmt.Sprintf("%s: unknown fields entry %q", prefix, field))
@@ -1055,7 +1106,7 @@ func validateView(prefix string, v View, schema api.Schema) []string {
 		if field == "" {
 			continue
 		}
-		if knownColumn(field, ts) {
+		if knownColumn(field, ts, spec.Project) {
 			continue
 		}
 		warns = append(warns, fmt.Sprintf("%s: unknown hide entry %q", prefix, field))
@@ -1063,8 +1114,11 @@ func validateView(prefix string, v View, schema api.Schema) []string {
 	return warns
 }
 
-func knownColumn(name string, ts api.TypeSchema) bool {
+func knownColumn(name string, ts api.TypeSchema, project map[string]api.Projection) bool {
 	if api.IsReservedColumn(name) {
+		return true
+	}
+	if _, ok := project[name]; ok {
 		return true
 	}
 	if ts.Fields == nil {

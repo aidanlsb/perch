@@ -7,6 +7,8 @@ import (
 	"sort"
 	"strings"
 	"unicode"
+
+	"github.com/aidanlsb/perch/internal/api"
 )
 
 const stubHeader = `# Perch config. Raven does not read this file.
@@ -616,6 +618,14 @@ func encodeInlineMap(m map[string]string) string {
 	return b.String()
 }
 
+func encodeProject(m map[string]api.Projection) string {
+	parts := make([]string, 0, len(m))
+	for _, name := range sortedKeys(m) {
+		parts = append(parts, fmt.Sprintf("%s = { query = %s, select = %s }", tomlKey(name), tomlString(m[name].Query), tomlString(m[name].Select)))
+	}
+	return "{ " + strings.Join(parts, ", ") + " }"
+}
+
 func encodeTOMLStringArray(key string, names []string) string {
 	var b strings.Builder
 	b.WriteString(key + " = [")
@@ -656,6 +666,9 @@ func presentKV(p Present) []string {
 	if p.Limit > 0 {
 		parts = append(parts, fmt.Sprintf("limit = %d", p.Limit))
 	}
+	if len(p.Project) > 0 {
+		parts = append(parts, "project = "+encodeProject(p.Project))
+	}
 	return parts
 }
 
@@ -684,6 +697,9 @@ func overlayKV(p Present) []string {
 	}
 	if p.Limit > 0 {
 		parts = append(parts, fmt.Sprintf("limit = %d", p.Limit))
+	}
+	if len(p.Project) > 0 {
+		parts = append(parts, "project = "+encodeProject(p.Project))
 	}
 	return parts
 }

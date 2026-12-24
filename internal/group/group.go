@@ -41,7 +41,7 @@ func enumBoard(objects []api.Object, field string, values []string) []Column {
 		known[v] = struct{}{}
 	}
 	for _, obj := range objects {
-		vals := api.ScalarStrings(obj.Fields[field])
+		vals := api.ScalarStrings(obj.Value(field))
 		if len(vals) == 0 {
 			empty = append(empty, obj)
 			continue
@@ -72,7 +72,7 @@ func refBoard(objects []api.Object, field string) []Column {
 	var keys []string
 	var empty []api.Object
 	for _, obj := range objects {
-		vals := api.ScalarStrings(obj.Fields[field])
+		vals := api.ScalarStrings(obj.Value(field))
 		if len(vals) == 0 {
 			empty = append(empty, obj)
 			continue
@@ -109,7 +109,7 @@ func Date(objects []api.Object, field, granularity string) []Column {
 	byKey := map[string]*bucket{}
 	var empty []api.Object
 	for _, obj := range objects {
-		raw := api.ScalarString(obj.Fields[field])
+		raw := api.ScalarString(obj.Value(field))
 		t, ok := parseDate(raw)
 		if !ok {
 			empty = append(empty, obj)
@@ -218,7 +218,8 @@ func CanonicalSort(s string) (string, error) {
 }
 
 // SortObjects sorts a copy of objects by a field. `field` may be `when desc`.
-// Empty field sorts by title/id. Ties break on id ascending.
+// Empty field sorts by title/id. Ties break on id ascending. Rows with no value
+// for a projection sort last in either direction.
 func SortObjects(objects []api.Object, field string) []api.Object {
 	name, desc, err := ParseSort(field)
 	if err != nil {
@@ -226,6 +227,9 @@ func SortObjects(objects []api.Object, field string) []api.Object {
 	}
 	out := append([]api.Object(nil), objects...)
 	sort.SliceStable(out, func(i, j int) bool {
+		if mi, mj := missingProjected(out[i], name), missingProjected(out[j], name); mi != mj {
+			return mj
+		}
 		a := sortKey(out[i], name)
 		b := sortKey(out[j], name)
 		if a == b {
@@ -242,11 +246,16 @@ func SortObjects(objects []api.Object, field string) []api.Object {
 	return out
 }
 
+func missingProjected(o api.Object, name string) bool {
+	v, ok := o.Projected[name]
+	return ok && api.ScalarString(v) == ""
+}
+
 func sortKey(o api.Object, field string) string {
 	if field == "" || field == "id" {
 		return strings.ToLower(o.ID)
 	}
-	if s := api.ScalarString(o.Fields[field]); s != "" {
+	if s := api.ScalarString(o.Value(field)); s != "" {
 		return strings.ToLower(s)
 	}
 	return strings.ToLower(o.Title + "\x00" + o.ID)
@@ -278,6 +287,11 @@ func objectMatches(o api.Object, q string) bool {
 		return true
 	}
 	for _, v := range o.Fields {
+		if strings.Contains(strings.ToLower(api.ScalarString(v)), q) {
+			return true
+		}
+	}
+	for _, v := range o.Projected {
 		if strings.Contains(strings.ToLower(api.ScalarString(v)), q) {
 			return true
 		}
